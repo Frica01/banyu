@@ -826,3 +826,25 @@ body.hybrid-layout:not(.battle-mobile) #menuBody .home-tools{display:grid;grid-t
 body.hybrid-layout:not(.battle-mobile) #menuBody .home-tools button{white-space:normal;min-height:38px}
 body.hybrid-layout.battle-mobile #battleStats{white-space:normal}
 body.hybrid-layout.battle-mobile #battle[data-phase="playing"] #battleStats.gate-open{display:block!important;color:#d6efd5;font-weight:600}
+
+/* Player feedback II: lightweight headers, legible status, stable touch targets. */
+.battle-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.battle-heading h2{flex:1;min-width:0;margin:0}
+.party-member .member-line{display:flex;align-items:baseline;gap:4px;min-width:0}
+.member-line b{font-weight:400}
+.member-line .member-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.member-line .member-role{color:var(--muted);flex-shrink:0}
+.member-line .member-hp{margin-left:auto;flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+body.hybrid-layout.battle-mobile #battle .battle-heading{position:sticky;top:0;background:#203635;z-index:2;min-height:40px;border-bottom:1px solid #b2d2ba26}
+body.hybrid-layout.battle-mobile #battle .battle-heading h2{margin:0;line-height:1.3}
+body.hybrid-layout.battle-mobile #battle .battle-heading #battleDetails{position:static;float:none;flex:0 0 44px;min-height:40px!important;min-width:44px;margin:0!important;align-self:center}
+body.hybrid-layout.battle-mobile #battle .party-member{grid-template-rows:auto 5px auto;row-gap:2px}
+body.hybrid-layout.battle-mobile #battle .member-line{gap:3px}
+body.hybrid-layout.battle-mobile #battle[data-expanded="false"] .member-role{display:none}
+body.hybrid-layout.battle-mobile #battle #battleStatus{margin-bottom:1px}
+body.hybrid-layout:not(.battle-mobile) #ambientStatus{font-variant-numeric:tabular-nums;gap:3px}
+body.hybrid-layout:not(.battle-mobile) #ambientClock{white-space:nowrap;padding-inline:3px}
+body.hybrid-layout:not(.battle-mobile) #ambientStatus #areaToggle{min-width:44px}
+body.hybrid-layout #moreActions #ambientAudio{font-size:12px;min-height:40px;padding:5px 9px}
+body.hybrid-layout .dialog-header-r11 .dialog-title-r11{font-size:14px;line-height:1.4;letter-spacing:.025em}
+body.hybrid-layout .dialog-header-r11 .dialog-close-r10 button{min-height:40px;padding-inline:12px}

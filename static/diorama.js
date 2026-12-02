@@ -528,9 +528,9 @@ function renderStatus() {
     $('#battleRole').textContent = role?.name || '';
     const party = $('#partyBars');
     const partyKey=JSON.stringify(Object.values(combat.actors).map(m=>[m.id,m.role,players.find(p=>p.id===m.id)?.name]));
-    if(party.dataset.key!==partyKey){party.replaceChildren();party.dataset.key=partyKey;for(const member of Object.values(combat.actors)){const box=document.createElement('div');box.className='party-member';box.dataset.id=member.id;const avatar=document.createElement('img');avatar.src=`/art/v25/rc8-portrait-${member.role}.webp`;avatar.alt='';const label=document.createElement('span'),bar=document.createElement('progress'),buffs=document.createElement('small');box.append(avatar,label,bar,buffs);party.append(box);}}
+    if(party.dataset.key!==partyKey){party.replaceChildren();party.dataset.key=partyKey;for(const member of Object.values(combat.actors)){const box=document.createElement('div');box.className='party-member';box.dataset.id=member.id;const avatar=document.createElement('img');avatar.src=`/art/v25/rc8-portrait-${member.role}.webp`;avatar.alt='';const label=document.createElement('span'),bar=document.createElement('progress'),buffs=document.createElement('small');label.className='member-line';for(const cls of ['member-name','member-role','member-hp']){const el=document.createElement('b');el.className=cls;label.append(el);}box.append(avatar,label,bar,buffs);party.append(box);}}
     for (const member of Object.values(combat.actors)) {
-      const box=party.querySelector(`[data-id="${member.id}"]`);const label=box.querySelector('span');label.textContent=`${players.find(p=>p.id===member.id)?.name || '离线旅人'} · ${roles[member.role]?.name} ${member.hp}/${member.max}${member.barrier?' +'+Math.ceil(member.barrier)+'盾':''}`;
+      const box=party.querySelector(`[data-id="${member.id}"]`);const label=box.querySelector('.member-line');const name=players.find(p=>p.id===member.id)?.name||'离线旅人',roleName=roles[member.role]?.name||'',hp=`${member.hp}/${member.max}${member.barrier?' +'+Math.ceil(member.barrier)+'盾':''}`;label.querySelector('.member-name').textContent=name;label.querySelector('.member-role').textContent=roleName;label.querySelector('.member-hp').textContent=hp;label.title=`${name} · ${roleName} · ${hp}`;
       const bar=box.querySelector('progress');bar.max=member.max;bar.value=member.hp;
       const buffs=box.querySelector('small');buffs.textContent=Object.entries(member.buffs||{}).filter(([,until])=>until>t).map(([key,until])=>`${buffNames[key]||key} ${Math.ceil(until-t)}s`).join(' · ');
     }
@@ -1001,7 +1001,7 @@ $('#actionDialog').addEventListener('close',()=>{const pending=actionPending;act
 let layoutKeyR10=null;
  // Keep one stable row on mobile. Move secondary life actions into the existing
  // More menu without cloning buttons or losing event handlers; restore desktop order.
-const secondaryTopMobile=['quiet64','todayR02','dateOpen','collectionOpen'].map(id=>{
+const secondaryTopMobile=['quiet64','todayR02','dateOpen','collectionOpen','ambientAudio'].map(id=>{
  const el=$('#'+id),anchor=document.createComment('mobile-top-'+id);el.before(anchor);return {el,anchor};
 });
 function syncSecondaryTopMobile(){
@@ -1554,7 +1554,7 @@ for(const button of all('[data-journey]'))button.onclick=()=>{journeyGroup=butto
 $('#journeyDialog').addEventListener('close',resetInput);
 
 
-function renderAmbient(){const a=state?.atmosphere,visible=!!a&&!state.combat&&!state.party;const own=me(),umbrella=$('#umbrellaToggle');umbrella.hidden=!visible||!own||!['home','town','forest','mountain','island','park','yard60'].includes(own.scene)||a.weather!=='rain';umbrella.textContent=own?.umbrella?'收伞':'撑伞';umbrella.setAttribute('aria-pressed',String(!!own?.umbrella));umbrella.disabled=!connected||!!state.invite||!!state.race||!!state.activity;$('#ambientStatus').hidden=!visible;if(visible){const hr=Math.floor(a.hour),min=Math.floor(a.hour%1*60);$('#ambientClock').title=`完整昼夜周期 ${Math.round((a.dayDuration||300)/60)} 分钟`;$('#ambientClock').textContent=`${String(hr).padStart(2,'0')}:${String(min).padStart(2,'0')} · ${{dawn:'清晨',day:'白昼',dusk:'黄昏',night:'夜晚'}[a.phase]} · ${{clear:'晴',rain:'雨',mist:'雾'}[a.weather]}`;}updateAmbientAudio();playHearth60();}
+function renderAmbient(){const a=state?.atmosphere,visible=!!a&&!state.combat&&!state.party;const own=me(),umbrella=$('#umbrellaToggle');umbrella.hidden=!visible||!own||!['home','town','forest','mountain','island','park','yard60'].includes(own.scene)||a.weather!=='rain';umbrella.textContent=own?.umbrella?'收伞':'撑伞';umbrella.setAttribute('aria-pressed',String(!!own?.umbrella));umbrella.disabled=!connected||!!state.invite||!!state.race||!!state.activity;$('#ambientStatus').hidden=!visible;if(visible){const hr=Math.floor(a.hour),min=Math.floor(a.hour%1*60);$('#ambientClock').title=`完整昼夜周期 ${Math.round((a.dayDuration||300)/60)} 分钟`;const clock=$('#ambientClock'),phase={dawn:'清晨',day:'白昼',dusk:'黄昏',night:'夜晚'}[a.phase],weather={clear:'晴',rain:'雨',mist:'雾'}[a.weather],time=`${String(hr).padStart(2,'0')}:${String(min).padStart(2,'0')}`;clock.setAttribute('aria-label',`${time} · ${phase} · ${weather}`);clock.textContent=hybridControls()?`${time} · ${weather}`:`${time} · ${phase} · ${weather}`;}updateAmbientAudio();playHearth60();}
 $('#umbrellaToggle').onclick=()=>send({type:'atmosphere',action:'umbrella'});
 const hearthHeard60=new Map();
 function playHearth60(){const own=me();if(!connected||!own||!sound||!ambientEnabled||document.hidden)return;for(const p of state.players){const pose=p.lifePose;if(p.scene!==own.scene||!['wash','cut','cook','serve','read'].includes(pose?.kind)||now()-pose.started>3||Math.hypot(p.x-own.x,p.y-own.y)>180)continue;const key=pose.kind+':'+pose.started;if(hearthHeard60.get(p.id)===key)continue;hearthHeard60.set(p.id,key);const clip=new Audio('/art/v25/v60a6-'+pose.kind+'.ogg');clip.volume=.26;clip.play().catch(()=>{});}}
@@ -1976,7 +1976,7 @@ for(const dialog of all('dialog'))dialog.addEventListener('close',()=>{if(dialog
 for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
  const form=d.querySelector(':scope > form[method=dialog]');if(!form)continue;
  const heading=document.createElement('header');heading.className='dialog-header-r11';
- const title=document.createElement('span');title.className='dialog-title-r11';title.textContent=d.querySelector('h2')?.textContent||'伴屿';
+ const title=document.createElement('span');title.className='dialog-title-r11';const sourceTitle=d.querySelector('h2');const fallbackTitle={lifeDialog:'生活互动',npcDialog:'居民对话',actionDialog:'请确认',memoryDialog:'回忆录'}[d.id]||'伴屿';const updateTitle=()=>{const next=sourceTitle?.textContent.trim()||fallbackTitle;if(title.textContent!==next)title.textContent=next;};updateTitle();if(sourceTitle)new MutationObserver(updateTitle).observe(sourceTitle,{childList:true,characterData:true,subtree:true});
  form.classList.add('dialog-close-r10');const btn=form.querySelector('button');if(btn)btn.textContent='返回 ×';
  const scroll=document.createElement('div');scroll.className='dialog-scroll-r11';scroll.tabIndex=0;
  for(const child of [...d.childNodes])if(child!==form)scroll.append(child);

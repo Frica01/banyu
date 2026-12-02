@@ -188,6 +188,10 @@ def run(browser,label,w,h,touch):
         if page.locator('#guideClose').is_visible():page.locator('#guideClose').click()
         page.wait_for_function("document.querySelector('#guide').hidden")
         page.wait_for_timeout(250)
+        if touch:
+            assert page.locator('#moreActions #ambientAudio').count()==1,(label,'ambient audio not relocated')
+            assert not page.locator('#joystick').is_visible(),(label,'life joystick visible')
+            page.screenshot(path=str(OUT/f'mobile-life-{label}.png'))
         # Locate two visible scene points via real hit testing, excluding HUD controls.
         points=page.evaluate("""()=>{let out=[];for(let y=innerHeight*.25;y<innerHeight*.75;y+=20)for(let x=innerWidth*.2;x<innerWidth*.8;x+=20){const el=document.elementFromPoint(x,y);if(el?.closest('#world')&&!el.closest('button,dialog'))out.push([x,y]);}return out;}""")
         assert points,(label,'no real world hit target')
@@ -282,6 +286,7 @@ def run(browser,label,w,h,touch):
                 bounds=button.bounding_box()
                 assert bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=page.viewport_size['width']+1 and bounds['y']+bounds['height']<=page.viewport_size['height']+1,(label,dialog_id,bounds)
                 assert scroll.evaluate('el=>el.clientHeight>0'),(label,dialog_id)
+                assert bar.locator('.dialog-title-r11').inner_text().strip(),(label,dialog_id,'missing header title')
                 if touch and scroll.evaluate('el=>el.scrollHeight>el.clientHeight+20'):
                     print('SCROLL PROBE',label,dialog_id,flush=True)
                     if dialog_id=='memoryDialog' and page.evaluate('banyuDiagnostics().rotated'):
@@ -334,6 +339,9 @@ def run(browser,label,w,h,touch):
             for key in ['#worldMap','#todayR02','#dateOpen','#collectionOpen','#expeditions','#ambientStatus']:
                 assert not page.locator(key).is_visible(),(label,'combat HUD life control visible',key)
             assert page.locator('#battleDetails').is_visible()
+            assert page.locator('.battle-heading').evaluate("el=>{const h=el.querySelector('h2'),b=el.querySelector('button');return b.offsetTop>=0&&b.offsetTop+b.offsetHeight<=el.clientHeight+1&&h.offsetTop+h.offsetHeight<=el.clientHeight+1}"),(label,'battle heading row overflow')
+            assert page.locator('#partyBars .member-hp').first.inner_text(),(label,'HP not visible')
+            assert page.locator('#battle').evaluate("el=>!el.querySelector('.member-hp').matches('[hidden]')"),(label,'HP hidden')
             pad=page.locator('#joystick');r=pad.bounding_box()
             assert min(r['width'],r['height'])>=119,(label,r)
             assert r['x']>=0 and r['y']>=0 and r['x']+r['width']<=w+1 and r['y']+r['height']<=h+1,(label,r)
@@ -376,6 +384,7 @@ def run(browser,label,w,h,touch):
             print('PASS mobile scroll probes, handbook, real expedition joystick:',label,scroll_probes,flush=True)
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
+            assert page.locator('#lifeDialog .dialog-title-r11').inner_text()==page.locator('#lifeTitle').inner_text(),(label,'stale life title')
             page.screenshot(path=str(OUT/f'mobile-object-{label}.png'))
             page.locator('#lifeDialog .dialog-close-r10 button').click()
             # Prepare NPC test through real map navigation, never mutate game state.
@@ -388,6 +397,7 @@ def run(browser,label,w,h,touch):
             page.wait_for_function("document.querySelector('#npcDialog').open&&document.querySelector('#npcOptions').children.length>0",timeout=30000)
             assert '小岚' in page.locator('#npcName').inner_text()
             assert any(isinstance(f,str) and '"npc_dialogue"' in f and 'walker' in f for f in frames)
+            assert page.locator('#npcDialog .dialog-title-r11').inner_text()==page.locator('#npcName').inner_text(),(label,'stale NPC title')
             page.screenshot(path=str(OUT/f'mobile-npc-{label}.png'))
             page.locator('#npcDialog .dialog-close-r10 button').click()
             page.locator('#worldMap').click()
