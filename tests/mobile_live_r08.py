@@ -411,7 +411,19 @@ def run(browser,label,w,h,touch):
             page.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=30000)
             page.wait_for_function("!banyuDiagnostics().arrivalPending&&document.querySelector('#arrivalBanner').hidden",timeout=12000)
             assert page.evaluate('banyuDiagnostics().zoom===1&&banyuDiagnostics().anchor===null'),(label,'scene change retained camera anchor')
-            print('PASS actual ground movement, object and NPC dialogue:',label,flush=True)
+            # After a real round trip, move again, reopen the garden, and return
+            # to unobstructed ground input. No injected positions or UI state.
+            before=page.evaluate('banyuDiagnostics().player')
+            tap_world(page,ground=True)
+            page.wait_for_function("p=>{const q=banyuDiagnostics().player;return Math.hypot(q.x-p.x,q.y-p.y)>25}",arg=before,timeout=15000)
+            page.wait_for_function("document.querySelector('#tapStop').hidden",timeout=30000)
+            tap_world(page,'garden44','life')
+            page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
+            page.screenshot(path=str(OUT/f'mobile-life-roundtrip-{label}.png'))
+            page.locator('#lifeDialog .dialog-close-r10 button').click()
+            page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
+            assert not page.locator('dialog[open]').count() and not page.locator('#joystick').is_visible()
+            print('PASS actual ground movement, object and NPC dialogue, roundtrip and repeat life interaction:',label,flush=True)
         # Verify returning to the real lobby suspends Phaser; rejoining wakes
         # the same loaded game with no battle atlases in the life scene.
         page.locator('#moreToggle').click()
