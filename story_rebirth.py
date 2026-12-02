@@ -30,7 +30,7 @@ def ready(w,p,index):
 
 def snapshot(r,viewer=None):
     w=r['world'];n=progress(w)
-    p=next((q for q in r['players'].values() if q.get('id')==viewer),None)
+    p=next((q for q in r.get('players',{}).values() if q.get('id')==viewer),None)
     return dict(chapter='第一卷 · 山海初见',done=n,total=len(STEPS),steps=STEPS,
                 current=STEPS[n] if n<len(STEPS) else None,ready=ready(w,p,n))
 

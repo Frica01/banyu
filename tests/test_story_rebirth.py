@@ -41,3 +41,10 @@ class StoryRebirthTests(unittest.TestCase):
         self.r['invite']={'id':'x'}
         self.assertFalse(self.claim('arrival'))
         self.assertNotIn('story_rebirth',self.w)
+
+    def test_empty_player_projection_is_read_only(self):
+        before=json.dumps(self.w,sort_keys=True)
+        result=s.snapshot({'world':self.w},0)
+        self.assertFalse(result['ready'])
+        self.assertEqual(result['done'],0)
+        self.assertEqual(before,json.dumps(self.w,sort_keys=True))
