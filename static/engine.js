@@ -44,6 +44,9 @@ const pillow63=(item,side,seat)=>{
 // Short, staggered blinks; do not change pose or introduce a separate wardrobe atlas.
 const blink63=(t,id,reduce)=>!reduce&&((t+Number(id||0)*1.73)%4.7)>=4.56;
 const contact63=(a,b)=>!!a&&!!b&&a.visible&&b.visible&&Math.hypot(a.x-b.x,a.y-b.y)<=88;
+const socialModes64=['hand','hug','dance','pat','cuddle','goodnight'];
+const embrace64=mode=>['hug','cuddle','goodnight'].includes(mode);
+const socialBlend64=(phase,duration)=>Math.max(0,Math.min(1,phase/Math.min(.88,duration*.22),(duration-phase)/Math.min(.88,duration*.22)));
 const walkSheet=key=>'v59-walk-'+key.slice(4);
 const walkFrame=(direction,stride)=>({front:0,side:8,back:16}[direction]??0)+Math.floor((stride%96)/12);
 const directionFrame=(direction,walking,stride)=>({front:0,side:5,back:10}[direction]??0)+(walking?1+Math.floor(stride/18)%4:0);
@@ -274,7 +277,7 @@ export function createGame(readState, options = {}) {
       this.bedPieces63=indoor60(mode)?(annex60(mode)?state?.world?.house60?.rooms?.[mode]?.furniture:state?.world?.interior)||[]:[];
       this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const camera = this.cameras.main;
-      this.pairFocus=!battle&&actors.length===2&&(date||['hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion;
+      this.pairFocus=!battle&&actors.length===2&&(date||socialModes64.slice(1).includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion;
       const width = camera.width / pixelRatio, height = camera.height / pixelRatio;
       const compact = width < 760;
       const scenicRegion = !battle && ['forest','mountain','cave'].includes(mode);
@@ -332,7 +335,7 @@ export function createGame(readState, options = {}) {
         if(mode==='sea'){if(actor.id===state.bond?.leader)this.sprite('boat','boat32',actor.x+11,actor.y+13,82,{width:124,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='race'){this.shadow(actor.x,actor.y,64);this.sprite('kart-'+actor.id,'life-wagon',actor.x,actor.y+8,45,{width:76,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='kitchen'&&state.party.held?.[String(actor.id)]){const held=state.party.held[String(actor.id)];this.sprite('held-'+actor.id,'crop32-'+held.food,actor.x+25,actor.y-18,28,{width:25,depth:actor.y+2});}
-        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&['hand','hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,visualMotion:handViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,y:pose.y-12,aboard:true}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
+        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,visualMotion:handViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,y:pose.y-12,aboard:true}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
       }
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,...petMotion63('follow',v.moving,t,0,this.reducedMotion)});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
       if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.item==='yard_swing'?'一起荡秋千':actors[0].lifePose.item==='yard_bench'?'一起看风景':actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':actors.every(q=>q.lifePose.kind==='read')?'一起阅读':actors.every(q=>q.lifePose.kind==='rain')?(state.atmosphere?.weather==='rain'?'一起听雨':'一起休息'):actors.every(q=>q.lifePose.kind==='sleep')?'互道晚安':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+(mode==='yard60'?-4:12),'#f9db9f',12);}
@@ -344,15 +347,15 @@ export function createGame(readState, options = {}) {
       this.drawLivingWorld(state,mode,t,dt,!!battle);
       this.pairArms.clear();
       const social=state?.bond;
-      if(!battle&&social&&['hand','hug','dance'].includes(social.mode)&&actors.length===2&&social.scene===mode){
+      if(!battle&&social&&socialModes64.includes(social.mode)&&actors.length===2&&social.scene===mode){
         const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
         const phase=Math.max(0,now-social.started),reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         this.floor.fillStyle(0xf1d3a2,.13).fillEllipse(cx,cy*pitch,Math.abs(a.x-b.x)+37,Math.abs(a.y-b.y)*pitch+14);
         this.drawPairContact(actors,a,b,social,phase);
-        const label={hand:'牵手同行',hug:phase<.88?'靠近彼此':phase>3.12?'轻轻分开':'拥抱',dance:'共舞'}[social.mode];
+        const label={hand:'牵手同行',hug:phase<.88?'靠近彼此':phase>3.12?'轻轻分开':'拥抱',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱'}[social.mode];
         this.label('social-pair',label,cx,cy*pitch+25,'#ffe4bf',11);
         this.label('social-names',actors.map(q=>q.name||'旅人').join(' · '),cx,cy*pitch-97,'#f3e7c7',12);
-        if(!reduce&&social.mode==='hug'){const u=(phase*.7)%1,yy=cy*pitch-86-u*13,alpha=Math.sin(Math.PI*u)*.8;this.effects.fillStyle(0xffbcae,alpha).fillCircle(cx-3,yy,4).fillCircle(cx+3,yy,4).fillTriangle(cx-7,yy+1,cx+7,yy+1,cx,yy+9);}
+        if(!reduce&&(embrace64(social.mode)||social.mode==='pat')){const u=(phase*.7)%1,yy=cy*pitch-86-u*13,alpha=Math.sin(Math.PI*u)*.8;this.effects.fillStyle(0xffbcae,alpha).fillCircle(cx-3,yy,4).fillCircle(cx+3,yy,4).fillTriangle(cx-7,yy+1,cx+7,yy+1,cx,yy+9);}
         if(!reduce&&social.mode!=='hand')for(let j=0;j<5;j++){const angle=j*Math.PI*2/5+phase*.8,r=23+Math.sin(phase*2+j)*7;this.effects.fillStyle(0xffd8a0,.35+.25*Math.sin(phase*3+j)).fillCircle(cx+Math.cos(angle)*r,cy*pitch-54+Math.sin(angle)*15,1.5);}
       }
     }
@@ -363,15 +366,20 @@ export function createGame(readState, options = {}) {
       const g=this.pairArms,pa=this.entities.get('traveler-'+actors[0].id),pb=this.entities.get('traveler-'+actors[1].id);
       if(!contact63(pa,pb))return;
       const colors=[0x578f89,0xad84a0,0xca8f60,0x84a773,0x739ec0,0xe5b07f,0xc6839d,0xc6839d,0x83b5cc,0x83b5cc];
-      const hug=social.mode==='hug',dance=social.mode==='dance';
-      const blend=hug?Math.max(0,Math.min(1,phase/.88,(4-phase)/.88)):1;
+      const hug=embrace64(social.mode),dance=social.mode==='dance',pat=social.mode==='pat';
+      const duration=Math.max(.1,(social.until??social.started+4)-social.started);
+      const blend=hug||pat?socialBlend64(phase,duration):1;
       if(blend<.12)return;
       const sign=pb.x>=pa.x?1:-1,ax=pa.x+sign*12,bx=pb.x-sign*12;
       const ay=pa.y-(hug?35:28),by=pb.y-(hug?35:28);
       g.setDepth(Math.max(a.y,b.y)+.5);
       const cx=(ax+bx)/2,cy=(ay+by)/2+(dance?-9:3);
       const sleeve=(x,y,tx,ty,color)=>{g.lineStyle(7,0x5a5149,.65*blend).lineBetween(x,y,tx,ty);g.lineStyle(5,color,blend).lineBetween(x,y,tx,ty);g.fillStyle(0xe9b997,blend).fillCircle(tx,ty,3.4);};
-      if(hug){sleeve(ax,ay,cx+sign*7,cy,appearanceSleeve60(actors[0])??colors[actors[0].look%colors.length]??colors[0]);sleeve(bx,by,cx-sign*7,cy+5,appearanceSleeve60(actors[1])??colors[actors[1].look%colors.length]??colors[1]);}
+      if(pat){
+        const initiator=actors[0].id===social.leader?0:1,source=initiator===0?pa:pb,target=initiator===0?pb:pa,who=actors[initiator];
+        const side=target.x>=source.x?1:-1,tx=target.x-side*6,ty=target.y-target.displayHeight*.88+(this.reducedMotion?0:Math.sin(phase*7)*2);
+        sleeve(source.x+side*12,source.y-34,tx,ty,appearanceSleeve60(who)??colors[who.look%colors.length]??colors[initiator]);
+      }else if(hug){sleeve(ax,ay,cx+sign*7,cy,appearanceSleeve60(actors[0])??colors[actors[0].look%colors.length]??colors[0]);sleeve(bx,by,cx-sign*7,cy+5,appearanceSleeve60(actors[1])??colors[actors[1].look%colors.length]??colors[1]);}
       else{sleeve(ax,ay,cx,cy,appearanceSleeve60(actors[0])??colors[actors[0].look%colors.length]??colors[0]);sleeve(bx,by,cx,cy,appearanceSleeve60(actors[1])??colors[actors[1].look%colors.length]??colors[1]);g.fillStyle(0xf2c7a3,1).fillCircle(cx,cy,3.2);}
     }
 
@@ -738,7 +746,7 @@ export function createGame(readState, options = {}) {
       if(facePartner&&Math.abs(actor.partnerX-v.x)>3)v.flip=actor.partnerX<v.x;
       else if(!v.moving&&actor.facing&&Math.abs(actor.facing[0])>.15)v.flip=actor.facing[0]<0;
       const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const gesture=paired&&social.mode==='hug'?Math.sin(Math.PI*Math.min(1,phase/4)):0;
+      const gesture=paired&&embrace64(social.mode)?(reduce?.55:Math.sin(Math.PI*Math.min(1,phase/Math.max(.1,(social.until??social.started+4)-social.started)))):0;
       const dance=paired&&social.mode==='dance'&&!reduce?Math.sin(phase*Math.PI*2/1.4):0;
       const dash = actor.dashUntil > now;
       const activePose=actor.pose?.until>now;
@@ -762,12 +770,12 @@ export function createGame(readState, options = {}) {
       if((battle||!v.moving)&&facing&&Math.hypot(...facing)>.1)v.direction=directionFor(facing[0],facing[1],v.direction);
       if(facePartner&&Number.isFinite(actor.partnerX)&&Number.isFinite(actor.partnerY))v.direction=directionFor(actor.partnerX-v.x,actor.partnerY-v.y,v.direction);
       if(actor.handMotion?.moving){v.direction=actor.handMotion.direction;v.flip=actor.handMotion.flip;}
-      const gestureFrame=!battle?(living&&!seated?16:actor.scenic?15:paired&&social.mode==='hug'?18:paired&&social.mode==='dance'?16:paired&&social.mode==='hand'&&!moving?16:profile?.fishUntil>now?16:profile?.emote==='👋'&&profile?.emoteUntil>now?17:null):null;
+      const gestureFrame=!battle?(living&&!seated?16:actor.scenic?15:paired&&embrace64(social.mode)?18:paired&&social.mode==='dance'?16:paired&&social.mode==='hand'&&!moving?16:profile?.fishUntil>now?16:profile?.emote==='👋'&&profile?.emoteUntil>now?17:null):null;
       const handWalk=!battle&&paired&&social.mode==='hand'&&moving;
       const handFacing=paired&&social.mode==='hand'&&Number.isFinite(actor.partnerX)&&Math.abs(actor.partnerX-v.x)>3?actor.partnerX<v.x:v.flip;
       const pairArt=!battle&&(paired||actor.scenic||seated);
       const sharedStride=paired?social.distance||0:v.stride;
-      const pairFrame=seated?12:actor.scenic?(this.mode==='forest'?13:12):social?.mode==='hug'?10:social?.mode==='dance'?11:(v.direction==='back'?5:0)+(handWalk&&!reduce?1+Math.floor(sharedStride/18)%4:0);
+      const pairFrame=seated?12:actor.scenic?(this.mode==='forest'?13:12):embrace64(social?.mode)?10:social?.mode==='dance'?11:(v.direction==='back'?5:0)+(handWalk&&!reduce?1+Math.floor(sharedStride/18)%4:0);
       const walkingArt=moving&&!reduce&&(!pairArt||handWalk)&&gestureFrame==null&&!activePose;
       const frame=walkingArt?walkFrame(v.direction,handWalk?sharedStride:v.stride):pairArt?pairFrame:gestureFrame??directionFrame(v.direction,false,0);
       const seatLift=seated&&living.item==='sofa'?28:seated&&['bed','doublebed'].includes(living.item)?16:seated&&living.item==='yard_swing'?32+(reduce?0:Math.sin(now*2.3)*4):seated&&living.item==='yard_bench'?19:0;
