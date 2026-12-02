@@ -106,7 +106,7 @@ function ensureGame64(){
 
 function send(message) {
   if (!connected || socket?.readyState !== WebSocket.OPEN) return false;
-  if(sceneLoading64&&((['move','combat_move'].includes(message.type)&&(message.dx||message.dy))||(message.type==='combat_aim'&&message.hold)||['combat_attack','combat_skill','combat_dash'].includes(message.type)))return false;
+  if(sceneLoading64&&((['move','combat_move'].includes(message.type)&&(message.dx||message.dy))||(message.type==='combat_aim'&&message.hold)||['combat_attack','combat_skill','combat_skill2','combat_skill3','combat_ultimate','combat_dash','combat_lock'].includes(message.type)))return false;
   if(orientationBlocked && !(message.type==='ping'||(['move','combat_move'].includes(message.type)&&!message.dx&&!message.dy)||(message.type==='combat_aim'&&!message.hold)))return false;
   if (['move','combat_move','combat_aim'].includes(message.type) && socket.bufferedAmount>16384) return false;
   try{socket.send(JSON.stringify(message));return true;}catch{return false;}

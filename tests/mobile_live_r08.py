@@ -112,8 +112,17 @@ def run(browser,label,w,h,touch):
                 assert bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=page.viewport_size['width']+1 and bounds['y']+bounds['height']<=page.viewport_size['height']+1,(label,dialog_id,bounds)
                 assert scroll.evaluate('el=>el.clientHeight>0'),(label,dialog_id)
             finally:d.evaluate('el=>el.close()')
+        # Verify returning to the real lobby suspends Phaser; rejoining wakes
+        # the same loaded game with no battle atlases in the life scene.
+        page.locator('#moreToggle').click()
+        if not page.locator('#returnLobby').is_visible():page.locator('#moreToggle').click()
+        page.locator('#returnLobby').click()
+        page.wait_for_function("!banyuDiagnostics().renderRunning&& !banyuDiagnostics().connection.connected")
+        page.locator('#join').click()
+        page.wait_for_function("banyuDiagnostics().renderRunning&&banyuDiagnostics().connection.connected&&banyuDiagnostics().zoomAllowed",timeout=60000)
+        assert not page.evaluate("performance.getEntriesByType('resource').some(r=>/\\/(rc8-battle-|v59-walk-battle-)/.test(r.name))"),label
         assert not errors,(label,errors)
-        print('PASS actual HTTP, module loading, login, input and modal layout:',label,flush=True)
+        print('PASS actual HTTP, module loading, login, input, modal layout, render suspend/resume:',label,flush=True)
     finally:page.close()
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:

@@ -11,7 +11,7 @@ export function setupRenderModes(game,readState,loadPreview=loadHome){
   let mode=load(KEY,'gpu'),detail=load(DETAIL,'balanced'),three=null,pending=false,error='',active=false,last=0,dead=false,queued=false,statsTimer=null;
   const phaserName=()=>game.renderer?.type===globalThis.Phaser.WEBGL?'Phaser WebGL':game.renderer?.type===globalThis.Phaser.CANVAS?'Phaser Canvas':'Phaser 初始化中';
   const report=()=>{status.textContent=(active?'Three.js · WebGL2 · 海岸家园':phaserName())+(error?' · '+error:mode==='three'&&!active?' · 实验模式仅在桌面空闲家园启用，触屏沿用兼容渲染':'');};
-  function leave(){if(!active)return;active=false;three?.hide();if(game.canvas)game.canvas.style.display='';delete world.dataset.renderer;game.loop.wake();report();}
+  function leave(){if(!active)return;active=false;three?.hide();if(game.canvas)game.canvas.style.display='';delete world.dataset.renderer;if(!world.hidden)game.loop.wake();report();}
   function fail(reason){error=reason;leave();three?.dispose();three=null;report();}
   function eligible(){return canUseThree(readState());}
   async function prepare(){if(pending||three||error||dead)return;pending=true;try{

@@ -221,5 +221,12 @@ with sync_playwright() as p:
    assert page.evaluate("(()=>{const s=rc(),q=state.players[0],v={...q,moving:false,stride:0,direction:'front',flip:false};s.drawTraveler({...q,visualMotion:v},q,true,now(),4.6,.016,false);return s.entities.get('traveler-0').texture.key.startsWith('person67-')&&s.entities.get('traveler-0').texture.key.endsWith('-1')})()")
    page.emulate_media(reduced_motion='reduce')
    page.wait_for_function("rc().motionR04.hz===0&&rc().breezeTickR04===null&&rc().entities.get('curtain-r04-0--1').angle===0")
+  # Real Phaser loader, not a mocked texture manager. Do not enter a timed
+  # expedition in the rendering fixture. Verify the deferred group itself.
+  assert page.evaluate("rc().performanceR05().battleSheets===0")
+  assert page.evaluate("rc().ensureBattleR14(performance.now())===false")
+  page.wait_for_function("rc().performanceR05().battleSheets===10&&!rc().pendingLand64",timeout=30000)
+  assert page.evaluate("rc().ensureBattleR14(performance.now())===true")
+  (out/f'texture-r14-{label}.json').write_text(json.dumps(page.evaluate("rc().performanceR05()"),indent=2),encoding='utf-8')
   assert not errors,errors;page.close();print('PASS',label,flush=True)
  browser.close()
