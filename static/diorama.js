@@ -1880,8 +1880,9 @@ $('#memory60Dialog').addEventListener('close',()=>{resetInput();clearTimeout(mem
 // Mobile-first scrolling: one native TouchEvent path for all scrollable UI,
 // including rotated top-layer dialogs and nested lists. Never capture world gestures.
 const scrollRootMobile='#mapScrollR09,.dialog-scroll-r11,#inviteDialog,#menuBody,.hud-panel,#lobby,#moreActions';
-// A tap on a single-line field still edits it; a drag over it scrolls the outer panel.
-const scrollExcludeMobile='input[type=range],input[type=color],input[type=file],textarea,select,[contenteditable],.design53-plan';
+// Text inputs and textareas share tap-to-edit / drag-to-scroll semantics.
+// Preserve native pickers, sliders and custom editable surfaces.
+const scrollExcludeMobile='input[type=range],input[type=color],input[type=file],input[type=date],input[type=time],select,[contenteditable],.design53-plan';
 let scrollDragMobile=null,scrollClickMobile=null;
 function scrollChainMobile(target,root){
  const chain=[];
@@ -1907,22 +1908,26 @@ function beginScrollMobile(t,id){
  if(!hybridControls()||!virtualLandscape()||!(t.target instanceof Element)||t.target.closest(scrollExcludeMobile))return;
  const root=t.target.closest(scrollRootMobile);if(!root||!root.getClientRects().length)return;
  const outer=root.closest('#menuBody')||root,chain=scrollChainMobile(t.target,outer);if(!chain.length)return;
- scrollDragMobile={id,root:outer,chain,x:t.clientX,y:t.clientY,last:0,axis:null,rotated:true,origin:t.target};
- scrollTraceMobile.start++;scrollTraceMobile.last={root:outer.id||outer.closest('dialog')?.id||outer.className,hit:t.target.tagName};
+ scrollDragMobile={id,root:outer,chain,x:t.clientX,y:t.clientY,last:0,axis:null,rotated:true,origin:t.target,wasFocused:document.activeElement===t.target};
+ scrollTraceMobile.start++;scrollTraceMobile.last={root:outer.id||outer.closest('dialog')?.id||outer.className,hit:t.target.tagName,hitId:t.target.id||''};
 }
 function moveScrollMobile(t,id,e,capture=false){
  const d=scrollDragMobile;if(!d||d.id!==id)return;
  if(!d.root.isConnected||!d.root.getClientRects().length||!virtualLandscape()){scrollDragMobile=null;return;}
  const dx=t.clientX-d.x,dy=t.clientY-d.y;
- if(!d.axis){if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;d.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';if(capture)try{d.root.setPointerCapture(id);}catch{};if(d.origin instanceof HTMLInputElement&&document.activeElement===d.origin)d.origin.blur()}
+ if(!d.axis){if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;d.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';if(capture)try{d.root.setPointerCapture(id);}catch{}}
  const pos=d.axis==='x'?dx:-dy;if(e.cancelable)e.preventDefault();
  scrollMobileDelta(d.chain,pos-d.last);d.last=pos;scrollTraceMobile.move++;
- scrollTraceMobile.last={root:d.root.id||d.root.closest('dialog')?.id||d.root.className,axis:d.axis,delta:pos,top:d.chain.map(el=>el.scrollTop)};
+ scrollTraceMobile.last={root:d.root.id||d.root.closest('dialog')?.id||d.root.className,axis:d.axis,delta:pos,top:d.chain.map(el=>el.scrollTop),hit:d.origin.tagName,hitId:d.origin.id||''};
 }
 function endScrollMobile(id,e,cancel=false){
  const d=scrollDragMobile;if(!d||d.id!==id)return;scrollDragMobile=null;
  scrollTraceMobile[cancel?'cancel':'end']++;
- if(d.axis){scrollClickMobile={root:d.root,until:performance.now()+450};if(e.cancelable)e.preventDefault();}
+ if(d.axis){scrollClickMobile={root:d.root,until:performance.now()+450};if(e.cancelable)e.preventDefault();
+   // If the browser focused an editor during this drag, dismiss that accidental
+   // focus only after scrolling; do not blur a previously focused editor.
+   if(!d.wasFocused&&d.origin.matches?.('input,textarea')&&document.activeElement===d.origin)d.origin.blur();
+ }
 }
 if(pointerTouchR10){
  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;if(scrollDragMobile){if(scrollDragMobile.id!==e.pointerId)scrollDragMobile=null;return;}beginScrollMobile(e,e.pointerId);},{capture:true,passive:true});

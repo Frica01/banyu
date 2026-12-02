@@ -12,7 +12,7 @@ def fit(page):
       return {fit:l.scrollHeight<=l.clientHeight+1&&l.scrollWidth<=l.clientWidth+1&&keys.every(k=>{const b=document.querySelector(k).getBoundingClientRect();return b.width>0&&b.height>0&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.right<=v.width+1&&b.bottom<=v.height+1}),layout:[l.clientWidth,l.clientHeight],visible:[v.width,v.height]};}""")
 def wait_zoom(page,original):
     page.wait_for_function("banyuDiagnostics().zoom>1.1&&banyuDiagnostics().cameraZoom>"+str(original*1.08),timeout=20000)
-def swipe_scroll(page,scroll,physical=False,reverse=False):
+def swipe_scroll(page,scroll,physical=False,reverse=False,start_selector=None):
     # Start from an actual hit-tested child rather than an empty scrollbar.
     if not reverse:scroll.evaluate('el=>el.scrollTop=0')
     page.wait_for_timeout(120)
@@ -24,8 +24,8 @@ def swipe_scroll(page,scroll,physical=False,reverse=False):
     cx=r['x']+r['width']/2;cy=r['y']+r['height']/2
     if axis=='x':cx-=sign*distance/2
     else:cy-=sign*distance/2
-    # Choose a non-form target with room to drag. Native controls retain their own gestures.
-    points=scroll.evaluate("""(el,args)=>{const [axis,d]=args,r=el.getBoundingClientRect();for(let y=Math.max(r.top+12,24);y<Math.min(r.bottom-12,innerHeight-24);y+=10)for(let x=Math.max(r.left+12,24);x<Math.min(r.right-12,innerWidth-24);x+=10){const ex=x+(axis==='x'?d:0),ey=y+(axis==='y'?d:0);if(ex<r.left+3||ex>r.right-3||ey<r.top+3||ey>r.bottom-3)continue;const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit)||hit.closest('input[type=range],input[type=color],input[type=file],select,textarea,[contenteditable],.design53-plan'))continue;let nested=false;for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))nested=true;if(!nested)return [x,y];}return null;}""",[axis,distance*sign])
+    # Text fields are valid drag origins. Native pickers and sliders retain their gestures.
+    points=scroll.evaluate("""(el,args)=>{const [axis,d,selector]=args,r=el.getBoundingClientRect();for(let y=Math.max(r.top+12,24);y<Math.min(r.bottom-12,innerHeight-24);y+=10)for(let x=Math.max(r.left+12,24);x<Math.min(r.right-12,innerWidth-24);x+=10){const ex=x+(axis==='x'?d:0),ey=y+(axis==='y'?d:0);if(ex<r.left+3||ex>r.right-3||ey<r.top+3||ey>r.bottom-3)continue;const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit)||hit.closest('input[type=range],input[type=color],input[type=file],input[type=date],input[type=time],select,[contenteditable],.design53-plan')||selector&&!hit.closest(selector))continue;let nested=false;for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))nested=true;if(!nested)return [x,y];}return null;}""",[axis,distance*sign,start_selector])
     assert points,('no swipe target',r)
     x,y=points;before=scroll.evaluate('el=>el.scrollTop')
     cdp=page.context.new_cdp_session(page)
@@ -206,7 +206,18 @@ def run(browser,label,w,h,touch):
                 assert scroll.evaluate('el=>el.clientHeight>0'),(label,dialog_id)
                 if touch and scroll.evaluate('el=>el.scrollHeight>el.clientHeight+20'):
                     print('SCROLL PROBE',label,dialog_id,flush=True)
-                    swipe_scroll(page,scroll);scroll_probes+=1
+                    if dialog_id=='memoryDialog' and page.evaluate('banyuDiagnostics().rotated'):
+                        # Reproduce the exact previous failure: drag from the empty textarea itself.
+                        swipe_scroll(page,scroll,start_selector='#memoryText')
+                        trace=page.evaluate('banyuScrollDiagnostics()')
+                        assert trace['last']['hitId']=='memoryText',trace
+                        # A separate real tap still focuses the editor without saving anything.
+                        editor=d.locator('#memoryText');editor.scroll_into_view_if_needed();editor.tap()
+                        assert editor.evaluate('el=>document.activeElement===el'),(label,'textarea lost tap-to-edit')
+                        page.keyboard.type('mobile check');assert editor.input_value()=='mobile check'
+                        editor.fill('');editor.evaluate('el=>el.blur()')
+                    else:swipe_scroll(page,scroll)
+                    scroll_probes+=1
             finally:
                 d.evaluate('el=>el.close()');page.wait_for_timeout(100)
         assert not page.evaluate("performance.getEntriesByType('resource').some(r=>/\\/(rc8-battle-|v59-walk-battle-)/.test(r.name))"),label
