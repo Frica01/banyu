@@ -909,3 +909,7 @@ body.hybrid-layout.battle-mobile #autoGate:not([hidden]){display:block;width:100
 body.hybrid-layout.battle-mobile #autoGate[aria-pressed=true]{background:#e4c993;color:#304337}
 body.hybrid-layout.battle-mobile #autoGate[hidden]{display:none!important}
 body.hybrid-layout.battle-mobile #tapStop{display:none!important}
+
+/* Fix confirmed virtual-landscape journey regression: the old ID width used the physical viewport. */
+body.hybrid-layout #journeyDialog[open]{width:min(560px,calc(var(--r08-lw,100vw) - 24px));max-width:calc(var(--r08-lw,100vw) - 24px);max-height:calc(var(--r08-lh,100dvh) - 18px)}
+body.hybrid-layout #menuBody .expedition[data-mode="defense"] img{object-fit:contain;background:linear-gradient(145deg,#385e65,#203c37)}

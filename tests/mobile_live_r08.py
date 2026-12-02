@@ -283,7 +283,7 @@ def run(browser,label,w,h,touch):
                 bar=d.locator('.dialog-header-r11');button=bar.locator('button');scroll=d.locator('.dialog-scroll-r11')
                 assert button.is_visible() and scroll.is_visible(),(label,dialog_id)
                 if touch:
-                    assert d.evaluate('el=>el.offsetWidth>el.offsetHeight'),(label,dialog_id,'not a logical landscape')
+                    assert d.evaluate('el=>el.offsetWidth>el.offsetHeight'),(label,dialog_id,'not a logical landscape',d.evaluate('el=>({w:el.offsetWidth,h:el.offsetHeight,logical:getComputedStyle(document.documentElement).getPropertyValue("--r08-lw")})'))
                     box=d.bounding_box();rotated=page.evaluate('banyuDiagnostics().rotated')
                     assert (box['height']>box['width'] if rotated else box['width']>box['height']),(label,dialog_id,box)
                 bounds=button.bounding_box()
@@ -358,6 +358,8 @@ def run(browser,label,w,h,touch):
                 thumb=page.locator('[data-mode="'+mode+'"] img')
                 page.wait_for_function("mode=>{const i=document.querySelector('[data-mode='+mode+'] img');return i.complete&&i.naturalWidth>0&&i.getBoundingClientRect().width>=38}",arg=mode)
                 thumb.scroll_into_view_if_needed()
+                expected='v51-thumb-ruins.webp' if mode=='dungeon' else 'crystal.webp'
+                assert thumb.get_attribute('src').endswith(expected),(label,mode,'wrong preview asset')
                 page.screenshot(path=str(OUT/f'final-patch-thumb-{mode}-{label}.png'))
             page.locator('[data-mode="dungeon"]').click()
             page.wait_for_function("document.body.classList.contains('battle-mobile')&&!document.querySelector('[data-act=attack]').disabled&&document.querySelector('#sceneLoading64').hidden&&banyuPerformance()?.battleSheets===10",timeout=90000)
