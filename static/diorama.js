@@ -1,4 +1,4 @@
-import {createGame} from './engine.js?v=60.8-sky1';
+import {createGame} from './engine.js?v=60.8-home4';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
 
@@ -18,7 +18,7 @@ const roles = {
 };
 const buffNames={regen:'回春',barrier:'护盾',guard:'减伤',power:'鼓舞',haste:'迅捷',taunt:'嘲讽'};
 const partyNames={kitchen:'双人餐厅',race:'环岛竞速',arena:'宝石竞技',puzzle:'默契遗迹'};
-const inviteNames={date_sunset:"去海边看日落",date_garden:"去花园赏花",date_stars:"去山顶观星",date_picnic:"一起林间野餐",date_fishing:"一起湖边垂钓",date_fireworks:"一起看烟花",date_kite:"一起放风筝",party_kitchen:'双人餐厅',party_race:'环岛竞速',party_arena:'宝石竞技',party_puzzle:'默契遗迹',hug:'拥抱',hand:'牵手',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱',ride:'一起骑自行车',sail:'双人出海',dungeon:'地下遗迹',defense:'守卫水晶',leave:'结束远征'};
+const inviteNames={date_sunset:"去海边看日落",date_garden:"去花园赏花",date_stars:"去山顶观星",date_picnic:"一起林间野餐",date_fishing:"一起湖边垂钓",date_fireworks:"一起看烟花",date_kite:"一起放风筝",date_cinema:"一起看电影",date_dinner:"一起烛光晚餐",party_kitchen:'双人餐厅',party_race:'环岛竞速',party_arena:'宝石竞技',party_puzzle:'默契遗迹',hug:'拥抱',hand:'牵手',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱',ride:'一起骑自行车',sail:'双人出海',dungeon:'地下遗迹',defense:'守卫水晶',leave:'结束远征'};
 const audio = new Map();
 let ambientEnabled=localStorage.getItem('banyu-ambient')==='on',ambientTrack=null,ambientKey='',ambientBlocked='',ambientFades=new Map();
 const guidePreference = 'banyu-guide-seen';
@@ -62,7 +62,7 @@ function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
   resetInput();closeDialogs();state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
-  retryCount=0;document.body.classList.remove('solo-play','more-open');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
+  retryCount=0;document.body.classList.remove('solo-play','more-open');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;$('#assetLoading64').hidden=true;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
 let navGoal=null, arrivalTimer, mapSignature="", routeCache=null, navMemo=null;
@@ -71,8 +71,15 @@ let heard = new Set();
 const now = () => state ? state.now + (performance.now() - stateAt) / 1000 : Date.now() / 1000;
 const me = () => state?.players.find(player => player.id === id);
 const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:touchControls.matches, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
-const game = createGame(readRenderState, {renderer: typeof baseRendererPreference === 'function' ? baseRendererPreference() : 'canvas'});
-if (typeof setupRenderModes === 'function') setupRenderModes(game, readRenderState);
+let game=null,gameReady64=false;
+// Keep the lobby independent of the full texture atlas. A valid state starts the engine once.
+function ensureGame64(){
+ const host=$('#world'),loading=$('#assetLoading64'),wasHidden=host.hidden;host.hidden=false;
+ if(game){loading.hidden=gameReady64;if(wasHidden&&gameReady64&&host.clientWidth&&host.clientHeight){const ratio=Math.min(window.devicePixelRatio||1,2);game.scale.resize(Math.round(host.clientWidth*ratio),Math.round(host.clientHeight*ratio));}return game;}
+ loading.hidden=false;
+ game=createGame(readRenderState,{renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;}});
+ if(typeof setupRenderModes==='function')setupRenderModes(game,readRenderState);return game;
+}
 
 function send(message) {
   if (!connected || socket?.readyState !== WebSocket.OPEN) return false;
@@ -220,7 +227,7 @@ function connect(reconnecting=false) {
     resetInput();closeDialogs();syncOrientationGate();renderGuide();updateAmbientAudio();
     if (event.code === 4001 || rejected) {
       if (event.code === 4001) $('#error').textContent = '此角色已在另一个窗口登录。';
-      $('#lobby').hidden = false;
+      $('#world').hidden=true;$('#assetLoading64').hidden=true;$('#lobby').hidden = false;
       $('#hud').hidden = true;connectionStatus('',false);state=null;id=null;
     } else {
       const delay=Math.min(8000,1000*2**Math.min(retryCount++,3));
@@ -368,6 +375,7 @@ function drawRadar(fight, ownId){
 
 function renderStatus() {
   if (!state) return;
+  ensureGame64();
   const {world, players, combat, bond} = state;
   const two = connected && players.length === 2;
   const solo=soloPlay(),explorers=two||solo&&connected;
@@ -568,7 +576,7 @@ function aimMove(e){const r=aimPad.getBoundingClientRect();const [dx,dy]=logical
 aimPad.addEventListener('pointerdown',e=>{if(!connected||document.hidden||aimPointer!==null||blockingInvite())return;aimPointer=e.pointerId;aimPad.setPointerCapture(e.pointerId);aimMove(e);});
 aimPad.addEventListener('pointermove',e=>{if(e.pointerId===aimPointer)aimMove(e);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])aimPad.addEventListener(type,e=>{if(e.pointerId===aimPointer){aimPointer=null;aimX=aimY=0;$('#aimStick').style.transform='';send({type:'combat_aim',hold:false});}});
-function worldPoint(e){const scene=game.scene.getScenes(true)[0];if(!scene||!game.canvas||$('#world').dataset.renderer==='three')return null;const rect=game.canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;const [u,v]=logicalPoint(e,rect);const pt=scene.cameras.main.getWorldPoint(u*game.canvas.width,v*game.canvas.height);return {x:pt.x,y:pt.y/.72};}
+function worldPoint(e){const scene=game?.scene?.getScenes(true)[0];if(!scene||!game.canvas||$('#world').dataset.renderer==='three')return null;const rect=game.canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;const [u,v]=logicalPoint(e,rect);const pt=scene.cameras.main.getWorldPoint(u*game.canvas.width,v*game.canvas.height);return {x:pt.x,y:pt.y/.72};}
 function mouseDirection(e){const pt=worldPoint(e),actor=state?.combat?.actors[String(id)];if(pt&&actor)mouseAim=[pt.x-actor.x,pt.y-actor.y];}
 // Tap-to-walk uses the same authoritative movement messages as keyboard controls.
 // No teleport or client-side reward decisions. Explicit targets are revalidated on arrival.
@@ -616,7 +624,7 @@ function tapScene(){return state?.combat?`${state.combat.mode}:${state.combat.ad
 function bikeRouteOffset(){return state?.bond?.mode==='ride'?(state.bond.offset||false):state?.bond?.mode==='sail';}
 function tapGeometry(){if(state?.combat)return {bounds:[65,85,935,555],circles:(state.combat.obstacles||[]).map(o=>[o.x,o.y,o.radius+17])};return state?.navigation?.geometry?.[me()?.scene||'home'];}
 function tapHit(pt){
-  const targets=tapTargets(),sc=game.scene.getScenes(true)[0],py=pt.y*.72;
+  const targets=tapTargets(),sc=game?.scene?.getScenes(true)[0],py=pt.y*.72;
   // Prefer visible, rendered objects, including their raised icon/label, over the ground underneath.
   const hits=[];
   for(const h of sc?.landmarkHits||[]){if(h.muted)continue;const t=targets.find(q=>Math.hypot(q.point[0]-h.x,q.point[1]-h.y)<3);if(!t)continue;const x=h.sx,y=h.sy;if(Math.abs(pt.x-x)<=h.size*.58+7&&py>=y-h.size-8&&py<=y+8)hits.push([t,Math.hypot(pt.x-x,py-(y-h.size*.45))]);}
@@ -760,7 +768,7 @@ const wardrobeLabels60={hair:['发型',{short:'清爽短发',bob:'齐肩波波',
 const wardrobePreset60={spring:{top:'cardigan',topColor:'rose',bottomColor:'cream',head:'bow',accessory:'none'},summer:{top:'sailor',topColor:'ocean',bottomColor:'cream',head:'sunhat',accessory:'none'},autumn:{top:'sweater',topColor:'ochre',bottomColor:'walnut',head:'beret',accessory:'glasses'},winter:{top:'sweater',topColor:'cream',bottomColor:'denim',head:'beret',accessory:'scarf'},pair:{top:'cardigan',topColor:'lavender',bottomColor:'cream',head:'none',accessory:'none'}};
 let wardrobeDraft60=null,wardrobeRevision60=null,wardrobePose60=24,wardrobePreviewSig60='',wardrobeWaiting60=false;
 function wardrobeBusy60(){return !connected||!state||['combat','party','activity','race','bond','invite'].some(k=>!!state[k])||!!state.dates57?.active;}
-function wardrobeScene60(){return game.scene.getScenes(true)[0];}
+function wardrobeScene60(){return game?.scene?.getScenes(true)[0];}
 function wardrobePhoto60(img,p){const c=p.appearance60?.active&&wardrobeScene60()?.appearanceCanvas(p.appearance60.config,24);img.src=c?c.toDataURL():'/art/v25/v57-look-'+p.look+'.webp';img.alt=p.name;if(c)img.classList.add('custom60-photo');}
 function wardrobeTab60(custom){$('#wardrobeCustom').hidden=!custom;$('#wardrobeGrid').hidden=custom;$('#wardrobeCustomTab').setAttribute('aria-pressed',String(custom));$('#wardrobeClassicTab').setAttribute('aria-pressed',String(!custom));if(custom)renderWardrobeCustom60();}
 function wardrobeReset60(){const p=me()?.appearance60;wardrobeDraft60=p?.config?{...p.config}:null;wardrobeRevision60=p?.revision??null;wardrobePose60=24;wardrobePreviewSig60='';wardrobeWaiting60=false;renderWardrobeCustom60();}
@@ -1254,7 +1262,7 @@ function renderJourney(){
  if(signature===journeySignature)return;journeySignature=signature;
  for(const button of all('[data-journey]'))button.setAttribute('aria-pressed',String(button.dataset.journey===journeyGroup));
  const list=$('#journeyList');list.replaceChildren();
- const choices=solo?[...journeyPlaces.filter(v=>v.group!=='together'),{group:'explore',title:'一个人的诗与远方',action:'date',desc:'七处风景，烟花、风筝与旅行纪念卡。'},{group:'explore',title:'独自远航',scene:'town',point:[870,460],radius:60,desc:'靠近码头后独自出海。'},{group:'explore',title:'欢乐游乐园',scene:'park',desc:'个人餐厅、环岛计时、宝石收集与机关遗迹。'},{group:'explore',title:'个人远征',scene:'home',desc:'回到海岸，在手册中选择职业与难度。'},{group:'life',title:'个人手账',action:'memory',desc:'保存小岛生活与未来来信。'}]:journeyPlaces;
+ const choices=solo?[...journeyPlaces.filter(v=>v.group!=='together'),{group:'explore',title:'一个人的诗与远方',action:'date',desc:'九处休闲地点，烟花、风筝、影院、晚餐与纪念卡。'},{group:'explore',title:'独自远航',scene:'town',point:[870,460],radius:60,desc:'靠近码头后独自出海。'},{group:'explore',title:'欢乐游乐园',scene:'park',desc:'个人餐厅、环岛计时、宝石收集与机关遗迹。'},{group:'explore',title:'个人远征',scene:'home',desc:'回到海岸，在手册中选择职业与难度。'},{group:'life',title:'个人手账',action:'memory',desc:'保存小岛生活与未来来信。'}]:journeyPlaces;
  for(const item of choices.filter(v=>v.group===journeyGroup&&(v.scene!=='cave'||state.navigation?.names?.cave))){
   const row=document.createElement('article'),copy=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p'),go=document.createElement('button');
   row.className='journey-row';title.textContent=item.title;desc.textContent=item.desc+(item.scene?' · '+placeName(item.scene):'')+(item.pair&&!partner?' · 等待伙伴上线':'');copy.append(title,desc);row.append(copy,go);
@@ -1418,20 +1426,20 @@ function openDates(){if(memoryBusy()||all('dialog[open]').length)return;resetInp
 function dateButton(text,fn,disabled=false){const b=document.createElement('button');b.textContent=text;b.type='button';b.disabled=disabled;b.onclick=fn;return b;}
 function dateEl(tag,text,cls){const el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el;}
 function dateNear(p,spot){return !!p&&p.scene===spot.scene&&Math.hypot(p.x-spot.point[0],p.y-spot.point[1])<=66;}
-function dateImage(spot,base=false){const im=document.createElement('img');im.src='/art/v25/v57-'+(base||soloPlay()?'base-':'date-')+(spot.cardArt||spot.id)+'.webp';im.alt=spot.name;return im;}
-const skyStyles64={fireworks:{gold:'金色星雨',rose:'蔷薇爱心',blue:'海蓝星星'},kite:{butterfly:'蝴蝶',star:'星星',heart:'爱心',rabbit:'小兔'}};
+function dateImage(spot,base=false){const im=document.createElement('img');im.loading='lazy';im.src=spot.coverArt?'/art/v25/'+spot.coverArt+'.webp':'/art/v25/v57-'+(base||soloPlay()?'base-':'date-')+(spot.cardArt||spot.id)+'.webp';im.alt=spot.name;return im;}
+const skyStyles64={fireworks:{gold:'金色星雨',rose:'蔷薇爱心',blue:'海蓝星星'},kite:{butterfly:'蝴蝶',star:'星星',heart:'爱心',rabbit:'小兔'},cinema:{ocean:'海风物语',forest:'森林漫游',stars:'星河旅人'},dinner:{sea:'海味晚餐',garden:'花园蔬食',dessert:'甜蜜茶点'}};
 function skyControls64(active){
  const options=skyStyles64[active.key];if(!options)return null;
  const box=dateEl('div','','date57-actions sky64-controls');const waiting=active.key==='fireworks'&&active.effect&&now()-active.effect.at<8;
  for(const [style,name] of Object.entries(options)){
-  const selected=active.effect?.style===style,button=dateButton(name,()=>{if(send({type:'date57',action:'effect',id:active.id,style})&&active.key==='fireworks')$('#dateDialog').close();},!!waiting||active.key==='kite'&&selected);
+  const selected=active.effect?.style===style,button=dateButton(name,()=>{if(send({type:'date57',action:'effect',id:active.id,style})&&active.key==='fireworks')$('#dateDialog').close();},!!waiting||active.key!=='fireworks'&&selected);
   button.setAttribute('aria-pressed',String(selected));box.append(button);
  }
  return box;
 }
 function skyCard64(photo,entry){
  const style=entry?.effect?.style;if(!skyStyles64[entry?.spot]?.[style])return;
- const mark=dateEl('span',({gold:'✧ ✷ ✧',rose:'♡ ♡ ♡',blue:'✩ ✦ ✩',butterfly:'🦋',star:'★',heart:'♡',rabbit:'🐇'})[style],'sky64-card-mark');mark.dataset.style=style;mark.setAttribute('aria-hidden','true');photo.append(mark);
+ const mark=dateEl('span',({gold:'✧ ✷ ✧',rose:'♡ ♡ ♡',blue:'✩ ✦ ✩',butterfly:'🦋',star:'★',heart:'♡',rabbit:'🐇',ocean:'≈  ◇  ≈',forest:'❧  ✿  ❧',stars:'✦  ☾  ✦',sea:'♧  ✧  ♧',garden:'✿  ❧  ✿',dessert:'♡  ✿  ♡'})[style],'sky64-card-mark');mark.dataset.style=style;mark.setAttribute('aria-hidden','true');photo.append(mark);
 }
 function renderDates(){
  const btn=$('#dateOpen'),dialog=$('#dateDialog'),d=state?.dates57,own=me(),partner=state?.players.find(p=>p.id!==id),active=d?.active;
@@ -1443,7 +1451,7 @@ function renderDates(){
  if(signature===dateSignature)return;dateSignature=signature;
  $('#dateTitle').textContent=solo?(active?'享受这一刻':'一个人的诗与远方'):(active?'正在享受约会':'今天去哪里约会');
  $('#datePlaces').textContent=solo?'赏景地点':'约会地点';$('#dateAlbum').textContent=solo?'个人纪念卡':'共同纪念卡';
- $('#dateHint').textContent=solo?(active?'不赶时间，移动或主动结束即可离开。':'七处风景，无门票、无打卡。走到喜欢的地方，坐一小会儿。'):active?'移动或主动结束即可离开，不影响伙伴的进度。':'无门票、无打卡。各自导航抵达后，双方确认即可。';
+ $('#dateHint').textContent=solo?(active?'不赶时间，移动或主动结束即可离开。':'九处休闲地点，无门票、无打卡。走到喜欢的地方，坐一小会儿。'):active?'移动或主动结束即可离开，不影响伙伴的进度。':'无门票、无打卡。各自导航抵达后，双方确认即可。';
  $('#datePlaces').setAttribute('aria-pressed',String(dateTab==='places'));$('#dateAlbum').setAttribute('aria-pressed',String(dateTab==='album'));
  const body=$('#dateBody');body.replaceChildren();
  if(dateTab==='album'){
@@ -1454,8 +1462,8 @@ function renderDates(){
    const poses=dateEl('div','','date57-poses');for(const q of entry.players){const img=document.createElement('img');wardrobePhoto60(img,q);poses.append(img);}photo.append(poses);card.append(photo,dateEl('strong',entry.title),dateEl('small',entry.players.map(q=>q.name).join(' & ')+' · '+new Date(entry.at*1000).toLocaleString()),dateEl('small',(datePhase[entry.phase]||'')+' · '+(dateWeather[entry.weather]||'')+(entry.moment?' · '+entry.moment:'')));list.append(card);
   }body.append(list);return;
  }
- if(active){const spot=d.spots.find(s=>s.id===active.key);if(!spot)return;const box=dateEl('article','','date57-active');box.append(dateImage(spot));const copy=dateEl('div');copy.append(dateEl('h3',spot.name+' · '+spot.action),dateEl('p',active.moment||'不赶时间，静静享受这一刻。'),dateEl('small',`${datePhase[state.atmosphere?.phase]||''} · ${dateWeather[state.atmosphere?.weather]||''}`));const sky=skyControls64(active);if(sky){copy.append(dateEl('small',active.key==='fireworks'?'选择形状与配色，点亮一场烟花。':'选择喜欢的风筝。'));copy.append(sky);}const row=dateEl('div','','date57-actions');row.append(dateButton(active.saved?'已收藏纪念卡':'收藏这一刻',()=>send({type:'date57',action:'save',id:active.id}),active.saved||now()-active.started<2||(active.key==='fireworks'&&(!active.effect||now()-active.effect.at<1.5))),dateButton(solo?'结束赏景':'结束约会',()=>{send({type:'date57',action:'stop',id:active.id});dialog.close();}),dateButton('回到风景',()=>dialog.close()));copy.append(row);box.append(copy);body.append(box);return;}
- const list=dateEl('div','','date57-grid');for(const spot of d.spots){const a=dateNear(own,spot),b=dateNear(partner,spot),card=dateEl('article','','date57-card');card.append(dateImage(spot),dateEl('strong',spot.name),dateEl('small',placeName(spot.scene)+' · '+spot.hint),dateEl('small',!spot.unlocked?'先调查森林路标解锁山脉':solo?(a?'已抵达 · 可以赏景':'前往赏景地点'):!partner?'伙伴离线，可先去看看':a&&b?'两人均已抵达':a?'你已抵达，等待伙伴':b?'伙伴已抵达':'前往约会地点','date57-status'));
+ if(active){const spot=d.spots.find(s=>s.id===active.key);if(!spot)return;const box=dateEl('article','','date57-active');box.append(dateImage(spot));const copy=dateEl('div');copy.append(dateEl('h3',spot.name+' · '+spot.action),dateEl('p',active.moment||'不赶时间，静静享受这一刻。'),dateEl('small',`${datePhase[state.atmosphere?.phase]||''} · ${dateWeather[state.atmosphere?.weather]||''}`));const sky=skyControls64(active);if(sky){copy.append(dateEl('small',active.key==='fireworks'?'选择形状与配色，点亮一场烟花。':active.key==='kite'?'选择喜欢的风筝。':active.key==='cinema'?'选择原创动态风景短片，回到场景欣赏。':'选择晚餐主题，自由享受，无需食材。'));copy.append(sky);}const row=dateEl('div','','date57-actions');row.append(dateButton(active.saved?'已收藏纪念卡':'收藏这一刻',()=>send({type:'date57',action:'save',id:active.id}),active.saved||now()-active.started<2||(active.key==='fireworks'&&(!active.effect||now()-active.effect.at<1.5))),dateButton(solo?'结束赏景':'结束约会',()=>{send({type:'date57',action:'stop',id:active.id});dialog.close();}),dateButton('回到风景',()=>dialog.close()));copy.append(row);box.append(copy);body.append(box);return;}
+ const list=dateEl('div','','date57-grid');for(const spot of d.spots){const a=dateNear(own,spot),b=dateNear(partner,spot),card=dateEl('article','','date57-card');card.append(dateImage(spot),dateEl('strong',spot.name),dateEl('small',placeName(spot.scene)+' · '+spot.hint),dateEl('small',!spot.unlocked?'请先解锁对应地点':solo?(a?'已抵达 · 可以赏景':'前往赏景地点'):!partner?'伙伴离线，可先去看看':a&&b?'两人均已抵达':a?'你已抵达，等待伙伴':b?'伙伴已抵达':'前往约会地点','date57-status'));
  const row=dateEl('div','','date57-actions');row.append(dateButton(a?'已抵达':'导航',()=>{dialog.close();setNavigation({scene:spot.scene,point:spot.point,radius:48,label:spot.name});setGuide(null);},a||memoryBusy()),dateButton(solo?'开始赏景':'邀请约会',()=>{dialog.close();send({type:'date_invite',spot:spot.id});},!spot.unlocked||!a||(!solo&&!b)||busy));card.append(row);list.append(card);}body.append(list);
 }
 $('#dateOpen').onclick=openDates;$('#datePlaces').onclick=()=>{dateTab='places';renderDates();};$('#dateAlbum').onclick=()=>{dateTab='album';renderDates();};$('#dateDialog').addEventListener('close',resetInput);

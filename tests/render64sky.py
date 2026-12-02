@@ -101,13 +101,13 @@ with sync_playwright() as p:
   assert page.evaluate("!orientationBlocked && virtualLandscape() === "+str(label=='portrait').lower()),errors
   assert page.locator('#orientationGate').count()==0
   page.locator('#soloMode').click();assert not page.locator('#room').is_visible();assert page.locator('#join').inner_text()=='开启我的小岛'
-  assert page.evaluate("document.getElementById('world').clientWidth===Math.max(innerWidth,innerHeight)||!virtualLandscape()")
+  assert page.evaluate("game===null && $('#world').hidden && $('#assetLoading64').hidden")
   page.screenshot(path=str(out/f'entry-{label}.png'))
   page.evaluate("id=0;connected=true;sound=false;guideMode=null;state="+json.dumps(fixture)+";state.world.mode='solo';state.players=state.players.slice(0,1);state.players[0].scene='home';state.players[0].x=360;state.players[0].y=310;stateAt=performance.now();$('#lobby').hidden=true;$('#hud').hidden=false;window.sentRC=[];socket={readyState:WebSocket.OPEN,bufferedAmount:0,send:s=>sentRC.push(JSON.parse(s))};window.rc=()=>game.scene.getScenes(true)[0];lastPacket=performance.now();setInterval(()=>lastPacket=performance.now(),500);renderGuide();renderStatus();")
   page.wait_for_function("rc()?.mode==='home'&&rc().entities.get('traveler-0')?.visible",timeout=20000)
   assert page.locator('#online').inner_text()=='1/1';assert not page.locator('#invite').is_visible();assert page.locator('#dateOpen').inner_text()=='旅行'
   page.evaluate("state.players[0].x=438;state.players[0].y=420;renderStatus()")
-  page.locator('#dateOpen').click();assert page.locator('.date57-grid .date57-card').count()==7
+  page.locator('#dateOpen').click();assert page.locator('.date57-grid .date57-card').count()==len(dates57.SPOTS)
   card=page.locator('.date57-grid .date57-card').filter(has_text='海岸风筝草地');card.get_by_role('button',name='开始赏景').click();assert page.evaluate("sentRC.some(m=>m.type==='date_invite'&&m.spot==='kite')")
   page.evaluate("state.dates57.active={id:'kite-card',key:'kite',scene:'home',point:[460,420],seats:[[438,420]],started:now()-9,saved:false,solo:true,effect:{style:'butterfly',at:now()-9}};state.atmosphere.hour=15;state.atmosphere.phase='day';state.atmosphere.weather='clear';renderStatus()")
   page.wait_for_function("rc().labels.get('date-active')?.visible&&rc().labels.get('date-active').text.startsWith('自在放风筝')")

@@ -609,4 +609,12 @@ async def play(ws:WebSocket,code:str):
         try: await ws.close()
         except Exception: pass
 
-app.mount('/',StaticFiles(directory=ROOT/'static',html=True),name='static')
+class CachedArtFiles(StaticFiles):
+    """Public immutable-in-content during a normal play session; revalidate after one hour."""
+    async def get_response(self,path,scope):
+        response=await super().get_response(path,scope)
+        if path.startswith('art/') and response.status_code in (200,304):
+            response.headers['Cache-Control']='public, max-age=3600'
+        return response
+
+app.mount('/',CachedArtFiles(directory=ROOT/'static',html=True),name='static')

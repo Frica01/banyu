@@ -487,3 +487,6 @@ html.virtual-landscape #dateDialog{width:min(940px,calc(100vh - 28px))}
 
 /* Beta 4.3: calm sky activities and keepsake accents. */
 .sky64-controls button[aria-pressed=true]{background:#b8cdb2;color:#203c36;border-color:#e5d8b1}.sky64-card-mark{position:absolute;top:6%;left:12%;right:12%;text-align:center;font-size:clamp(16px,2.4vw,34px);color:#ffe2a1;text-shadow:0 1px 5px #39494c,0 0 8px #ffe9c2;pointer-events:none}.sky64-card-mark[data-style=rose],.sky64-card-mark[data-style=heart]{color:#ffbdd1}.sky64-card-mark[data-style=blue]{color:#b7e4ff}
+
+/* Keep the entry light. Display progress only after a valid room snapshot. */
+#assetLoading64{position:absolute;inset:0;z-index:80;display:grid;place-items:center;background:#142722ee;color:#f7e5bd;text-align:center;padding:20px}#assetLoading64>div{width:min(340px,85%);padding:20px;border:1px solid #c6b48b66;border-radius:16px;background:#243c34}#assetLoading64 p{font-size:12px;color:#d1d3be}#assetProgress64{width:100%;accent-color:#b3d0a6}#assetPercent64{display:block;margin-top:6px}
