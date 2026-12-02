@@ -169,6 +169,7 @@ def new_invite(r,p,kind,t):
         q=next(q for q in r['players'].values() if q['id']!=p['id'])
         if not companionship.available(r,p,q) or (kind=='ride' and life.scene(p)!='home'):return '请靠近伙伴'
         if r.get('bond'):return '请先结束当前同行'
+        if kind in companionship.MODES and not companionship.mode_allowed(kind,life.scene(p)):return '晚安拥抱请在卧室进行'
     r['invite']={'id':secrets.token_hex(8),'kind':kind,'by':p['id'],'name':p['name'],'phase':'pending','until':t+15,'roles':{'0':'vanguard','1':'support'},'ready':{'0':False,'1':False}}
     return '已发出邀请'
 
@@ -208,7 +209,7 @@ def invite_action(r,p,m,t):
         if kind=='stop':
             if life.scene(p)=='sea':return '请先返回港口'
             r['bond']=None;return '结束双人同行'
-        if kind not in companionship.MODES and kind!='ride':return None
+        if not isinstance(kind,str) or (kind not in companionship.MODES and kind!='ride'):return None
         if inv and inv['kind']==kind and inv['by']!=i and inv['phase']=='pending':
             m={'type':'invite_accept','id':inv['id']};k=m['type']
         else:return new_invite(r,p,kind,t)
