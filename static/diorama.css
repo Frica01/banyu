@@ -480,3 +480,6 @@ html.virtual-landscape #memory60Dialog,html.virtual-landscape #collectionDialog,
 body.solo-play [data-home]:not(#stopBond),body.solo-play #indoorHug,body.solo-play #indoorHand,body.solo-play #companionToggle,body.solo-play #mailOpen,body.solo-play [data-journey=together]{display:none!important}
 /* Solo travel dialog uses the logical landscape width, including native top-layer dialogs. */
 html.virtual-landscape #dateDialog{width:min(940px,calc(100vh - 28px))}
+
+/* Beta 4.2: relaxed land cycling. */
+#bikeHUD{position:absolute;left:50%;top:82px;transform:translateX(-50%);z-index:31;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:12px;background:#243d36e8;color:#f7e5bc;font-size:12px;white-space:nowrap}#bikeHUD[hidden]{display:none}#bikeHUD button{padding:4px 8px;min-height:30px}#bikeStyle{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:6px 0;font-size:12px}#bikeStyle select{width:auto}#bikeStyle label{margin:0}#bikeStyle input{width:auto}body.touch-layout #bikeHUD{top:auto;bottom:14px;left:50%}
