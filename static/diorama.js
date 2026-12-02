@@ -787,14 +787,14 @@ function moveSceneDragMobile(e,key){
  setZoomR07(viewZoomR07,e,d.fixed);
  inputTraceR10.pan=(inputTraceR10.pan||0)+1;
 }
-function rememberScenePressMobile(e,key){const point=worldPoint(e);scenePressMobile=point?{key,point,target:state?.combat?null:tapHit(point),scene:tapScene(),at:performance.now()}:null;}
+function rememberScenePressMobile(e,key){if(hybridControls()&&document.body.classList.contains('more-open')){document.body.classList.remove('more-open');$('#moreToggle').setAttribute('aria-expanded','false');}const point=worldPoint(e);scenePressMobile=point?{key,point,target:state?.combat?null:tapHit(point),scene:tapScene(),at:performance.now()}:null;}
 function touchTapR07(e,press=null){
   const pt=press?.point||worldPoint(e);if(!pt)return;e.preventDefault();
   if(state?.combat&&(pointer!==null||attackPointer!==null))return;
   if(state?.combat){const actor=tapActor();if(!actor||actor.hp<=0||state.combat.pausedAt||state.combat.phase!=='playing')return;const enemy=state.combat.enemies.filter(v=>v.hp>0&&Math.abs(v.x-pt.x)<42&&pt.y<=v.y+15&&pt.y>=v.y-112).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y-35)-Math.hypot(b.x-pt.x,b.y-pt.y-35))[0];if(enemy){clearTap();send({type:'combat_lock',target:enemy.id});send({type:'combat_attack'});return;}startTap(pt);return;}
   const picked=press?press.target:tapHit(pt);
   const target=picked?tapTargets().find(q=>sameTarget(q,picked)):null;
-  lastTapMobile={point:[pt.x,pt.y],target:picked?{key:picked.key,type:picked.type,point:picked.point}:null,valid:!picked||!!target,pressMs:press?Math.round(performance.now()-press.at):null};
+  lastTapMobile={sequence:(lastTapMobile?.sequence||0)+1,point:[pt.x,pt.y],target:picked?{key:picked.key,type:picked.type,point:picked.point}:null,valid:!picked||!!target,pressMs:press?Math.round(performance.now()-press.at):null,at:performance.now()};
   if(picked&&!target){notice('交互目标已变化，请重新点击');return;}
   viewAnchorR09=null;updateZoomControlsR08();startTap(pt,target);
 }
@@ -978,17 +978,29 @@ $('#guideMap').onclick=()=>openMap();
 $('#guideJourney').onclick=()=>openJourney();
 $('#journeyOpen').onclick=()=>openJourney();
 let layoutKeyR10=null;
+ // Keep one stable row on mobile. Move secondary life actions into the existing
+ // More menu without cloning buttons or losing event handlers; restore desktop order.
+const secondaryTopMobile=['quiet64','todayR02','dateOpen','collectionOpen'].map(id=>{
+ const el=$('#'+id),anchor=document.createComment('mobile-top-'+id);el.before(anchor);return {el,anchor};
+});
+function syncSecondaryTopMobile(){
+ const mobile=hybridControls();
+ for(const {el,anchor} of secondaryTopMobile){
+   if(mobile&&el.parentElement!==$('#moreActions'))$('#moreActions').append(el);
+   else if(!mobile&&el.parentElement=== $('#moreActions'))anchor.after(el);
+ }
+}
 function syncTouchLayout(){
  const key=hybridControls()+':'+virtualLandscape();
  if(layoutKeyR10!==key){layoutKeyR10=key;inputTraceR10.layoutReset++;resetInput();}
- document.body.classList.toggle('touch-layout',hybridControls());document.body.classList.toggle('hybrid-layout',hybridControls());syncOrientationGate();syncViewportR08();renderGuide();
+ document.body.classList.toggle('touch-layout',hybridControls());document.body.classList.toggle('hybrid-layout',hybridControls());syncSecondaryTopMobile();syncOrientationGate();syncViewportR08();renderGuide();
 }
 const topbarMobile=$('.topbar');function syncTopbarMobile(){document.documentElement.style.setProperty('--mobile-top-edge',Math.ceil(topbarMobile.offsetTop+topbarMobile.offsetHeight+6)+'px');}
 if(typeof ResizeObserver==='function')new ResizeObserver(syncTopbarMobile).observe(topbarMobile);
 addEventListener('resize',syncTopbarMobile);syncTopbarMobile();
 touchControls.addEventListener('change',syncTouchLayout);landscapeTouch.addEventListener('change',syncTouchLayout);window.addEventListener('resize',syncTouchLayout);syncTouchLayout();
 $('#moreToggle').onclick=()=>{const open=$('#moreToggle').getAttribute('aria-expanded')!=='true';$('#moreToggle').setAttribute('aria-expanded',String(open));document.body.classList.toggle('more-open',open);};
-for(const button of all('#moreActions button'))button.addEventListener('click',()=>{document.body.classList.remove('more-open');$('#moreToggle').setAttribute('aria-expanded','false');});
+$('#moreActions').addEventListener('click',e=>{if(!e.target.closest('button'))return;document.body.classList.remove('more-open');$('#moreToggle').setAttribute('aria-expanded','false');});
 renderGuide();
 $('#menu').onclick = () => {
   const open = $('#expeditions').classList.toggle('open');
@@ -1868,7 +1880,8 @@ $('#memory60Dialog').addEventListener('close',()=>{resetInput();clearTimeout(mem
 // Mobile-first scrolling: one native TouchEvent path for all scrollable UI,
 // including rotated top-layer dialogs and nested lists. Never capture world gestures.
 const scrollRootMobile='#mapScrollR09,.dialog-scroll-r11,#inviteDialog,#menuBody,.hud-panel,#lobby,#moreActions';
-const scrollExcludeMobile='input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable],.design53-plan';
+// A tap on a single-line field still edits it; a drag over it scrolls the outer panel.
+const scrollExcludeMobile='input[type=range],input[type=color],input[type=file],textarea,select,[contenteditable],.design53-plan';
 let scrollDragMobile=null,scrollClickMobile=null;
 function scrollChainMobile(target,root){
  const chain=[];
@@ -1894,14 +1907,14 @@ function beginScrollMobile(t,id){
  if(!hybridControls()||!virtualLandscape()||!(t.target instanceof Element)||t.target.closest(scrollExcludeMobile))return;
  const root=t.target.closest(scrollRootMobile);if(!root||!root.getClientRects().length)return;
  const outer=root.closest('#menuBody')||root,chain=scrollChainMobile(t.target,outer);if(!chain.length)return;
- scrollDragMobile={id,root:outer,chain,x:t.clientX,y:t.clientY,last:0,axis:null,rotated:true};
+ scrollDragMobile={id,root:outer,chain,x:t.clientX,y:t.clientY,last:0,axis:null,rotated:true,origin:t.target};
  scrollTraceMobile.start++;scrollTraceMobile.last={root:outer.id||outer.closest('dialog')?.id||outer.className,hit:t.target.tagName};
 }
 function moveScrollMobile(t,id,e,capture=false){
  const d=scrollDragMobile;if(!d||d.id!==id)return;
  if(!d.root.isConnected||!d.root.getClientRects().length||!virtualLandscape()){scrollDragMobile=null;return;}
  const dx=t.clientX-d.x,dy=t.clientY-d.y;
- if(!d.axis){if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;d.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';if(capture)try{d.root.setPointerCapture(id);}catch{}}
+ if(!d.axis){if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;d.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';if(capture)try{d.root.setPointerCapture(id);}catch{};if(d.origin instanceof HTMLInputElement&&document.activeElement===d.origin)d.origin.blur()}
  const pos=d.axis==='x'?dx:-dy;if(e.cancelable)e.preventDefault();
  scrollMobileDelta(d.chain,pos-d.last);d.last=pos;scrollTraceMobile.move++;
  scrollTraceMobile.last={root:d.root.id||d.root.closest('dialog')?.id||d.root.className,axis:d.axis,delta:pos,top:d.chain.map(el=>el.scrollTop)};

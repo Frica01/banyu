@@ -81,12 +81,22 @@ def run(browser):
         a.locator('#join').click();ready(a)
         wait(a,lambda:len(players(sa))==len(players(sb))==2,'rejoin did not recover both players')
         assert sa['slot']==0
-        # Short concurrent idle observation, not a long-run device benchmark.
-        a.wait_for_timeout(10000)
-        perf=[p.evaluate('banyuPerformance()') for p in [a,b]]
+        # 120s concurrent idle smoke; not a device thermal or long-run benchmark.
+        samples=[]
+        for i in range(9):
+            if i:a.wait_for_timeout(15000)
+            row=[p.evaluate('({perf:banyuPerformance(),connection:banyuDiagnostics().connection,heap:performance.memory?.usedJSHeapSize??null})') for p in [a,b]]
+            assert all(v['connection']['connected'] and v['perf'] and v['perf']['samples']>0 for v in row),row
+            assert len(players(sa))==len(players(sb))==2
+            samples.append(row)
+        perf=[v['perf'] for v in samples[-1]]
+        for first,last in zip(samples[0],samples[-1]):
+            assert last['connection']['reconnects']==first['connection']['reconnects']
+            assert last['perf']['textureRGBABytes']<=first['perf']['textureRGBABytes']+64*1024*1024
+            assert last['perf']['textureSources']<=first['perf']['textureSources']+32
         assert all(p and p['samples']>0 and p['battleSheets']==0 for p in perf)
         assert not sa['errors'] and not sb['errors'],(sa['errors'],sb['errors'])
-        (OUT/'pair-r15-report.json').write_text(json.dumps({'fixture':False,'environment':'headless Chromium / SwiftShader requested','quality':'economy','observationMs':10000,'movementDistances':[moved_a,moved_b],'slots':[sa['slot'],sb['slot']],'reconnects':a.evaluate('banyuDiagnostics().connection.reconnects'),'performance':perf},indent=2),encoding='utf-8')
+        (OUT/'pair-r15-report.json').write_text(json.dumps({'fixture':False,'environment':'headless Chromium / SwiftShader requested','quality':'economy','observationMs':120000,'samples':samples,'movementDistances':[moved_a,moved_b],'slots':[sa['slot'],sb['slot']],'reconnects':a.evaluate('banyuDiagnostics().connection.reconnects'),'performance':perf},indent=2),encoding='utf-8')
         print('PASS two independent browsers: join, movement replication, offline/online, owner and position recovery, lobby return and rejoin',flush=True)
     finally:
         for c in contexts:c.close()

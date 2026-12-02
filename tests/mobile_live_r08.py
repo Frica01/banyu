@@ -25,7 +25,7 @@ def swipe_scroll(page,scroll,physical=False,reverse=False):
     if axis=='x':cx-=sign*distance/2
     else:cy-=sign*distance/2
     # Choose a non-form target with room to drag. Native controls retain their own gestures.
-    points=scroll.evaluate("""(el,args)=>{const [axis,d]=args,r=el.getBoundingClientRect();for(let y=Math.max(r.top+12,24);y<Math.min(r.bottom-12,innerHeight-24);y+=10)for(let x=Math.max(r.left+12,24);x<Math.min(r.right-12,innerWidth-24);x+=10){const ex=x+(axis==='x'?d:0),ey=y+(axis==='y'?d:0);if(ex<r.left+3||ex>r.right-3||ey<r.top+3||ey>r.bottom-3)continue;const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit)||hit.closest('input,select,textarea,[contenteditable],.design53-plan'))continue;let nested=false;for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))nested=true;if(!nested)return [x,y];}return null;}""",[axis,distance*sign])
+    points=scroll.evaluate("""(el,args)=>{const [axis,d]=args,r=el.getBoundingClientRect();for(let y=Math.max(r.top+12,24);y<Math.min(r.bottom-12,innerHeight-24);y+=10)for(let x=Math.max(r.left+12,24);x<Math.min(r.right-12,innerWidth-24);x+=10){const ex=x+(axis==='x'?d:0),ey=y+(axis==='y'?d:0);if(ex<r.left+3||ex>r.right-3||ey<r.top+3||ey>r.bottom-3)continue;const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit)||hit.closest('input[type=range],input[type=color],input[type=file],select,textarea,[contenteditable],.design53-plan'))continue;let nested=false;for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))nested=true;if(!nested)return [x,y];}return null;}""",[axis,distance*sign])
     assert points,('no swipe target',r)
     x,y=points;before=scroll.evaluate('el=>el.scrollTop')
     cdp=page.context.new_cdp_session(page)
@@ -45,15 +45,19 @@ def settle_camera(page):
 
 def find_world_hit(page,key=None,kind=None,ground=False):
     settle_camera(page)
+    page.wait_for_function("document.querySelector('#arrivalBanner').hidden",timeout=6000)
+    settle_camera(page)
     # Pick an interior point of a visible target, not a fragile hitbox edge.
-    return page.evaluate("""({key,kind,ground})=>{const matches=h=>h&&(ground?!h.target&&h.walkable&&h.distance>65&&h.distance<160:h.target?.key===key&&(!kind||h.target.type===kind)),hits=[];for(let y=16;y<innerHeight-16;y+=8)for(let x=16;x<innerWidth-16;x+=8){const h=banyuMobileHit(x,y);if(!matches(h))continue;const score=[[4,0],[-4,0],[0,4],[0,-4],[8,0],[-8,0],[0,8],[0,-8]].filter(([dx,dy])=>matches(banyuMobileHit(x+dx,y+dy))).length;hits.push([x,y,h,score]);}hits.sort((a,b)=>b[3]-a[3]||(ground?Math.abs(a[2].distance-100)-Math.abs(b[2].distance-100):a[2].distance-b[2].distance));return hits[0]||null;}""",{'key':key,'kind':kind,'ground':ground})
+    return page.evaluate("""({key,kind,ground})=>{const matches=h=>h&&(ground?!h.target&&h.walkable&&h.distance>65&&h.distance<160:h.target?.key===key&&(!kind||h.target.type===kind)),hits=[];for(let y=24;y<innerHeight-24;y+=8)for(let x=24;x<innerWidth-24;x+=8){const bar=document.querySelector('.topbar').getBoundingClientRect();if(x>=bar.left-12&&x<=bar.right+12&&y>=bar.top-12&&y<=bar.bottom+12)continue;const h=banyuMobileHit(x,y);if(!matches(h))continue;const score=[[4,0],[-4,0],[0,4],[0,-4],[8,0],[-8,0],[0,8],[0,-8]].filter(([dx,dy])=>matches(banyuMobileHit(x+dx,y+dy))).length;hits.push([x,y,h,score]);}hits.sort((a,b)=>b[3]-a[3]||(ground?Math.abs(a[2].distance-100)-Math.abs(b[2].distance-100):a[2].distance-b[2].distance));return hits[0]||null;}""",{'key':key,'kind':kind,'ground':ground})
 
 def tap_world(page,key=None,kind=None,ground=False):
     hit=find_world_hit(page,key,kind,ground)
     assert hit,('no visible world target',key,kind,ground,page.evaluate('banyuDiagnostics().player'))
     print('WORLD TOUCH',key,kind,ground,hit,flush=True)
+    seq=page.evaluate('banyuDiagnostics().input.lastTap?.sequence||0')
     page.touchscreen.tap(hit[0],hit[1])
     page.wait_for_timeout(180)
+    page.wait_for_function('seq=>(banyuDiagnostics().input.lastTap?.sequence||0)>seq',arg=seq,timeout=5000)
     actual=page.evaluate('banyuDiagnostics().input.lastTap')
     assert actual and (actual['target'] is None if ground else actual['target'] and actual['target']['key']==key and actual['target']['type']==kind),('actual touch target mismatch',hit,actual)
     assert actual['valid'],actual
@@ -73,6 +77,11 @@ def run(browser,label,w,h,touch):
         page.locator('#soloMode').click();page.locator('#name').fill('测试旅人');page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed&&banyuDiagnostics().cameraZoom>0",timeout=60000)
         original=page.evaluate("banyuDiagnostics().cameraZoom")
+        if touch:
+            assert page.locator('#moreActions #todayR02').count()==1
+            assert page.locator('#moreActions #dateOpen').count()==1
+            assert page.locator('#worldMap').is_visible()
+            assert page.locator('.topbar').evaluate("el=>getComputedStyle(el).flexWrap==='nowrap'")
         page.locator('#worldMap').click()
         assert page.locator('#mapCloseR09').is_visible()
         close=page.locator('#mapCloseR09').bounding_box()
@@ -267,7 +276,9 @@ def run(browser,label,w,h,touch):
             page.locator('#atlasStart').click()
             page.locator('#navWalk').click()
             page.wait_for_function("banyuDiagnostics().player?.scene==='forest'&&banyuDiagnostics().zoomAllowed",timeout=30000)
-            if not find_world_hit(page,'walker','npc'):
+            # Zoom out through the actual control until the resident is safely outside HUD.
+            for _ in range(4):
+                if find_world_hit(page,'walker','npc'):break
                 page.locator('#zoomMinusR08').click();page.wait_for_timeout(350)
             tap_world(page,'walker','npc')
             page.wait_for_function("document.querySelector('#npcDialog').open&&document.querySelector('#npcOptions').children.length>0",timeout=30000)
@@ -288,6 +299,19 @@ def run(browser,label,w,h,touch):
         page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().renderRunning&&banyuDiagnostics().connection.connected&&banyuDiagnostics().zoomAllowed",timeout=60000)
 
+        if touch:
+            samples=[]
+            for i in range(7):
+                if i:page.wait_for_timeout(15000)
+                snap=page.evaluate("""()=>({renderer:banyuPerformance(),connected:banyuDiagnostics().connection.connected,reconnects:banyuDiagnostics().connection.reconnects,heap:performance.memory?.usedJSHeapSize??null})""")
+                samples.append(snap)
+                assert snap['connected'] and snap['renderer'] and snap['renderer']['samples']>0,(label,'mobile soak disconnected or renderer inactive',snap)
+            (OUT/f'mobile-soak-{label}.json').write_text(json.dumps({'environment':'headless Chromium software rendering','durationMs':90000,'samples':samples},indent=2),encoding='utf-8')
+            first,last=samples[0]['renderer'],samples[-1]['renderer']
+            assert last['textureRGBABytes']<=first['textureRGBABytes']+64*1024*1024,(label,'texture estimate grew unexpectedly')
+            assert last['textureSources']<=first['textureSources']+32,(label,'texture sources grew unexpectedly')
+            assert samples[-1]['reconnects']==samples[0]['reconnects'],(label,'unexpected reconnect in soak')
+            print('PASS 90s mobile idle soak:',label,flush=True)
         assert not errors,(label,errors)
         print('PASS actual HTTP, module loading, login, input, modal layout, render suspend/resume:',label,flush=True)
     except Exception:
