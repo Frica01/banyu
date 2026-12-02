@@ -2,6 +2,7 @@
 import math
 import secrets
 import adventure
+import life
 
 ENTRY=(910,335)
 EXIT=(240,505)
@@ -28,7 +29,7 @@ def walkable(x,y,scene='town'):
     if scene=='sea':return 210<=x<=990 and 145<=y<=535 and all(math.hypot(x-a,y-b)>rad+20 for a,b,rad in ISLANDS)
     return 195<=x<=1005 and 170<=y<=545 and all(math.hypot(x-a,y-b)>rad for a,b,rad in BUILDINGS)
 
-def can_sail(r):return len(r['players'])==2 and all(q.get('scene')=='town' and close(q,DOCK,85) for q in r['players'].values())
+def can_sail(r):return len(r['players'])==life.required_players(r) and all(q.get('scene')=='town' and close(q,DOCK,85) for q in r['players'].values())
 
 def launch(r,leader):
     if not can_sail(r):return False
@@ -57,7 +58,7 @@ def handle(r,p,m,t):
             if not close(p,HARBOR,85):return '请将船驶回港口'
             land(r);return '共同返航'
         if a=='cache':
-            if not all(q.get('scene')=='sea' and close(q,TREASURE,85) for q in r['players'].values()) or len(r['players'])!=2:return '请两人共同驶到漂流宝箱'
+            if not all(q.get('scene')=='sea' and close(q,TREASURE,85) for q in r['players'].values()) or len(r['players'])!=life.required_players(r):return '请靠近漂流宝箱'
             if t<d['cache_at']:return '这片海域暂时没有新宝箱'
             d['cache_at']=t+COOLDOWN;d['voyages']+=1;w['coins']+=8;w['materials']+=2;return '共同发现漂流宝箱 · +8金币 +2材料'
         return '请先返航'

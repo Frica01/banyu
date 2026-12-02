@@ -70,8 +70,9 @@ def handle(r,p,m,t):
                 if (p.get('lifePose') or {}).get('kind')!='eat':return False,result
             life.mark_pose(p,'eat',t,6,slot=slot,item=f['item']);p['lifePose']['recipe']=meal['recipe'];meal['eaten'].append(p['id']);msg='享用了'+RECIPES[meal['recipe']][0]
             note(w,p,msg,t)
-            if len(meal['eaten'])==2:
-                msg='两个人都享用了'+RECIPES[meal['recipe']][0];f.pop('supper60');note(w,p,msg,t)
+            if len(meal['eaten'])==(1 if life.solo(r) else 2):
+                f.pop('supper60')
+                if not life.solo(r):msg='两个人都享用了'+RECIPES[meal['recipe']][0];note(w,p,msg,t)
         else:
             allowed={'read':('sofa','bed','doublebed'),'rain':('sofa','bed','doublebed'),'sleep':('bed','doublebed')}
             if f['item'] not in allowed[a]:return False,'请选择适合的座位或床铺'

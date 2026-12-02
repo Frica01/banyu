@@ -469,3 +469,12 @@ body.hybrid-layout #wardrobeDialog{width:min(730px,94vw);max-width:94vw}body.hyb
 body.touch-layout.more-open #moreActions{flex-wrap:wrap;max-width:min(420px,calc(100vw - 24px));justify-content:flex-end}
 .memory60-filter{flex-wrap:wrap}
 #memory60Export{white-space:nowrap}
+
+/* 4.1.1: automatic virtual landscape; native top-layer dialogs rotate independently. */
+html.virtual-landscape body{position:absolute;left:100vw;top:0;width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
+html.virtual-landscape dialog[open]{position:fixed;inset:auto;left:50%;top:50%;margin:0;max-width:calc(100vh - 24px);transform:translate(-50%,-50%) rotate(90deg)}
+html.virtual-landscape dialog.panel{width:min(390px,calc(100vh - 32px))}
+html.virtual-landscape #mapDialog{width:min(780px,calc(100vh - 28px))}
+html.virtual-landscape #memory60Dialog,html.virtual-landscape #collectionDialog,html.virtual-landscape #wardrobeDialog,html.virtual-landscape #lifeDialog{width:min(780px,calc(100vh - 28px))}
+.entry-modes{display:flex;gap:8px;margin:5px 0}.entry-modes button{flex:1}.entry-modes [aria-pressed=true]{background:#d9c998!important;color:#203a31!important;font-weight:700}#soloHint{font-size:12px;color:var(--muted);margin:6px 0}
+body.solo-play [data-home]:not(#stopBond),body.solo-play #indoorHug,body.solo-play #indoorHand,body.solo-play #companionToggle,body.solo-play #mailOpen,body.solo-play [data-journey=together]{display:none!important}
