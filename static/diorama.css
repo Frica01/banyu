@@ -653,3 +653,19 @@ dialog.panel[open]:not(#mapDialog){max-height:calc(var(--r08-lh,100dvh) - 16px);
 html.virtual-landscape dialog.panel[open]:not(#mapDialog){left:calc(var(--r08-pw,100vw)/2);top:calc(var(--r08-ph,100vh)/2);max-height:calc(var(--r08-lh,100vw) - 16px);max-width:calc(var(--r08-lw,100vh) - 16px)}
 dialog.panel .dialog-close-r10{position:sticky;top:0;float:right;z-index:6;margin:0 0 6px 8px;background:inherit}
 dialog.panel .dialog-close-r10 button{min-height:34px;white-space:nowrap;padding:4px 9px;border-radius:7px;background:#30483d;color:#f9ecd4}
+
+/* R11: all ordinary modal controls fit the logical viewport, including
+   rotated top-layer dialogs. The invitation dialog retains its consent UI. */
+dialog.dialog-shell-r11[open]{display:flex;flex-direction:column;overflow:hidden;max-height:calc(var(--r08-lh,100dvh) - 18px);max-width:calc(var(--r08-lw,100vw) - 18px);padding:0;min-height:0}
+dialog.dialog-shell-r11 .dialog-header-r11{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:1px solid #b8b79555;background:inherit}
+dialog.dialog-shell-r11 .dialog-title-r11{font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog.dialog-shell-r11 .dialog-close-r10{position:static;float:none;margin:0;background:transparent;flex-shrink:0}
+dialog.dialog-shell-r11 .dialog-scroll-r11{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:10px 14px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+html.virtual-landscape dialog.dialog-shell-r11[open]{max-height:calc(var(--r08-lh,100vw) - 18px);max-width:calc(var(--r08-lw,100vh) - 18px)}
+html.virtual-landscape .dialog-scroll-r11{touch-action:none}
+html.virtual-landscape .dialog-scroll-r11 button{touch-action:none}
+html.virtual-landscape .dialog-scroll-r11 input,html.virtual-landscape .dialog-scroll-r11 textarea,html.virtual-landscape .dialog-scroll-r11 select{touch-action:auto}
+body.hybrid-layout dialog.dialog-shell-r11 .dialog-scroll-r11{padding:8px 10px}
+body.hybrid-layout #wardrobeDialog .dialog-scroll-r11>p.muted{margin:3px 0 7px;font-size:11px}
+body.hybrid-layout .dialog-shell-r11 .dialog-header-r11{padding:5px 8px}
+body.hybrid-layout .dialog-shell-r11 .dialog-close-r10 button{min-height:36px;min-width:64px}

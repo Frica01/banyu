@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'screenshots'/'v64rebirth';OUT.mkdir(parents=True,exist_ok=True)
 URL='http://127.0.0.1:8768'
 def fit(page):
-    page.wait_for_function("window.banyuDiagnostics?.().build==='bugfix10'")
+    page.wait_for_function("window.banyuDiagnostics?.().build==='bugfix11'")
     return page.evaluate("""()=>{const l=document.querySelector('#lobby'),r=l.getBoundingClientRect(),v=visualViewport;
       const keys=['#name','#join','#soloMode','#duoMode',...document.querySelector('#duoFields').hidden?[]:['#room','#random']];
       return {fit:l.scrollHeight<=l.clientHeight+1&&l.scrollWidth<=l.clientWidth+1&&keys.every(k=>{const b=document.querySelector(k).getBoundingClientRect();return b.width>0&&b.height>0&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.right<=v.width+1&&b.bottom<=v.height+1}),layout:[l.clientWidth,l.clientHeight],visible:[v.width,v.height]};}""")
@@ -17,8 +17,8 @@ def run(browser,label,w,h,touch):
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     try:
         response=page.goto(URL,wait_until='domcontentloaded');assert 'no-cache' in response.headers.get('cache-control','')
-        page.wait_for_function("window.banyuDiagnostics?.().build==='bugfix10'")
-        assert page.locator('#buildR08').inner_text()=='稳定性修复 R10'
+        page.wait_for_function("window.banyuDiagnostics?.().build==='bugfix11'")
+        assert page.locator('#buildR08').inner_text()=='移动端修复 R11'
         if touch:
             for mode in ['duo','solo']:
                 page.locator('#'+mode+'Mode').click();result=fit(page);assert result['fit'],(label,mode,result);page.screenshot(path=str(OUT/f'live-r08-{label}-{mode}.png'))
@@ -58,6 +58,7 @@ def run(browser,label,w,h,touch):
             mid=[(a[0]+b[0])/2,(a[1]+b[1])/2]
             def point(p,i,f):return {'x':mid[0]+(p[0]-mid[0])*f,'y':mid[1]+(p[1]-mid[1])*f,'id':i}
             cdp=page.context.new_cdp_session(page)
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[point(a,1,.5)]})
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[point(a,1,.5),point(b,2,.5)]})
             for factor in [.6,.7,.8,.9,1]:cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[point(a,1,factor),point(b,2,factor)]})
             cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
@@ -79,8 +80,19 @@ def run(browser,label,w,h,touch):
         assert b['x']>=0 and b['y']>=0 and b['x']+b['width']<=page.viewport_size['width']+1 and b['y']+b['height']<=page.viewport_size['height']+1,(label,b)
         page.keyboard.down('w');page.keyboard.up('w')
         close.click();assert not page.locator('#modal').is_visible()
+        # Check each ordinary modal's geometry without invoking game actions.
+        # These are layout probes; the real backpack/map entry above is separate.
+        for dialog_id in ['bikeDialog','dateDialog','lifeDialog','collectionDialog','memory60Dialog','memoryDialog','mailDialog','wardrobeDialog','graphicsDialog','journeyDialog','npcDialog']:
+            d=page.locator('#'+dialog_id);d.evaluate('el=>el.showModal()')
+            try:
+                bar=d.locator('.dialog-header-r11');button=bar.locator('button');scroll=d.locator('.dialog-scroll-r11')
+                assert button.is_visible() and scroll.is_visible(),(label,dialog_id)
+                bounds=button.bounding_box()
+                assert bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=page.viewport_size['width']+1 and bounds['y']+bounds['height']<=page.viewport_size['height']+1,(label,dialog_id,bounds)
+                assert scroll.evaluate('el=>el.clientHeight>0'),(label,dialog_id)
+            finally:d.evaluate('el=>el.close()')
         assert not errors,(label,errors)
-        print('PASS actual HTTP, module loading, login, input:',label,flush=True)
+        print('PASS actual HTTP, module loading, login, input and modal layout:',label,flush=True)
     finally:page.close()
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:

@@ -1,6 +1,6 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix01';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix01';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-bugfix01';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix02';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix02';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-bugfix02';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -726,7 +726,7 @@ $('#zoomResetR07').onclick=()=>setZoomR07(1);
 $('#zoomMinusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07-.15);};
 $('#zoomPlusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07+.15);};
 // Read-only build and camera status, without room code, user identity or token.
-window.banyuDiagnostics=()=>({build:'bugfix10',ready:gameReady64,zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
+window.banyuDiagnostics=()=>({build:'bugfix11',ready:gameReady64,zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
 function touchTapR07(e){
   const pt=worldPoint(e);if(!pt)return;e.preventDefault();
   if(state?.combat){const actor=tapActor();if(!actor||actor.hp<=0||state.combat.pausedAt||state.combat.phase!=='playing')return;const enemy=state.combat.enemies.filter(v=>v.hp>0&&Math.abs(v.x-pt.x)<42&&pt.y<=v.y+15&&pt.y>=v.y-112).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y-35)-Math.hypot(b.x-pt.x,b.y-pt.y-35))[0];if(enemy){clearTap();send({type:'combat_lock',target:enemy.id});send({type:'combat_attack'});return;}startTap(pt);return;}
@@ -735,15 +735,27 @@ function touchTapR07(e){
 const worldR07=$('#world');
 const pointerTouchR10=typeof window.PointerEvent==='function';
 const inputTraceR10={down:0,move:0,up:0,cancel:0,accepted:0,zoom:0,layoutReset:0};
+const inputEventsR11=[];
+function traceDownR11(e,reason){if(e.pointerType!=='touch')return;inputEventsR11.push({reason,button:e.button,primary:e.isPrimary,target:e.target?.id||e.target?.tagName||'',x:Math.round(e.clientX),y:Math.round(e.clientY)});if(inputEventsR11.length>12)inputEventsR11.shift();}
 function sceneEventR08(e){const target=e.target;return !!(target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#ambientStatus')&&(target.closest('#world')||target.closest('#hud')));}
 function worldInputR07(){return connected&&!orientationBlocked&&!document.hidden&&!sceneLoading64&&!all('dialog[open]').length;}
 document.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch')inputTraceR10.down++;
-  if(!worldInputR07()||!sceneEventR08(e)||e.button!==0)return;
-  if(e.pointerType==='touch')inputTraceR10.accepted++;
+  if(!worldInputR07()){traceDownR11(e,'blocked');return;}
+  // Only mouse/pen use mouse-button semantics. Some touch implementations
+  // report a non-primary button value for the second simultaneous contact.
+  if(e.pointerType!=='touch'&&e.button!==0){return;}
+  const sceneHit=sceneEventR08(e),target=e.target;
+  const rect=game?.canvas?.getBoundingClientRect(),inside=rect&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom;
+  // Once a scene gesture has started, accept a second touch over the canvas
+  // even if the browser retargets it to a noninteractive overlay. Never steal
+  // a joystick, explicit button, input or modal.
+  const additional=e.pointerType==='touch'&&pinchR07.active&&inside&&target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64');
+  if(!sceneHit&&!additional){traceDownR11(e,'hit-rejected');return;}
+  if(e.pointerType==='touch'){inputTraceR10.accepted++;traceDownR11(e,sceneHit?'scene':'additional');}
   if(e.pointerType==='mouse'&&!hybridControls()){if(state?.combat){mouseHeld=true;mouseDirection(e);send({type:'combat_attack',...aimMessage()});}return;}
   if(e.pointerType==='mouse'){touchTapR07(e);return;}
-  if(!worldPoint(e))return;
+  if(!worldPoint(e)){traceDownR11(e,'no-camera');return;}
   e.preventDefault();
   if(!pinchR07.active)touchSceneR07=tapScene();
   if(pinchR07.down(e.pointerId,e.clientX,e.clientY,viewZoomR07)){
@@ -1782,11 +1794,36 @@ $('#memory60Export').onclick=()=>{if(confirm(soloPlay()?'导出个人日常与�
 $('#memory60Prev').onclick=()=>{if(!memory60Pending&&memory60Page>0){memory60Page--;loadMemory60();}};$('#memory60Next').onclick=()=>{if(!memory60Pending){memory60Page++;loadMemory60();}};
 $('#memory60Dialog').addEventListener('close',()=>{resetInput();clearTimeout(memory60Timer);memory60Pending=null;memory60Data=null;$('#memory60Feedback').textContent='';});
 
-// R10: keep ordinary dialogs' existing close actions reachable without changing
-// consent dialogs or wrapping/reparenting their contents.
-for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
- const form=d.querySelector(':scope > form[method=dialog]');
- if(!form)continue;
- form.classList.add('dialog-close-r10');
- const btn=form.querySelector('button');if(btn)btn.textContent='返回 ×';
+// R11: fixed modal header and a single explicit scroll viewport. Preserve
+// existing element IDs, forms, event listeners and invite consent semantics.
+function installScrollR11(scroll,dialog){
+ let drag=null,suppress=0;
+ scroll.addEventListener('pointerdown',e=>{
+   if(!virtualLandscape()||e.pointerType==='mouse'||e.target.closest('input,textarea,select,[contenteditable=true],.design53-plan'))return;
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,top:scroll.scrollTop,moved:false};
+ });
+ scroll.addEventListener('pointermove',e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   const [,dy]=logicalDelta(e.clientX-drag.x,e.clientY-drag.y);
+   if(Math.abs(dy)>8&&!drag.moved){drag.moved=true;try{scroll.setPointerCapture(e.pointerId);}catch{}}
+   if(drag.moved){e.preventDefault();scroll.scrollTop=drag.top-dy;}
+ },{passive:false});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])scroll.addEventListener(type,e=>{
+   if(drag?.id!==e.pointerId)return;
+   if(drag.moved)suppress=performance.now()+300;drag=null;
+ });
+ scroll.addEventListener('click',e=>{if(performance.now()<suppress){e.preventDefault();e.stopPropagation();}},true);
+ dialog.addEventListener('close',()=>{drag=null;suppress=0;scroll.scrollTop=0;});
 }
+for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
+ const form=d.querySelector(':scope > form[method=dialog]');if(!form)continue;
+ const heading=document.createElement('header');heading.className='dialog-header-r11';
+ const title=document.createElement('span');title.className='dialog-title-r11';title.textContent=d.querySelector('h2')?.textContent||'伴屿';
+ form.classList.add('dialog-close-r10');const btn=form.querySelector('button');if(btn)btn.textContent='返回 ×';
+ const scroll=document.createElement('div');scroll.className='dialog-scroll-r11';scroll.tabIndex=0;
+ for(const child of [...d.childNodes])if(child!==form)scroll.append(child);
+ heading.append(title,form);d.append(heading,scroll);d.classList.add('dialog-shell-r11');
+ installScrollR11(scroll,d);
+}
+// Re-evaluate logical geometry before an open dialog can receive focus.
+// Dynamic headings remain inside the existing content; static header is a return bar.
