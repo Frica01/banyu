@@ -1,4 +1,4 @@
-import {createGame} from './engine.js?v=60.8-bike1';
+import {createGame} from './engine.js?v=60.8-sky1';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
 
@@ -18,7 +18,7 @@ const roles = {
 };
 const buffNames={regen:'回春',barrier:'护盾',guard:'减伤',power:'鼓舞',haste:'迅捷',taunt:'嘲讽'};
 const partyNames={kitchen:'双人餐厅',race:'环岛竞速',arena:'宝石竞技',puzzle:'默契遗迹'};
-const inviteNames={date_sunset:"去海边看日落",date_garden:"去花园赏花",date_stars:"去山顶观星",date_picnic:"一起林间野餐",date_fishing:"一起湖边垂钓",party_kitchen:'双人餐厅',party_race:'环岛竞速',party_arena:'宝石竞技',party_puzzle:'默契遗迹',hug:'拥抱',hand:'牵手',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱',ride:'一起骑自行车',sail:'双人出海',dungeon:'地下遗迹',defense:'守卫水晶',leave:'结束远征'};
+const inviteNames={date_sunset:"去海边看日落",date_garden:"去花园赏花",date_stars:"去山顶观星",date_picnic:"一起林间野餐",date_fishing:"一起湖边垂钓",date_fireworks:"一起看烟花",date_kite:"一起放风筝",party_kitchen:'双人餐厅',party_race:'环岛竞速',party_arena:'宝石竞技',party_puzzle:'默契遗迹',hug:'拥抱',hand:'牵手',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱',ride:'一起骑自行车',sail:'双人出海',dungeon:'地下遗迹',defense:'守卫水晶',leave:'结束远征'};
 const audio = new Map();
 let ambientEnabled=localStorage.getItem('banyu-ambient')==='on',ambientTrack=null,ambientKey='',ambientBlocked='',ambientFades=new Map();
 const guidePreference = 'banyu-guide-seen';
@@ -1254,7 +1254,7 @@ function renderJourney(){
  if(signature===journeySignature)return;journeySignature=signature;
  for(const button of all('[data-journey]'))button.setAttribute('aria-pressed',String(button.dataset.journey===journeyGroup));
  const list=$('#journeyList');list.replaceChildren();
- const choices=solo?[...journeyPlaces.filter(v=>v.group!=='together'),{group:'explore',title:'一个人的诗与远方',action:'date',desc:'五处风景，独自赏景与旅行纪念卡。'},{group:'explore',title:'独自远航',scene:'town',point:[870,460],radius:60,desc:'靠近码头后独自出海。'},{group:'explore',title:'欢乐游乐园',scene:'park',desc:'个人餐厅、环岛计时、宝石收集与机关遗迹。'},{group:'explore',title:'个人远征',scene:'home',desc:'回到海岸，在手册中选择职业与难度。'},{group:'life',title:'个人手账',action:'memory',desc:'保存小岛生活与未来来信。'}]:journeyPlaces;
+ const choices=solo?[...journeyPlaces.filter(v=>v.group!=='together'),{group:'explore',title:'一个人的诗与远方',action:'date',desc:'七处风景，烟花、风筝与旅行纪念卡。'},{group:'explore',title:'独自远航',scene:'town',point:[870,460],radius:60,desc:'靠近码头后独自出海。'},{group:'explore',title:'欢乐游乐园',scene:'park',desc:'个人餐厅、环岛计时、宝石收集与机关遗迹。'},{group:'explore',title:'个人远征',scene:'home',desc:'回到海岸，在手册中选择职业与难度。'},{group:'life',title:'个人手账',action:'memory',desc:'保存小岛生活与未来来信。'}]:journeyPlaces;
  for(const item of choices.filter(v=>v.group===journeyGroup&&(v.scene!=='cave'||state.navigation?.names?.cave))){
   const row=document.createElement('article'),copy=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p'),go=document.createElement('button');
   row.className='journey-row';title.textContent=item.title;desc.textContent=item.desc+(item.scene?' · '+placeName(item.scene):'')+(item.pair&&!partner?' · 等待伙伴上线':'');copy.append(title,desc);row.append(copy,go);
@@ -1418,29 +1418,43 @@ function openDates(){if(memoryBusy()||all('dialog[open]').length)return;resetInp
 function dateButton(text,fn,disabled=false){const b=document.createElement('button');b.textContent=text;b.type='button';b.disabled=disabled;b.onclick=fn;return b;}
 function dateEl(tag,text,cls){const el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el;}
 function dateNear(p,spot){return !!p&&p.scene===spot.scene&&Math.hypot(p.x-spot.point[0],p.y-spot.point[1])<=66;}
-function dateImage(spot,base=false){const im=document.createElement('img');im.src='/art/v25/v57-'+(base||soloPlay()?'base-':'date-')+spot.id+'.webp';im.alt=spot.name;return im;}
+function dateImage(spot,base=false){const im=document.createElement('img');im.src='/art/v25/v57-'+(base||soloPlay()?'base-':'date-')+(spot.cardArt||spot.id)+'.webp';im.alt=spot.name;return im;}
+const skyStyles64={fireworks:{gold:'金色星雨',rose:'蔷薇爱心',blue:'海蓝星星'},kite:{butterfly:'蝴蝶',star:'星星',heart:'爱心',rabbit:'小兔'}};
+function skyControls64(active){
+ const options=skyStyles64[active.key];if(!options)return null;
+ const box=dateEl('div','','date57-actions sky64-controls');const waiting=active.key==='fireworks'&&active.effect&&now()-active.effect.at<8;
+ for(const [style,name] of Object.entries(options)){
+  const selected=active.effect?.style===style,button=dateButton(name,()=>{if(send({type:'date57',action:'effect',id:active.id,style})&&active.key==='fireworks')$('#dateDialog').close();},!!waiting||active.key==='kite'&&selected);
+  button.setAttribute('aria-pressed',String(selected));box.append(button);
+ }
+ return box;
+}
+function skyCard64(photo,entry){
+ const style=entry?.effect?.style;if(!skyStyles64[entry?.spot]?.[style])return;
+ const mark=dateEl('span',({gold:'✧ ✷ ✧',rose:'♡ ♡ ♡',blue:'✩ ✦ ✩',butterfly:'🦋',star:'★',heart:'♡',rabbit:'🐇'})[style],'sky64-card-mark');mark.dataset.style=style;mark.setAttribute('aria-hidden','true');photo.append(mark);
+}
 function renderDates(){
  const btn=$('#dateOpen'),dialog=$('#dateDialog'),d=state?.dates57,own=me(),partner=state?.players.find(p=>p.id!==id),active=d?.active;
  const solo=soloPlay();btn.hidden=false;btn.textContent=solo?(active?'赏景中':'旅行'):(active?'约会中':'约会');btn.disabled=!d||memoryBusy();
  if(!dialog.open||!d||!own)return;
  const near=d.spots.map(s=>[s.id,dateNear(own,s),dateNear(partner,s),s.unlocked]);
  const album=state.world.dates57?.album||[],busy=!!state.bond||memoryBusy();
- const signature=JSON.stringify([solo,dateTab,active,near,album.length,album.at(-1)?.id,busy,!!partner,state.atmosphere?.phase,state.atmosphere?.weather,active?now()-active.started>=2:false]);
+ const signature=JSON.stringify([solo,dateTab,active,near,album.length,album.at(-1)?.id,busy,!!partner,state.atmosphere?.phase,state.atmosphere?.weather,active?now()-active.started>=2:false,active?.effect?now()-active.effect.at>=1.5:false,active?.effect?now()-active.effect.at>=8:false]);
  if(signature===dateSignature)return;dateSignature=signature;
  $('#dateTitle').textContent=solo?(active?'享受这一刻':'一个人的诗与远方'):(active?'正在享受约会':'今天去哪里约会');
  $('#datePlaces').textContent=solo?'赏景地点':'约会地点';$('#dateAlbum').textContent=solo?'个人纪念卡':'共同纪念卡';
- $('#dateHint').textContent=solo?(active?'不赶时间，移动或主动结束即可离开。':'五处风景，无门票、无打卡。走到喜欢的地方，坐一小会儿。'):active?'移动或主动结束即可离开，不影响伙伴的进度。':'无门票、无打卡。各自导航抵达后，双方确认即可。';
+ $('#dateHint').textContent=solo?(active?'不赶时间，移动或主动结束即可离开。':'七处风景，无门票、无打卡。走到喜欢的地方，坐一小会儿。'):active?'移动或主动结束即可离开，不影响伙伴的进度。':'无门票、无打卡。各自导航抵达后，双方确认即可。';
  $('#datePlaces').setAttribute('aria-pressed',String(dateTab==='places'));$('#dateAlbum').setAttribute('aria-pressed',String(dateTab==='album'));
  const body=$('#dateBody');body.replaceChildren();
  if(dateTab==='album'){
   if(!album.length){body.append(dateEl('p',solo?'这里还没有纪念卡。遇见喜欢的风景，就留下这一刻。':'这里还没有纪念卡。和伙伴度过一段时光后，可以自愿留下回忆。'));return;}
   const list=dateEl('div','','date57-album');for(const entry of album.slice().reverse()){
    const spot=d.spots.find(s=>s.id===entry.spot);if(!spot)continue;
-   const card=dateEl('article','','date57-card');const photo=dateEl('div','','date57-photo');photo.append(dateImage(spot,true));photo.dataset.phase=entry.phase;photo.dataset.weather=entry.weather;
+   const card=dateEl('article','','date57-card');const photo=dateEl('div','','date57-photo');photo.append(dateImage(spot,true));photo.dataset.phase=entry.phase;photo.dataset.weather=entry.weather;skyCard64(photo,entry);
    const poses=dateEl('div','','date57-poses');for(const q of entry.players){const img=document.createElement('img');wardrobePhoto60(img,q);poses.append(img);}photo.append(poses);card.append(photo,dateEl('strong',entry.title),dateEl('small',entry.players.map(q=>q.name).join(' & ')+' · '+new Date(entry.at*1000).toLocaleString()),dateEl('small',(datePhase[entry.phase]||'')+' · '+(dateWeather[entry.weather]||'')+(entry.moment?' · '+entry.moment:'')));list.append(card);
   }body.append(list);return;
  }
- if(active){const spot=d.spots.find(s=>s.id===active.key);if(!spot)return;const box=dateEl('article','','date57-active');box.append(dateImage(spot));const copy=dateEl('div');copy.append(dateEl('h3',spot.name+' · '+spot.action),dateEl('p',active.moment||'不赶时间，静静享受这一刻。'),dateEl('small',`${datePhase[state.atmosphere?.phase]||''} · ${dateWeather[state.atmosphere?.weather]||''}`));const row=dateEl('div','','date57-actions');row.append(dateButton(active.saved?'已收藏纪念卡':'收藏这一刻',()=>send({type:'date57',action:'save',id:active.id}),active.saved||now()-active.started<2),dateButton(solo?'结束赏景':'结束约会',()=>{send({type:'date57',action:'stop',id:active.id});dialog.close();}),dateButton('回到风景',()=>dialog.close()));copy.append(row);box.append(copy);body.append(box);return;}
+ if(active){const spot=d.spots.find(s=>s.id===active.key);if(!spot)return;const box=dateEl('article','','date57-active');box.append(dateImage(spot));const copy=dateEl('div');copy.append(dateEl('h3',spot.name+' · '+spot.action),dateEl('p',active.moment||'不赶时间，静静享受这一刻。'),dateEl('small',`${datePhase[state.atmosphere?.phase]||''} · ${dateWeather[state.atmosphere?.weather]||''}`));const sky=skyControls64(active);if(sky){copy.append(dateEl('small',active.key==='fireworks'?'选择形状与配色，点亮一场烟花。':'选择喜欢的风筝。'));copy.append(sky);}const row=dateEl('div','','date57-actions');row.append(dateButton(active.saved?'已收藏纪念卡':'收藏这一刻',()=>send({type:'date57',action:'save',id:active.id}),active.saved||now()-active.started<2||(active.key==='fireworks'&&(!active.effect||now()-active.effect.at<1.5))),dateButton(solo?'结束赏景':'结束约会',()=>{send({type:'date57',action:'stop',id:active.id});dialog.close();}),dateButton('回到风景',()=>dialog.close()));copy.append(row);box.append(copy);body.append(box);return;}
  const list=dateEl('div','','date57-grid');for(const spot of d.spots){const a=dateNear(own,spot),b=dateNear(partner,spot),card=dateEl('article','','date57-card');card.append(dateImage(spot),dateEl('strong',spot.name),dateEl('small',placeName(spot.scene)+' · '+spot.hint),dateEl('small',!spot.unlocked?'先调查森林路标解锁山脉':solo?(a?'已抵达 · 可以赏景':'前往赏景地点'):!partner?'伙伴离线，可先去看看':a&&b?'两人均已抵达':a?'你已抵达，等待伙伴':b?'伙伴已抵达':'前往约会地点','date57-status'));
  const row=dateEl('div','','date57-actions');row.append(dateButton(a?'已抵达':'导航',()=>{dialog.close();setNavigation({scene:spot.scene,point:spot.point,radius:48,label:spot.name});setGuide(null);},a||memoryBusy()),dateButton(solo?'开始赏景':'邀请约会',()=>{dialog.close();send({type:'date_invite',spot:spot.id});},!spot.unlocked||!a||(!solo&&!b)||busy));card.append(row);list.append(card);}body.append(list);
 }
@@ -1469,7 +1483,7 @@ function renderCollections58(){
   body.append(dateEl('p',inside?(soloPlay()?'选择三件珍藏、挂上一张旅行纪念卡。':'选择三件珍藏、挂上一张共同纪念卡。'):(soloPlay()?'回到小屋后即可调整个人收藏柜和纪念墙。':'回到小屋后即可调整共同收藏柜和纪念墙。'),'muted'));
   if(!inside)body.append(dateButton('回小屋',()=>{$('#collectionDialog').close();setNavigation('interior');}));
   const shelf=dateEl('div','','collection58-shelf');for(let i=0;i<3;i++){const box=dateEl('article','','collection58-cell'),q=entries.find(q=>q.id===d.display[i]);box.append(dateEl('strong','陈列格 '+(i+1)));if(q)box.append(collectionImage58(q),dateEl('small',q.name));else box.append(dateEl('p','等一件小小的珍藏'));const select=document.createElement('select');select.setAttribute('aria-label','陈列格 '+(i+1));select.append(new Option('收起 / 留空',''));for(const v of entries.filter(q=>own[q.id]&&['nature','travel'].includes(q.category)&&(!d.display.includes(q.id)||q.id===d.display[i])))select.append(new Option(v.name,v.id));select.value=d.display[i]||'';select.disabled=!inside||busy;box.append(select,dateButton('确认陈列',()=>collectionSend58('display',{item:select.value||null,slot:i}),!inside||busy));shelf.append(box);}body.append(shelf);
-  const photo=dateEl('article','','collection58-photo');photo.append(dateEl('h3',soloPlay()?'我的纪念墙':'我们的纪念墙'));if(d.photo){const spot=state.dates57?.spots?.find(s=>s.id===d.photo.spot);if(spot){const pic=dateEl('div','','date57-photo');pic.append(dateImage(spot,true));const poses=dateEl('div','','date57-poses');for(const q of d.photo.players){const im=document.createElement('img');wardrobePhoto60(im,q);poses.append(im);}pic.append(poses);photo.append(pic);}photo.append(dateEl('strong',d.photo.title));}else photo.append(dateEl('p',soloPlay()?'有一天，这里会挂上属于你的旅行回忆。':'有一天，这里会挂上属于你们的回忆。'));
+  const photo=dateEl('article','','collection58-photo');photo.append(dateEl('h3',soloPlay()?'我的纪念墙':'我们的纪念墙'));if(d.photo){const spot=state.dates57?.spots?.find(s=>s.id===d.photo.spot);if(spot){const pic=dateEl('div','','date57-photo');pic.append(dateImage(spot,true));skyCard64(pic,d.photo);const poses=dateEl('div','','date57-poses');for(const q of d.photo.players){const im=document.createElement('img');wardrobePhoto60(im,q);poses.append(im);}pic.append(poses);photo.append(pic);}photo.append(dateEl('strong',d.photo.title));}else photo.append(dateEl('p',soloPlay()?'有一天，这里会挂上属于你的旅行回忆。':'有一天，这里会挂上属于你们的回忆。'));
   const sel=document.createElement('select');sel.setAttribute('aria-label','选择纪念卡');sel.append(new Option('收起纪念卡',''));for(const e of (state.world.dates57?.album||[]).slice().reverse())sel.append(new Option(e.title+' · '+new Date(e.at*1000).toLocaleDateString(),e.id));if(d.photo&&!Array.from(sel.options).some(o=>o.value===d.photo.id))sel.append(new Option(d.photo.title+'（已保留）',d.photo.id));sel.value=d.photo?.id||'';sel.disabled=!inside||busy;photo.append(sel,dateButton('确认纪念墙',()=>{if(sel.value===d.photo?.id)return;collectionSend58('photo',{item:sel.value||null});},!inside||busy));body.append(photo);return;
  }
  const filtered=entries.filter(q=>q.category===collectionTab58);body.append(dateEl('p',`本类 ${filtered.filter(q=>own[q.id]).length}/${filtered.length} · ${collectionTab58==='wardrobe'?(soloPlay()?'解锁更多穿搭，自由选择。':'双方共享解锁，各自选择穿搭。'):collectionTab58==='furniture'?'家具款式可重复切换，不改变位置或花费。':collectionTab58==='pet'?'宠物装饰免费更换，陪伴不衰减。':'每个小物件都有自己的来历。'}`,'muted'));
@@ -1552,7 +1566,7 @@ function receiveMemory60(m){
 }
 function memory60Card(e,view){
  const s=e.source,card=dateEl('article','','memory60-card'),head=dateEl('div','','memory60-card-head');head.append(dateEl('span',soloPlay()&&s.kind==='date'?'旅行':soloPlay()&&s.kind==='party'?'个人挑战':memory60Kinds[s.kind]||'生活','memory60-tag'),dateEl('small',new Date(s.at*1000).toLocaleString()));card.append(head);
- if(e.card){const spot=state.dates57?.spots?.find(v=>v.id===e.card.spot);if(spot){const photo=dateEl('div','','date57-photo');photo.append(dateImage(spot,true));const poses=dateEl('div','','date57-poses');for(const q of e.card.players||[]){const img=document.createElement('img');wardrobePhoto60(img,q);poses.append(img);}photo.append(poses);card.append(photo);}}
+ if(e.card){const spot=state.dates57?.spots?.find(v=>v.id===e.card.spot);if(spot){const photo=dateEl('div','','date57-photo');photo.append(dateImage(spot,true));skyCard64(photo,e.card);const poses=dateEl('div','','date57-poses');for(const q of e.card.players||[]){const img=document.createElement('img');wardrobePhoto60(img,q);poses.append(img);}photo.append(poses);card.append(photo);}}
  card.append(dateEl('h3',s.title));const bits=[s.scene&&memory60Scenes[s.scene],s.name||(Number.isInteger(s.player)?'旅人 '+(s.player+1):''),s.phase&&datePhase[s.phase],s.weather&&dateWeather[s.weather]].filter(Boolean);
  if(bits.length)card.append(dateEl('small',bits.join(' · ')));if(s.text)card.append(dateEl('p',s.text));if(s.present?.length)card.append(dateEl('small','当时同场景：'+s.present.map(q=>q.name).join('、')));
  if(s.home)card.append(dateEl('small',`当时的家 · 客厅 ${s.home.living} 件家具 · ${Object.entries(s.home.rooms).map(([k,n])=>(memory60Scenes[k]||k)+' '+n+' 件').join(' · ')} · 庭院 ${s.home.yard} 件装饰`));
