@@ -13,7 +13,7 @@ def data(w):
 
 def complete(w,p,kind,t):
     """Called exclusively after a successful server-side action, under room lock."""
-    if 'together59' not in w:return False
+    if w.get('mode')=='solo' or 'together59' not in w:return False
     d=data(w);done=False
     for slot,c in d['cards'].items():
         if c['plan']!=kind:continue
@@ -24,6 +24,7 @@ def complete(w,p,kind,t):
     return done
 
 def handle(r,p,m,t):
+    if life.solo(r):return False,'个人小岛没有双人小约定'
     if life.busy(r) or r.get('bond'):return False,'请先结束当前互动'
     if t<p.get('together59_at',0):return False,'请稍后再试'
     p['together59_at']=t+.25
