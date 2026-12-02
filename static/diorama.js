@@ -408,6 +408,7 @@ function renderStatus() {
   $('#expeditionHint').hidden = !$('#expeditionHint').textContent;
   for (const button of all('[data-home]')) button.disabled = !two || !!combat || partner?.scene!==me()?.scene || ((atSea||onIsland)||button.dataset.home==='ride'&&current!=='home');
   const riding=bond?.mode==='ride',bikeArea=['home','town','forest','mountain'].includes(current);
+  $('#bikeOpen').hidden=!bikeArea||!!combat;$('#bikeTitle').textContent=solo?'自在骑行':'与你骑行';
   $('#bikeStart').disabled=!connected||!bikeArea||!!combat||!!state.party||!!state.invite||!!state.dates57?.active||!!bond||(!solo&&(!partner||partner.scene!==current||Math.hypot(partner.x-me().x,partner.y-me().y)>85));
   $('#bikeStart').textContent=solo?'独自骑行':'邀请骑行';$('#bikeHUD').hidden=!riding;$('#bikeSwap').hidden=!riding||solo||bond.leader!==id;
   $('#bikeInfo').textContent=riding?(solo?'自在骑行':bond.leader===id?'你在骑行':'伙伴骑行'):'';
@@ -820,7 +821,7 @@ function inviteCommand(type,extra={}){if(state?.invite)send({type,id:state.invit
 $('#inviteDialog').addEventListener('cancel',e=>e.preventDefault());
 $('#inviteAccept').onclick=()=>inviteCommand('invite_accept');$('#inviteReject').onclick=()=>inviteCommand('invite_reject');$('#inviteCancel').onclick=()=>inviteCommand('invite_cancel');$('#inviteReady').onclick=()=>inviteCommand('invite_ready');$('#roleChoice').onchange=e=>inviteCommand('invite_role',{role:e.target.value});
 
-$('#bikeStart').onclick=()=>send({type:'interaction',action:'ride'});$('#bikeStop').onclick=()=>{clearTap();stopStick();send({type:'interaction',action:'stop'});};$('#bikeSwap').onclick=()=>{clearTap();stopStick();send({type:'interaction',action:'ride_swap'});};$('#bikeSave').onclick=()=>send({type:'interaction',action:'ride_style',color:$('#bikeColor').value,basket:$('#bikeBasket').checked});
+$('#bikeOpen').onclick=()=>{resetInput();$('#bikeDialog').showModal();};$('#bikeStart').onclick=()=>{if(send({type:'interaction',action:'ride'}))$('#bikeDialog').close();};$('#bikeStop').onclick=()=>{clearTap();stopStick();send({type:'interaction',action:'stop'});};$('#bikeSwap').onclick=()=>{clearTap();stopStick();send({type:'interaction',action:'ride_swap'});};$('#bikeSave').onclick=()=>send({type:'interaction',action:'ride_style',color:$('#bikeColor').value,basket:$('#bikeBasket').checked});
 for (const button of all('[data-home]')) button.onclick = () => send({type:'interaction', action:button.dataset.home});
 $('#sound').setAttribute('aria-pressed', String(sound));
 $('#sound').onclick = () => {
