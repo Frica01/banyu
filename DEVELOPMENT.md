@@ -1,6 +1,6 @@
 # 伴屿 · 开发与维护文档
 
-> 当前版本：6.0 Alpha 7 · 岁月有痕。基线：6.0 Alpha 6。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+> 当前版本：6.0 Alpha 8 · 心之所归。基线：6.0 Alpha 7。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
 
 ## 1. 产品与实现约束
 
@@ -442,3 +442,14 @@ A6 日常与旧 `life.RECIPES`（远征餐盒）共用真实食材来源，但�
 ### 前端和维护
 
 `static/index.html` 中 `memory60Dialog`，`static/diorama.js` 尾部 A7 模块使用请求编号、5秒超时、明确刷新、DOM textContent 安全呈现及固定分页。保留旧 `memoryDialog` 并通过纪念日与愿望按钮进入；旧记忆、心情与愿望数据不迁移也不删除。新手账为CSS纸面样式，复用真实约会卡背景及人物素材（不是新增摄影）。缓存版本60.7。新记录扩展优先在成功提交后调用 `exploration.record`，不记录移动帧、不保存无意义的周期状态，不造情感评分。新类别需同步 `GROUPS` 和 JS `memory60Kinds`。详细实测见 `TEST-REPORT.md`，历史A6文档已归档。Alpha8优先长期存储、浏览器端到端与真机性能、联机鲁棒性、统一美术和体验回归；不宣称已全面生产验收。
+
+
+## Alpha 8 · 发布准备与长期维护
+
+- `memories60.export_shared(w,t)` 仅返回 `format/version/exported_at/revision/full/cover/timeline/album`，深拷贝共享数据。禁止添加 letters、owners、profiles、room code 或完整 world。导出包含共享个人文字，应由玩家自行保管；不是可恢复游戏的完整备份。
+- `memory60 action=export, request=<int>`：已登录槽位请求，锁内获取一致快照、锁外发送 `memory60_export`，`data=null` 表示10秒节流；浏览器使用 Blob 下载，12秒客户端等待。快照限制仍为5000条/120页，无自动删除、扩容、导入或 PDF。
+- `main.state(...,shared=...)`：`broadcast` 先构建一次公共快照，再按槽位独立投影 `homecoming`、拼图 symbols；不改变旧状态协议，也不把私有信件放进快照。新增单元测试覆盖隔离与共享快照不可变更；未做大规模压力测试。
+- `GAME_ALLOWED_ORIGINS`：空值兼容本地/LAN；非空时只允许逗号分隔的精确 Origin。该设置不是鉴权，非浏览器客户端可伪造 Origin。生产部署应额外限制访问、使用HTTPS和强随机房间码。`BANYU_BIND` 默认0.0.0.0，公网反代时设127.0.0.1；保留端口8000与数据卷 banyu-data。
+- 版本管理：main 为可部署主线，dev 可做后续迭代；每次修改维护 README、DEVELOPMENT、TEST-REPORT、CHANGELOG，再创建 Git tag。历史快照重建为导入提交，不宣称原始开发时间线。旧 RC8/RC9 资源测试保留作历史；现版 CI 使用 `preload60a8.test.mjs` 检查10套日常、5套职业、360个预加载条目及文件存在性。
+- GitHub Actions 执行 Python、当前 Node、真实双客户端测试与 Docker 构建/健康检查；未在本地环境运行 Docker 或远端 Actions，不自动部署生产。`docs/DEPLOYMENT.md` 为部署入口。
+- 发布边界：本次是发布准备增量，未完成全量统一美术、完整浏览器端到端联机、长期经济和真机性能验收；仍为 Alpha，不标记正式生产版。

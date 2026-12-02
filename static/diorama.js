@@ -1,6 +1,6 @@
-import {createGame} from './engine.js?v=60.7';
+import {createGame} from './engine.js?v=60.8';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.7';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -137,7 +137,7 @@ function connect(reconnecting=false) {
     if(!message||typeof message!=='object')return;
     lastPacket=performance.now();
     if(message.type==='pong')return;
-    if(message.type==='memory60_page'||message.type==='memory60_result'){receiveMemory60(message);return;}
+    if(message.type==='memory60_page'||message.type==='memory60_result'||message.type==='memory60_export'){receiveMemory60(message);return;}
     if(message.type==='hearth60_result'){if(message.message)notice(message.message);return;}
     if(message.type==='pets60_result'){if(message.message)notice(message.message);return;}
     if(message.type==='appearance60_result'){if(!message.ok){wardrobeWaiting60=false;renderWardrobeCustom60();}if(message.message)notice(message.message);return;}
@@ -1481,7 +1481,7 @@ const memory60Scenes={home:'海岸家园',interior:'共同客厅',bedroom:'温�
 function memory60Send(action,fields={}){
  if(!connected||!state||memory60Pending)return false;
  const request=++memory60Request;if(!send({type:'memory60',action,request,...fields}))return false;
- memory60Pending={request,action};clearTimeout(memory60Timer);memory60Timer=setTimeout(()=>{memory60Pending=null;$('#memory60Feedback').textContent='连接暂时没有回应，请刷新确认后再操作。';},5000);return true;
+ memory60Pending={request,action};clearTimeout(memory60Timer);memory60Timer=setTimeout(()=>{memory60Pending=null;$('#memory60Feedback').textContent='连接暂时没有回应，请刷新确认后再操作。';},action==='export'?12000:5000);return true;
 }
 function loadMemory60(){
  if(memory60Pending)return;const y=Number($('#memory60Year').value)||0;
@@ -1499,6 +1499,12 @@ function openMemory60(){if(memoryBusy())return;resetInput();document.body.classL
 function receiveMemory60(m){
  if(!memory60Pending||m.request!==memory60Pending.request)return;
  const action=memory60Pending.action;clearTimeout(memory60Timer);memory60Pending=null;if(!$('#memory60Dialog').open)return;
+ if(m.type==='memory60_export'){
+  if(!m.data){$('#memory60Feedback').textContent='请间隔10秒后再导出。';return;}
+  const url=URL.createObjectURL(new Blob([JSON.stringify(m.data,null,2)],{type:'application/json;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='banyu-memories-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  $('#memory60Feedback').textContent='已发起下载：共同日常与纪念册（不含时光信）。请妥善保存。';return;
+ }
  if(m.type==='memory60_page'){if(!m.data){$('#memory60Feedback').textContent='无法读取这一页';return;}memory60Data=m.data;renderMemory60();return;}
  $('#memory60Feedback').textContent=m.message||'';if(m.ok){if(['remove','unpin'].includes(action)&&memory60Data?.items?.length===1&&memory60Page>0)memory60Page--;if(action==='moment')$('#memory60Write').reset();if(action==='letter')$('#memory60Seal').reset();loadMemory60();}
 }
@@ -1528,6 +1534,6 @@ for(const b of all('[data-cover60]'))b.onclick=()=>memory60Send('cover',{value:b
 $('#memory60Dates').onclick=()=>{$('#memory60Dialog').close();openMemories('dates');};$('#memory60Return').onclick=()=>{$('#memoryDialog').close();openMemory60();};
 $('#memory60Write').onsubmit=e=>{e.preventDefault();memory60Send('moment',{title:$('#memory60Name').value,text:$('#memory60Text').value});};
 $('#memory60Seal').onsubmit=e=>{e.preventDefault();memory60Send('letter',{title:$('#memory60LetterTitle').value,text:$('#memory60LetterText').value,open_at:Math.floor(new Date($('#memory60When').value).getTime()/1000)});};
-$('#memory60Refresh').onclick=()=>loadMemory60();for(const k of ['Group','Year'])$('#memory60'+k).onchange=()=>{if(memory60Pending)return;memory60Page=0;loadMemory60();};
+$('#memory60Export').onclick=()=>{if(confirm('导出共同日常与纪念册？文件含双方共享的私人文字，请妥善保存。时光信不会导出。'))memory60Send('export');};$('#memory60Refresh').onclick=()=>loadMemory60();for(const k of ['Group','Year'])$('#memory60'+k).onchange=()=>{if(memory60Pending)return;memory60Page=0;loadMemory60();};
 $('#memory60Prev').onclick=()=>{if(!memory60Pending&&memory60Page>0){memory60Page--;loadMemory60();}};$('#memory60Next').onclick=()=>{if(!memory60Pending){memory60Page++;loadMemory60();}};
 $('#memory60Dialog').addEventListener('close',()=>{resetInput();clearTimeout(memory60Timer);memory60Pending=null;memory60Data=null;$('#memory60Feedback').textContent='';});

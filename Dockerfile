@@ -6,4 +6,4 @@ COPY backup.py main.py activities.py combat.py adventure.py life.py town.py expl
 COPY static static
 ENV GAME_DB=/data/world.db
 EXPOSE 8000
-CMD ["uvicorn","main:app","--host","0.0.0.0","--port","8000"]
+CMD ["uvicorn","main:app","--host","0.0.0.0","--port","8000","--ws-max-size","65536"]

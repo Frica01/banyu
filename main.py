@@ -92,21 +92,28 @@ def room(code):
     if fresh:collections58.sync(rooms[code]['world']);together59.data(rooms[code]['world']);house60.data(rooms[code]['world']);decor60.data(rooms[code]['world']);yard60.data(rooms[code]['world']);pets60.data(rooms[code]['world']);hearth60.data(rooms[code]['world']);memories60.data(rooms[code]['world'])
     return rooms[code]
 
-def state(r, viewer=None, timestamp=None):
+def state(r, viewer=None, timestamp=None, shared=None):
     timestamp=time.time() if timestamp is None else timestamp
-    activity=r.get('activity')
-    if activity and activity['kind']=='puzzle':
-        activity=dict(activity)
-        if viewer==1: activity.pop('symbols',None)
-    return {'type':'state','memory60':memories60.summary(r['world']),'collections58':collections58.snapshot(r,timestamp),'dates57':dates57.snapshot(r,timestamp,walkable),'homecoming':homecoming.snapshot(r['world'],viewer),'world':{k:v for k,v in r['world'].items() if k not in ('owners','profiles','home56','appearance60','memories60')},'players':[{k:v for k,v in p.items() if k not in ('last','cool')} for p in r['players'].values()],'race':r['race'],'activity':activity,'bond':r.get('bond'),'combat':r.get('combat'),'invite':r.get('invite'),'party':r.get('party'),'navigation':navigation.snapshot(r),'secrets':navigation.secret_snapshot(r,timestamp),'atmosphere':atmosphere.snapshot(r,timestamp),'now':timestamp,'exploration':{'voyage':r.get('voyage33'),'fishing':r.get('fishing33',{}),'event':exploration.event(timestamp)}}
+    # Common state is assembled once per broadcast. Viewer-only fields are projected
+    # without mutating that common snapshot; puzzle symbols must never reach slot 1.
+    if shared is None:
+        shared={'type':'state','memory60':memories60.summary(r['world']),'collections58':collections58.snapshot(r,timestamp),'dates57':dates57.snapshot(r,timestamp,walkable),'homecoming':None,'world':{k:v for k,v in r['world'].items() if k not in ('owners','profiles','home56','appearance60','memories60')},'players':[{k:v for k,v in p.items() if k not in ('last','cool')} for p in r['players'].values()],'race':r['race'],'activity':r.get('activity'),'bond':r.get('bond'),'combat':r.get('combat'),'invite':r.get('invite'),'party':r.get('party'),'navigation':navigation.snapshot(r),'secrets':navigation.secret_snapshot(r,timestamp),'atmosphere':atmosphere.snapshot(r,timestamp),'now':timestamp,'exploration':{'voyage':r.get('voyage33'),'fishing':r.get('fishing33',{}),'event':exploration.event(timestamp)}}
+    result=dict(shared)
+    result['homecoming']=homecoming.snapshot(r['world'],viewer)
+    if viewer==1 and result['activity'] and result['activity']['kind']=='puzzle':
+        result['activity']={k:v for k,v in result['activity'].items() if k!='symbols'}
+    return result
 
 async def broadcast(r):
     timestamp=time.time();r['last_broadcast']=timestamp
+    sockets=list(r['sockets'].items())
+    if not sockets:return
+    shared=state(r,None,timestamp)
     async def deliver(token,ws):
-        try: await asyncio.wait_for(ws.send_json(state(r,r['players'][token]['id'],timestamp)),.35)
+        try: await asyncio.wait_for(ws.send_json(state(r,r['players'][token]['id'],timestamp,shared)),.35)
         except Exception: pass
     # A slow client cannot delay delivery to the other player indefinitely.
-    await asyncio.gather(*(deliver(token,ws) for token,ws in list(r['sockets'].items())))
+    await asyncio.gather(*(deliver(token,ws) for token,ws in sockets))
 
 @app.get('/healthz')
 def health():
@@ -296,8 +303,16 @@ def restore_position(r,p,t):
     valid=walkable(x,y,w) if scene=='home' else life.walkable(w,x,y) if scene=='interior' else house60.walkable(w,scene,x,y) if scene in house60.ROOMS else yard60.walkable(w,x,y) if scene==yard60.SCENE else town.walkable(x,y) if scene=='town' else navigation.walkable(scene,x,y) if scene in navigation.OBSTACLES else False
     if valid:p.update(scene=scene,x=x,y=y,portal_at=t+1.2)
 
+def origin_allowed(origin,configured=None):
+    """Optional exact browser origin allowlist. Not an authentication mechanism."""
+    if configured is None:configured=os.getenv('GAME_ALLOWED_ORIGINS','')
+    allowed={v.strip() for v in configured.split(',') if v.strip()}
+    return not allowed or origin in allowed
+
 @app.websocket('/ws/{code}')
 async def play(ws:WebSocket,code:str):
+    if not origin_allowed(ws.headers.get('origin')):
+        await ws.close(code=1008);return
     await ws.accept(); code=code.upper(); token=None; r=None
     try:
         if not re.fullmatch('[A-Z0-9]{6,12}',code):
@@ -326,6 +341,17 @@ async def play(ws:WebSocket,code:str):
         while True:
             m=await ws.receive_json()
             if not isinstance(m,dict):continue
+            # Copy an authorized snapshot under the room lock; transfer outside it.
+            # This keeps large optional exports off the shared broadcast path.
+            if m.get('type')=='memory60' and m.get('action')=='export':
+                request=m.get('request');request=request if type(request) is int else None
+                async with r['lock']:
+                    if r['sockets'].get(token)!=ws:break
+                    p=r['players'][token];t=time.time();payload=None
+                    if t>=p.get('export60_at',0):
+                        p['export60_at']=t+10;payload=memories60.export_shared(r['world'],t)
+                await asyncio.wait_for(ws.send_json({'type':'memory60_export','request':request,'data':payload}),5)
+                continue
             async with r['lock']:
                 if r['sockets'].get(token)!=ws: break
                 p=r['players'][token];w=r['world']; t=time.time(); kind=m.get('type'); changed=False; msg=None; move_vector=None

@@ -125,3 +125,11 @@ def handle(r,p,m,t):
         v['opened']=True
     else:return False,'未知纪念操作'
     d['revision']+=1;return True,{'pin':'已收藏到共同纪念册','unpin':'已移出纪念册，时间轴仍保留','remove':'已删除自己的日常','cover':'已换上新的封面','letter':'已封存，等未来的那一天','open':'打开了来自过去的心意'}[a]
+
+
+def export_shared(w,t):
+    """Portable shared memories only; never include letters, credentials or raw world data."""
+    d=data(w)
+    return {'format':'banyu-shared-memories','version':1,'exported_at':int(t),
+            'revision':d['revision'],'full':d['full'],'cover':d['cover'],
+            'timeline':deepcopy(d['timeline']),'album':deepcopy(d['album'])}

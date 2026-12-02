@@ -1,12 +1,20 @@
-# 伴屿 Together Isle 6.0 Alpha 7 · 岁月有痕
+# 伴屿 Together Isle 6.0 Alpha 8 · 心之所归
 
-基于 6.0 Alpha 6（源自 4.9 Stable）的独立增量版本，沿用 Phaser、五分钟昼夜周期、横屏摇杆与点击寻路、既有联机和存档。无需 Three.js 或新增运行依赖。
+基于 6.0 Alpha 7（源自 4.9 Stable）的独立增量版本，沿用 Phaser、五分钟昼夜周期、横屏摇杆与点击寻路、既有联机和存档。无需 Three.js 或新增运行依赖。
+
+## 6.0 Alpha 8 优化（发布准备）
+
+- 「岁月」→「导出回忆」：下载共同时间轴和纪念册的 UTF-8 JSON，包含原始约会卡数据，不包含时光信、房间码、身份令牌或数据库。导出是只读快照，不会清理满额记录；暂不支持导入、PDF或真实摄影。
+- 共享广播每次只构建一次公共状态，再按槽位隔离回家回顾与拼图秘密；不改变广播频率或存档 schema。大导出在锁内复制、锁外发送，每连接间隔10秒。
+- 手机更多菜单及回忆筛选栏可换行，延续 6.0 视觉风格。未进行全量美术重制。
+- 新增 `.gitignore`、`CHANGELOG.md`、GitHub Actions CI、可选 WebSocket Origin 精确白名单及绑定地址配置。Docker 启动限制单条入站 WebSocket 消息64KiB。
+- 仓库发布、HTTPS/WSS、备份与升级说明见 `docs/DEPLOYMENT.md`。不要将存档、真实 `.env`、令牌或备份放入 Git。私有房间码仍是加入凭证，不具备生产级账号鉴权。
 
 ## 6.0 Alpha 7 新增体验
 
 - 顶栏「岁月」（手机端「更多」）、手册「岁月有痕」或旅程指南进入纸质手账：生活时间轴、共同纪念册、时光信箱、岁月回顾、纪念日与愿望。旧纪念册的回忆、纪念日、愿望、心情仍保留。
 - 自动归档实际旅行手账事件；增加成功种花、宠物抚摸/玩耍、单人用餐和阅读/听雨/晚安等事件，记录已知参与槽位，不推断未知的历史参与者。手写日常最多40字标题和500字正文，附服务器实际场景、天气、昼夜、同场景在线旅人及住宅内家具/庭院数量摘要。不是全量行动日志、真实摄影或自动录屏。
-- 时间轴最多5000条，20条分页，可按家与陪伴、旅行探索、小伙伴及UTC年份筛选；迁移已有80条以内的旅行手账和现存约会卡，不能复原已丢弃历史。共同纪念册最多120页，三种免费纸面主题，保存约会卡的原始造型快照。移出纪念册不删时间轴，只有作者能确认删除自己的手写日常。满额不自动覆盖旧记录；后续自动归档暂停，旧旅行手账仍滚动保留。长期存储扩容、归档导出留待后续。
+- 时间轴最多5000条，20条分页，可按家与陪伴、旅行探索、小伙伴及UTC年份筛选；迁移已有80条以内的旅行手账和现存约会卡，不能复原已丢弃历史。共同纪念册最多120页，三种免费纸面主题，保存约会卡的原始造型快照。移出纪念册不删时间轴，只有作者能确认删除自己的手写日常。满额不自动覆盖旧记录；后续自动归档暂停，旧旅行手账仍滚动保留。长期存储扩容留待后续；Alpha 8 已实现共同回忆 JSON 导出。
 - 时光信箱每人最多100封（含已开启），选择未来十年内的开启时间；按服务器真实时间校验，输入使用设备当地时间；寄信者可看副本，收件人到期后必须主动打开才显示标题与正文。不自动过期、不推送提醒、无撤回。信件是服务器权限隔离而非端到端加密；管理员和数据库备份可读。不要直接暴露不安全的公网服务。
 - 岁月回顾按UTC年汇总真实记录类别、首尾事件，不统计情感分数或在线时间。旧纪念日可设置真实日期及查看下一次周年天数，沿用既有纪念日/愿望实现。
 - 新增 `memories60.py` 与 `world.memories60` JSON 数据。广播仅发送 `memory60` 摘要，完整记录按需分页私发，未打开信的正文不进入共享广播。兼容现有SQLite表及部署，不新增运行依赖。对方的新记录通过刷新查看；未实现实时自动刷新/推送。详见开发与测试文档。
@@ -158,7 +166,7 @@ Linux/macOS 可执行 `python3 deploy.py`。容器 `banyu-game`，镜像 `banyu:
 
 ## 发布检查与诊断
 
-`GET /healthz` 返回 `{"status":"ok"}` 表示存档表可读且模拟循环任务仍在运行，否则返回 503；不等于所有功能或写入权限均通过验证。首次启动准备 SQLite schema。新版入口使用 `60.7` 缓存版本。可用 `docker compose ps`、`docker compose logs --tail 100 game` 检查。
+`GET /healthz` 返回 `{"status":"ok"}` 表示存档表可读且模拟循环任务仍在运行，否则返回 503；不等于所有功能或写入权限均通过验证。首次启动准备 SQLite schema。新版入口使用 `60.8` 缓存版本。可用 `docker compose ps`、`docker compose logs --tail 100 game` 检查。
 
 在线备份示例（需为新文件名）：
 
@@ -173,13 +181,16 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 
 ## 测试与源码
 
+- `python tests/network60a8.py`：双客户端共同回忆导出、私信隔离和节流。
+- `python tests/render60a8.py`：桌面/横屏实际 Phaser 及浏览器下载验证（模拟状态）。
+- `node --test tests/audio_rc7.test.mjs tests/renderer40.test.mjs tests/preload60a8.test.mjs`：当前版本资源与渲染检查；历史预加载脚本不作当前门禁。
 - `python tests/network60a7.py`：真实双WebSocket、手写日常与收藏、信箱封存权限及SQLite重启。
 - `python tests/render60a7.py`：实际Chromium/Phaser桌面及横屏离线fixture，时间轴、写作、纪念卡、信箱、回顾、纪念日入口。
 - `python tests/network60a6.py`：真实双WebSocket、共同烹饪、两份独立用餐及SQLite重启恢复。
 - `python tests/render60a6.py`：实际Chromium/Phaser桌面及横屏离线fixture，料理图像、生活动作、界面及消息捕捉。
 - `python tests/render60a5.py`：旧版多宠物渲染回归。
 
-- `python -m unittest discover -s tests -p 'test_*.py'`：本版312项通过（303项旧测试 + 9项新增）。
+- `python -m unittest discover -s tests -p 'test_*.py'`：本版316项通过（312项旧测试 + 4项新增）。
 - `python tests/network60a4.py`：真实双WebSocket，自定义搭配独立保存、同步、拒绝非法/旧修订、经典兼容及重启恢复。
 - `python tests/render60a4.py`：实际Phaser桌面/横屏试衣间、搭配动作、照片墙（离线fixture）。
 - `python tests/network60a3.py`：真实双WebSocket，独立进院、共享布局、种植采摘、座位与重启恢复。
@@ -205,7 +216,7 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 - `python tests/render_rc9.py`：桌面与触屏 Chromium + 实际 Phaser，使用模拟消息和测试状态。需要 Playwright 和 Chromium，可通过 `CHROMIUM_PATH` 指定可执行文件。
 - `node tests/renderer40.test.mjs`、`node tests/audio_rc7.test.mjs`、`node tests/preload_rc9.test.mjs`。
 - `requirements-dev.txt` 为测试依赖；资源生成脚本位于 `tools/`，另需 Pillow/NumPy/FFmpeg（仅生成资源时）。旧页面与 Three.js 实验代码保留，不作为正式主渲染器。
-- 详细历史说明在 `docs/history/`。本版测试日志在 `test-results/v60a7-*.log`；Stable 历史日志仍保留；历次渲染截图不打入部署包，避免重复体积。最新截图另行提供；测试脚本可重新生成。
+- 详细历史说明在 `docs/history/`。本版测试日志在 `test-results/v60a8-*.log`；Stable 历史日志仍保留；历次渲染截图不打入部署包，避免重复体积。最新截图另行提供；测试脚本可重新生成。
 
 ## 真机验收（尚未执行）
 

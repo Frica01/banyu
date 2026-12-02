@@ -5,7 +5,9 @@ services:
     image: banyu:latest
     build: .
     ports:
-      - '8000:8000'
+      - '${BANYU_BIND:-0.0.0.0}:8000:8000'
+    environment:
+      GAME_ALLOWED_ORIGINS: "${GAME_ALLOWED_ORIGINS:-}"
     volumes:
       - world:/data
     restart: unless-stopped
