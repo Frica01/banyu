@@ -1000,3 +1000,18 @@ body.hybrid-layout #farmDialog[open]{width:min(700px,calc(var(--r08-lw,100vw) - 
 .farm-catalogue{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .farm-catalogue article{padding:9px;border-radius:8px;border:1px solid #b2c2a64a;background:#b1c4a014;min-width:0}.farm-catalogue article[data-found=false]{opacity:.65}.farm-catalogue small,.farm-catalogue strong{display:block}.farm-catalogue small{font-size:10px;color:#d9c496}.farm-catalogue strong{font-size:13px;color:#f0e4ca}.farm-catalogue p{font-size:11px;line-height:1.4;margin:5px 0 0}.farm-catalogue-summary{font-size:12px;color:#d8caa4;margin:4px 0 8px}
 @media(max-width:760px){.farm-herd{flex-wrap:wrap}.farm-herd p{flex-basis:100%}.farm-herd .farm-card-actions{margin-left:auto}}
+
+/* REBIRTH IV: landscape journal and route labels in unvisited regions. */
+#regionDialog{width:min(720px,calc(100vw - 24px))}
+#regionDialog .dialog-scroll-r11>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#regionTabs{display:flex;gap:5px;margin-bottom:8px}#regionTabs button{flex:1;min-height:40px}#regionTabs button[aria-pressed=true]{background:#dec58f;color:#294037}
+#regionContent{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.region-card{background:#b8c9ab12;border:1px solid #b1bd9a54;border-radius:9px;padding:9px;min-width:0}
+.region-card strong{display:block;font-size:13px;color:#f2dfb2}.region-card p{font-size:11px;line-height:1.5;overflow-wrap:anywhere;margin:5px 0}
+.region-checklist{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}.region-checklist span{font-size:10px;border:1px solid #afbaa54a;padding:3px 5px;border-radius:5px;color:#c6cdbb}.region-checklist span[data-done=true]{color:#c2e1b4;border-color:#91b58980}
+.region-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.region-actions button{min-height:40px;font-size:12px}
+#regionOpen{min-height:40px;margin-bottom:7px}#mapFogSummary,.map-region-progress{font-size:11px;color:#e1d1a6}
+#worldChart g[data-fog=true]{opacity:.78}#worldChart g[data-fog=true][aria-pressed=true]{opacity:1}.map-destination[data-fog=true]{border-style:dashed}
+#npcRegionStory{border-top:1px solid #a9ba9c;padding:8px 0 2px;margin-top:8px;font-size:12px;line-height:1.5}
+#npcRegionStory strong{color:#406653}#npcRegionStory p{margin:5px 0}#npcRegionStory button{min-height:40px}
+body.hybrid-layout #regionDialog[open]{width:min(720px,calc(var(--r08-lw,100vw) - 24px))!important}
