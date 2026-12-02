@@ -913,3 +913,21 @@ body.hybrid-layout.battle-mobile #tapStop{display:none!important}
 /* Fix confirmed virtual-landscape journey regression: the old ID width used the physical viewport. */
 body.hybrid-layout #journeyDialog[open]{width:min(560px,calc(var(--r08-lw,100vw) - 24px));max-width:calc(var(--r08-lw,100vw) - 24px);max-height:calc(var(--r08-lh,100dvh) - 18px)}
 body.hybrid-layout #menuBody .expedition[data-mode="defense"] img{object-fit:contain;background:linear-gradient(145deg,#385e65,#203c37)}
+
+/* Feedback maintenance: one mobile option UI and logical viewport for every game dialog. */
+.landscape-choice-trigger{display:none}
+body.hybrid-layout [data-landscape-source]{display:none!important}
+body.hybrid-layout .landscape-choice-trigger:not([hidden]){display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;max-width:100%;min-height:40px;padding:6px 9px;white-space:normal;overflow-wrap:anywhere;text-align:left;font-size:12px;background:#203b35;color:#f5ead0;border:1px solid #a5b8a56b;border-radius:8px;pointer-events:auto}
+body.hybrid-layout .landscape-choice-trigger::after{content:'▾';flex:none;opacity:.8}
+body.hybrid-layout .landscape-choice-trigger[hidden]{display:none!important}
+body.hybrid-layout :is(#menuBody,#graphicsDialog,#memoryCompose,#mailCompose,#bikeStyle,#wardrobeControls60) .landscape-choice-trigger{width:100%}
+body.hybrid-layout :is(.life-row,.together59-actions,.design53-controls) .landscape-choice-trigger{flex:1 1 auto}
+body.hybrid-layout #towerPicker .landscape-choice-trigger{width:100%;font-size:11px;min-height:36px}
+body.hybrid-layout dialog.panel[open]{width:min(760px,calc(var(--r08-lw,100vw) - 24px))!important;max-width:calc(var(--r08-lw,100vw) - 24px)!important;max-height:min(738px,calc(var(--r08-lh,100dvh) - 18px),calc(var(--r08-lw,100vw) - 44px))!important;box-sizing:border-box}
+body.hybrid-layout #expeditionChoiceDialog[open]{width:min(640px,calc(var(--r08-lw,100vw) - 24px))!important;max-height:min(618px,calc(var(--r08-lh,100dvh) - 18px),calc(var(--r08-lw,100vw) - 44px))!important}
+body.hybrid-layout #expeditionChoiceOptions{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+body.hybrid-layout #expeditionChoiceOptions button{min-height:44px;text-align:center;overflow-wrap:anywhere}
+.landscape-date-fields{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.landscape-date-fields label{flex:1 1 65px;min-width:0;font-size:12px}
+.landscape-date-fields input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:42px;margin-top:4px;padding:6px;font-size:16px;text-align:center;background:#243e35;color:var(--ivory);border:1px solid var(--line);border-radius:8px}
+#landscapeChoiceError{color:#ffd2a9;font-size:12px;margin:5px 0}
