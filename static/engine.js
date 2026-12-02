@@ -27,6 +27,20 @@ const petMotion63=(mode,moving,t,id,reduce)=>{
   if(moving)return {lift:Math.max(0,Math.sin(phase))*1.6,angle:Math.sin(phase)*1.5,stretch:1};
   return {lift:0,angle:0,stretch:idleBreath63(t,id,false)};
 };
+// Only group identical, active activities on the same piece of furniture.
+const sharedActivity63=(actors,mode,now)=>{
+  if(actors.length!==2)return false;
+  const [a,b]=actors.map(q=>q.lifePose);
+  const valid=p=>p?.scene===mode&&(p.until==null||p.until>now)&&['sit','eat','warm','read','rain','sleep'].includes(p.kind);
+  return valid(a)&&valid(b)&&a.kind===b.kind&&a.item===b.item&&(mode==='yard60'?a.yardId!=null&&a.yardId===b.yardId:a.slot!=null&&a.slot===b.slot);
+};
+// Pillow coordinates are relative to the rendered bed image, not collision geometry.
+const pillow63=(item,side,seat)=>{
+  const double=item==='doublebed';
+  if(side)return {u:double?(seat===0?.76:.68):.70,v:double?(seat===0?.39:.65):(seat===0?.39:.58),size:double?40:30};
+  if(double)return {u:seat===0?.49:.71,v:seat===0?.34:.40,size:42};
+  return {u:seat===0?.42:.61,v:.36,size:30};
+};
 const walkSheet=key=>'v59-walk-'+key.slice(4);
 const walkFrame=(direction,stride)=>({front:0,side:8,back:16}[direction]??0)+Math.floor((stride%96)/12);
 const directionFrame=(direction,walking,stride)=>({front:0,side:5,back:10}[direction]??0)+(walking?1+Math.floor(stride/18)%4:0);
@@ -254,8 +268,9 @@ export function createGame(readState, options = {}) {
       const actors = battle ? Object.values(battle.actors) : (state?.players || []).filter(p=>(p.scene||'home')===mode);
       const me = actors.find(actor => actor.id === id);
       const date=!battle&&state?.dates57?.active?.scene===mode&&actors.length===2?state.dates57.active:null;
-      const sharedSeat=!battle&&actors.length===2&&actors.every(a=>a.lifePose?.scene===mode&&(a.lifePose?.until==null||a.lifePose.until>now)&&(a.lifePose?.slot!=null||a.lifePose?.yardId!=null))&&(mode==='yard60'?actors[0].lifePose.yardId===actors[1].lifePose.yardId:actors[0].lifePose.slot===actors[1].lifePose.slot)&&['sit','eat','warm','read','rain','sleep'].includes(actors[0].lifePose.kind);
+      const sharedSeat=!battle&&sharedActivity63(actors,mode,now);
       const sharedUmbrella=!battle&&state?.atmosphere?.weather==='rain'&&actors.length===2&&actors.every(a=>a.umbrella)&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<=62&&['home','town','forest','mountain','island','park','yard60'].includes(mode);
+      this.bedPieces63=indoor60(mode)?(annex60(mode)?state?.world?.house60?.rooms?.[mode]?.furniture:state?.world?.interior)||[]:[];
       this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const camera = this.cameras.main;
       this.pairFocus=!battle&&actors.length===2&&(date||['hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion;
@@ -657,6 +672,29 @@ export function createGame(readState, options = {}) {
       for(const p of groups){const g=this.effects,x=p.x,y=p.y*pitch-92,w=p.w;g.lineStyle(3,0x82755d,.95).lineBetween(x,y+2,x,y+46);g.fillStyle(0x526d68,.22).fillEllipse(x,y+3,w+6,27);g.fillStyle(0x759f92,1).fillEllipse(x,y-4,w,34);g.fillStyle(0xbcd5b2,1).fillEllipse(x,y-9,w*.72,24);g.lineStyle(1.4,0xe1e7c6,.85).lineBetween(x,y-20,x-w*.25,y+7).lineBetween(x,y-20,x+w*.25,y+7);g.lineStyle(1.5,0x4f786d,.9).strokeEllipse(x,y-4,w,34);g.fillStyle(0xf2dca7,1).fillCircle(x,y-21,2.4);if(shared&&!state.bond)this.label('umbrella-pair','一起撑伞',x,y-28,'#e9f3d8',11);}
     }
 
+    drawSleep63(actor,profile,outfit,own,reduce,t){
+      const pose=actor.lifePose;
+      if(!pose||pose.kind!=='sleep'||!['bed','doublebed'].includes(pose.item)||!indoor60(this.mode))return false;
+      const bed=this.bedPieces63?.find(f=>f.slot===pose.slot&&f.item===pose.item);
+      const image=bed&&this.entities.get('interior-'+bed.slot);
+      if(!image?.visible)return false;
+      const [bx,by]=furniturePos(bed),side=bed.rotation===90,seat=(side?actor.y<by:actor.x<bx)?0:1;
+      const p=pillow63(bed.item,side,seat),x=image.x+(p.u-.5)*image.displayWidth,py=image.y+(p.v-.98)*image.displayHeight;
+      const custom=profile?.appearance60?.active?this.appearanceTexture(profile.appearance60.config):null;
+      const asset=custom||directionSheet(dailyOutfit(outfit)),frame=custom?24:0;
+      if(!this.textures.exists(asset))return false;
+      const stretch=idleBreath63(t,actor.id,reduce),key='sleep63-'+actor.id;
+      // Crop the existing front portrait to its head; the bed's own blanket covers the body.
+      // Dedicated sprite ID prevents crop state leaking into standing/walking animations.
+      this.sprite(key,asset,x,(py+p.size*(.98-.27)*stretch)/pitch,p.size,{frame,width:p.size,stretch,depth:image.depth+.5});
+      const head=this.entities.get(key);
+      head.setCrop(0,0,head.frame.width,Math.ceil(head.frame.height*.53));
+      this.steps.delete('traveler-'+actor.id);
+      if(!actor.sharedSeat)this.label('living-'+actor.id,'晚安休息',x,py-p.size*.42,own?'#ffe4ad':'#c6f9e9',11);
+      if(!reduce){const g=this.effects,drift=Math.sin(t*1.7+actor.id)*2;g.fillStyle(0xf5e5ba,.85).fillCircle(x+p.size*.30,py-13+drift,2.5);g.fillStyle(0xf5e5ba,.55).fillCircle(x+p.size*.40,py-20+drift,1.5);}
+      return true;
+    }
+
     drawTraveler(actor, profile, own, now, t, dt, battle) {
       const key = `traveler-${actor.id}`;
       const v = this.smoothed(key, actor, dt, own&&!actor.social);
@@ -680,7 +718,8 @@ export function createGame(readState, options = {}) {
       const idleLift = 0;
       const roleOutfits={vanguard:'warden',ranger:'ranger30',arcanist:'mystic',support:'mystic-alt'};
       const outfit = battle?roleOutfits[actor.role]||outfits[actor.id]:outfits[profile?.look % outfits.length] || outfits[actor.id];
-      if(!actor.aboard){if(!(seated&&['sofa','bed','yard_swing','yard_bench'].includes(living.item)))this.shadow(v.x, v.y, 48);if(!paired&&battle)this.ring(v.x,v.y,24,own?0xffdc91:0xa2f4dd,own?1:.75);else if(!paired&&own)this.floor.fillStyle(0xd4f6d8,.23).fillEllipse(v.x,v.y*pitch,29,9);}
+      if(living?.kind==='sleep'&&this.drawSleep63(actor,profile,outfit,own,reduce,t))return;
+      if(!actor.aboard){if(!(seated&&['sofa','bed','doublebed','yard_swing','yard_bench'].includes(living.item)))this.shadow(v.x, v.y, 48);if(!paired&&battle)this.ring(v.x,v.y,24,own?0xffdc91:0xa2f4dd,own?1:.75);else if(!paired&&own)this.floor.fillStyle(0xd4f6d8,.23).fillEllipse(v.x,v.y*pitch,29,9);}
       if (actor.barrier>0 && battle) this.ring(v.x,v.y,35,0x8ce9ed,.9,3);
       if (dash || casting) {
         this.ring(v.x, v.y, 31, casting && actor.role === 'vanguard' ? 0xffc378 : 0xa7f9e0, .8, 3);
