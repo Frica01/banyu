@@ -473,3 +473,12 @@ A6 日常与旧 `life.RECIPES`（远征餐盒）共用真实食材来源，但�
 - 牵手：在绘制双方前统一计算两人的视觉插值，依据领队的方向及双方是否仍在移动选取共同步态，使用服务端累计同行距离确定动画帧；不更改服务器坐标、速度或碰撞。连接手臂仅在两个可见实体的屏幕空间间距不超过88单位时绘制。
 - `static/index.html` 与 `static/diorama.js` 的脚本缓存版本更新为 `60.8-motion3`，明确为基于 Alpha 8 的动作预览而非完整 Beta 3。
 - 新增并保留 `tests/render60b3.py` 可重复的离线 Phaser 渲染回归（需 Playwright + Chromium，支持 CHROMIUM_PATH）。`tests/motion60b3.test.mjs` 覆盖眨眼时序、连接距离和方向迟滞。分支仍不含 Beta 1/2 完整历史，禁止将其视为已完整同步的版本。
+
+
+## Beta 4.1 · 温柔的日常（动作预览主线）
+
+- `companionship.MODES` 新增 `pat`（4秒）、`cuddle`（12秒）、`goodnight`（6秒）。沿用 `interaction` / `invite_accept` / `invite_reject` / `stop`，不增加客户端可伪造的奖励或位置协议；双方同场景且距离不超过85才能邀请，接受时重新校验，goodnight 仅在 bedroom。发起人不能自行接受；主动移动、退出、断线与场景/碰撞异常结束动作。
+- 依偎/晚安复用碰撞安全的靠近、保持、分开编排；摸头由发起者向伙伴头部绘制弯肘与手掌，均沿用现有穿搭和配对动作图集。正常完成通过 `exploration.record` 归档共同回忆，同场景同动作300秒去重；取消不记，金币/材料/亲密度不变。运行态 bond 不写入存档。
+- `life.clear_stale_pose`：新增三类 pending 邀请不会中断已有休息姿态；实际接受后 `companionship.start` 清理双方旧姿态，晚安拥抱结束不会自动睡觉。其他忙碌、过期、家具消失规则不变。
+- 伙伴互动菜单新增三按钮，卧室才显示晚安拥抱；不显示倒计时，仍可随时结束。缓存 `60.8-romance1`。`tests/test_romance60b4.py`、`network60b4.py`、`render60b4.py` 记录单元、真实双连接、离线 Phaser 验证，CI 增加网络回归。
+- 当前远端基于 Alpha 8 + 已合并的 Beta 3 动作预览，完整 Beta 1/2 仍未同步，不创建正式 Beta 4 标签；依偎和晚安是已有拥抱姿态的时长及场景变体，不是全新逐帧身体动画。后续分支经检查后合并 main，不要求用户手动操作，不 force push。
