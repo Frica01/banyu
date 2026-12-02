@@ -1,6 +1,6 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-mobile09';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-mobile09';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-mobile09';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix01';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix01';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-bugfix01';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -597,6 +597,7 @@ function stopStick() {
 }
 let aimPointer=null, aimX=0, aimY=0, mouseHeld=false, autoHeld=false, buttonHeld=false, mouseAim=null, attackPointer=null;
 function blockingInvite(){return $('#inviteDialog').open && state?.invite?.kind!=='leave';}
+function blockingDialogR10(){return blockingInvite()||all('dialog[open]').some(d=>d.id!=='inviteDialog');}
 function resetInput() { pinchR07.reset();activeTouchesR08.clear();touchSceneR07=null;pinchAnchorR09=null;clearTap(); keys.clear(); stopStick(); const old=aimPointer;aimPointer=null;if(old!==null&&aimPad.hasPointerCapture(old))aimPad.releasePointerCapture(old); aimX=aimY=0; mouseAim=null;mouseHeld=autoHeld=buttonHeld=false; attackPointer=null; $('#aimStick').style.transform=''; if(state?.combat){send({type:'combat_aim',hold:false});send({type:'combat_move',dx:0,dy:0});} }
 function aimMessage() {
   const manual=aimPointer!==null || mouseHeld;
@@ -725,18 +726,21 @@ $('#zoomResetR07').onclick=()=>setZoomR07(1);
 $('#zoomMinusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07-.15);};
 $('#zoomPlusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07+.15);};
 // Read-only build and camera status, without room code, user identity or token.
-window.banyuDiagnostics=()=>({build:'mobile09',ready:gameReady64,zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
+window.banyuDiagnostics=()=>({build:'bugfix10',ready:gameReady64,zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
 function touchTapR07(e){
   const pt=worldPoint(e);if(!pt)return;e.preventDefault();
   if(state?.combat){const actor=tapActor();if(!actor||actor.hp<=0||state.combat.pausedAt||state.combat.phase!=='playing')return;const enemy=state.combat.enemies.filter(v=>v.hp>0&&Math.abs(v.x-pt.x)<42&&pt.y<=v.y+15&&pt.y>=v.y-112).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y-35)-Math.hypot(b.x-pt.x,b.y-pt.y-35))[0];if(enemy){clearTap();send({type:'combat_lock',target:enemy.id});send({type:'combat_attack'});return;}startTap(pt);return;}
   startTap(pt,tapHit(pt));
 }
 const worldR07=$('#world');
-let nativeTouchR08=false;
+const pointerTouchR10=typeof window.PointerEvent==='function';
+const inputTraceR10={down:0,move:0,up:0,cancel:0,accepted:0,zoom:0,layoutReset:0};
 function sceneEventR08(e){const target=e.target;return !!(target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#ambientStatus')&&(target.closest('#world')||target.closest('#hud')));}
 function worldInputR07(){return connected&&!orientationBlocked&&!document.hidden&&!sceneLoading64&&!all('dialog[open]').length;}
-worldR07.addEventListener('pointerdown',e=>{
-  if(!worldInputR07()||e.button!==0||e.pointerType==='touch'&&e.isTrusted&&nativeTouchR08)return;
+document.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch')inputTraceR10.down++;
+  if(!worldInputR07()||!sceneEventR08(e)||e.button!==0)return;
+  if(e.pointerType==='touch')inputTraceR10.accepted++;
   if(e.pointerType==='mouse'&&!hybridControls()){if(state?.combat){mouseHeld=true;mouseDirection(e);send({type:'combat_attack',...aimMessage()});}return;}
   if(e.pointerType==='mouse'){touchTapR07(e);return;}
   if(!worldPoint(e))return;
@@ -745,29 +749,31 @@ worldR07.addEventListener('pointerdown',e=>{
   if(pinchR07.down(e.pointerId,e.clientX,e.clientY,viewZoomR07)){
     startPinchR09();clearTap();send({type:state?.combat?'combat_move':'move',dx:0,dy:0,autoPortal:false});
   }
-  try{worldR07.setPointerCapture(e.pointerId);}catch{}
-});
-worldR07.addEventListener('pointermove',e=>{
-  if(e.pointerType==='mouse'||e.pointerType==='touch'&&e.isTrusted&&nativeTouchR08)return;
+  // Capture on the actual hit element; document capture also receives pointer
+  // moves without transfer of ownership from the browser's implicit capture.
+},{capture:true,passive:false});
+document.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch')inputTraceR10.move++;
+  if(e.pointerType==='mouse')return;
   const zoom=pinchR07.move(e.pointerId,e.clientX,e.clientY);
-  if(zoom!==null&&canZoomR07()){e.preventDefault();applyPinchR09(zoom);}
-});
+  if(zoom!==null&&canZoomR07()){e.preventDefault();inputTraceR10.zoom++;applyPinchR09(zoom);}
+},{capture:true,passive:false});
 function finishTouchR07(e,cancel=false){
-  if(e.pointerType==='mouse'||e.pointerType==='touch'&&e.isTrusted&&nativeTouchR08)return;
+  if(e.pointerType==='mouse')return;
+  if(e.pointerType==='touch')inputTraceR10[cancel?'cancel':'up']++;
   const same=touchSceneR07===tapScene();
   const tap=pinchR07.up(e.pointerId,e.clientX,e.clientY,cancel);
   if(!pinchR07.active){touchSceneR07=null;pinchAnchorR09=null;}
   if(tap&&same&&worldInputR07())touchTapR07(e);
 }
-worldR07.addEventListener('pointerup',e=>finishTouchR07(e));
-for(const type of ['pointercancel','lostpointercapture'])worldR07.addEventListener(type,e=>finishTouchR07(e,true));
-// Native touch events are authoritative for touch screens; pointer events are
-// retained for pen/mouse and synthetic fixtures. Prevent duplicate tap paths.
+document.addEventListener('pointerup',e=>finishTouchR07(e),true);
+document.addEventListener('pointercancel',e=>finishTouchR07(e,true),true);
+// One input path per browser. TouchEvent is only a fallback for engines
+// without PointerEvent; never mix pointer IDs and touch identifiers.
 const activeTouchesR08=new Set();
 document.addEventListener('touchstart',e=>{
- if(!worldInputR07())return;
+ if(pointerTouchR10||!worldInputR07())return;
  const contacts=[...e.changedTouches].filter(t=>sceneEventR08({target:t.target}));if(!contacts.length)return;
- if(!nativeTouchR08){nativeTouchR08=true;pinchR07.reset();}
  if(!activeTouchesR08.size)touchSceneR07=tapScene();
  for(const t of contacts){
   activeTouchesR08.add(t.identifier);
@@ -776,13 +782,13 @@ document.addEventListener('touchstart',e=>{
  if(e.cancelable)e.preventDefault();
 },{capture:true,passive:false});
 document.addEventListener('touchmove',e=>{
- if(!activeTouchesR08.size||!worldInputR07())return;
+ if(pointerTouchR10||!activeTouchesR08.size||!worldInputR07())return;
  let z=null;for(const t of e.changedTouches){if(!activeTouchesR08.has(t.identifier))continue;z=pinchR07.move(t.identifier,t.clientX,t.clientY);}
  applyPinchR09(z);
  if(e.cancelable)e.preventDefault();
 },{capture:true,passive:false});
 function finishNativeR08(e,cancel){
- if(!activeTouchesR08.size)return;
+ if(pointerTouchR10||!activeTouchesR08.size)return;
  for(const t of e.changedTouches){
   if(!activeTouchesR08.delete(t.identifier))continue;
   const tap=pinchR07.up(t.identifier,t.clientX,t.clientY,cancel);
@@ -826,7 +832,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) reset
 addEventListener('keydown', event => {
   if(event.key==='Escape'&&view476&&!all('dialog[open]').length){setView476(false);return;}
   if(connected && event.key.toLowerCase()==='m'&&!event.repeat&&!event.target.matches('input,select,textarea')){event.preventDefault();if(all('dialog[open]').some(d=>d.id!=='mapDialog'))return;if($('#mapDialog').open)$('#mapDialog').close();else openMap();return;}
-  if (!connected || ($('#modal').open||$('#lifeDialog').open||($('#mapDialog').open || $('#graphicsDialog').open || $('#mailDialog').open || $('#memoryDialog').open || $('#journeyDialog').open || $('#wardrobeDialog').open||$('#npcDialog').open||$('#collectionDialog').open)) || blockingInvite() || event.target.matches('input,select,textarea')) return;
+  if (!connected || blockingDialogR10() || event.target.matches('input,select,textarea,[contenteditable=true]')) return;
   const key = direction[event.key] || event.key.toLowerCase();
   if(key==='tab' && state?.combat && !event.repeat){
     event.preventDefault();const a=state.combat.actors[String(id)],targets=state.combat.enemies.filter(e=>e.hp>0).sort((x,y)=>Math.hypot(x.x-a.x,x.y-a.y)-Math.hypot(y.x-a.x,y.y-a.y));const next=targets.findIndex(e=>e.id===a.locked)+1;send({type:'combat_lock',target:targets[next]?.id||null});
@@ -845,7 +851,7 @@ addEventListener('keydown', event => {
 });
 addEventListener('keyup', event => {keys.delete(direction[event.key] || event.key.toLowerCase());if(event.key.toLowerCase()==='j')autoHeld=false;});
 function movementInput(){
-  if(!connected || document.hidden || !state || blockingInvite() || $('#modal').open || $('#lifeDialog').open || ($('#mapDialog').open || $('#graphicsDialog').open || $('#mailDialog').open || $('#memoryDialog').open || $('#journeyDialog').open || $('#wardrobeDialog').open||$('#npcDialog').open||$('#collectionDialog').open) || state.combat?.pausedAt || state.combat?.returnAt)return [0,0];
+  if(!connected || document.hidden || !state || blockingDialogR10() || state.combat?.pausedAt || state.combat?.returnAt)return [0,0];
   if(tapGoal)return tapGoal.input||[0,0];
   const x=Number(keys.has('d'))-Number(keys.has('a'))+stickX,y=Number(keys.has('s'))-Number(keys.has('w'))+stickY,n=Math.max(1,Math.hypot(x,y));return [x/n,y/n];
 }
@@ -857,7 +863,7 @@ setInterval(() => {
     return;
   }
   const wasTap=!!tapGoal;
-  const blocked=orientationBlocked||all('dialog[open]').some(d=>d.id!=='inviteDialog')||blockingInvite() || $('#modal').open || $('#lifeDialog').open || ($('#mapDialog').open || $('#graphicsDialog').open || $('#mailDialog').open || $('#memoryDialog').open || $('#journeyDialog').open || $('#wardrobeDialog').open);
+  const blocked=orientationBlocked||blockingDialogR10();
   if(blocked||state.combat?.pausedAt){clearTap();}
   const [x,y]=blocked||state.combat?.pausedAt?[0,0]:wasTap?tapMovement():movementInput();
   if(tapGoal)tapGoal.input=[x,y];
@@ -884,7 +890,12 @@ $('#guideClose').onclick = () => setGuide(null);
 $('#guideMap').onclick=()=>openMap();
 $('#guideJourney').onclick=()=>openJourney();
 $('#journeyOpen').onclick=()=>openJourney();
-function syncTouchLayout(){resetInput();document.body.classList.toggle('touch-layout',hybridControls());document.body.classList.toggle('hybrid-layout',hybridControls());syncOrientationGate();syncViewportR08();renderGuide();}
+let layoutKeyR10=null;
+function syncTouchLayout(){
+ const key=hybridControls()+':'+virtualLandscape();
+ if(layoutKeyR10!==key){layoutKeyR10=key;inputTraceR10.layoutReset++;resetInput();}
+ document.body.classList.toggle('touch-layout',hybridControls());document.body.classList.toggle('hybrid-layout',hybridControls());syncOrientationGate();syncViewportR08();renderGuide();
+}
 touchControls.addEventListener('change',syncTouchLayout);landscapeTouch.addEventListener('change',syncTouchLayout);window.addEventListener('resize',syncTouchLayout);syncTouchLayout();
 $('#moreToggle').onclick=()=>{const open=$('#moreToggle').getAttribute('aria-expanded')!=='true';$('#moreToggle').setAttribute('aria-expanded',String(open));document.body.classList.toggle('more-open',open);};
 for(const button of all('#moreActions button'))button.addEventListener('click',()=>{document.body.classList.remove('more-open');$('#moreToggle').setAttribute('aria-expanded','false');});
@@ -1770,3 +1781,12 @@ $('#memory60Seal').onsubmit=e=>{e.preventDefault();memory60Send('letter',{title:
 $('#memory60Export').onclick=()=>{if(confirm(soloPlay()?'导出个人日常与纪念册？文件含个人文字，请妥善保存。时光信不会导出。':'导出共同日常与纪念册？文件含双方共享的私人文字，请妥善保存。时光信不会导出。'))memory60Send('export');};$('#memory60Refresh').onclick=()=>loadMemory60();for(const k of ['Group','Year'])$('#memory60'+k).onchange=()=>{if(memory60Pending)return;memory60Page=0;loadMemory60();};
 $('#memory60Prev').onclick=()=>{if(!memory60Pending&&memory60Page>0){memory60Page--;loadMemory60();}};$('#memory60Next').onclick=()=>{if(!memory60Pending){memory60Page++;loadMemory60();}};
 $('#memory60Dialog').addEventListener('close',()=>{resetInput();clearTimeout(memory60Timer);memory60Pending=null;memory60Data=null;$('#memory60Feedback').textContent='';});
+
+// R10: keep ordinary dialogs' existing close actions reachable without changing
+// consent dialogs or wrapping/reparenting their contents.
+for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
+ const form=d.querySelector(':scope > form[method=dialog]');
+ if(!form)continue;
+ form.classList.add('dialog-close-r10');
+ const btn=form.querySelector('button');if(btn)btn.textContent='返回 ×';
+}

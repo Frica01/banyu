@@ -640,3 +640,8 @@ RELEASE 06 补充：90c93e4 的 visual artifact 15584438387 已获取，46张PNG
 ## R09 · 实际体验回归
 
 以 main cdbea27 为基线。R08 test通过，visual真实HTTP桌面和横屏通过，竖持双指超时（job 143357274437），不能宣称全部输入通过。R09 登录重做左封面右卡片、实际可见尺寸、短屏保留必要项；build mobile09。anchoredCenterR09 使用 Phaser 渲染坐标（不除pitch）与归一化逻辑屏幕点，双指开始捕获世界点、移动保持在中点，滚轮以鼠标点为锚；地图边界优先，手动镜头保持至复位或切换场景。按钮以画面中心缩放，不修改服务器坐标。登岛用户激活时请求文档全屏/尝试orientation lock，浏览器拒绝则保留虚拟横屏；iOS Safari不保证强制全屏。地图头部固定，内部可滚动，虚拟横屏用logicalDelta将横向物理拖动映射为逻辑纵向滚动，防止拖动误点。测试新增锚点单测、真实地图滚动/关闭、触点走廊和多步原生手势；真实iPhone/线上环境仍需验证。
+
+
+## BUGFIX 01 / R10 · 基础交互稳定性
+
+基线 main 73779c7：test 成功、构造状态 Chromium 成功、真实 HTTP 桌面/正常横屏通过（含地图滚动/关闭及缩放），竖持自动横屏双指仍超时（job 143365642452）。未确认具体浏览器底层事件丢失原因；代码审计发现 Pointer Events 和 Touch Events 共用跟踪器且可能重复接管，resize 无条件 resetInput。R10 现代浏览器只用 document capture Pointer Events，TouchEvent 仅不支持 PointerEvent 的兼容分支，UI/摇杆不接管；仅真实布局/方向变化清空输入。只读 diagnostics 增加输入计数用于定位失败（无身份信息），真实测试失败输出 JSON/截图。普通弹窗统一逻辑屏幕最大宽高、现有关闭表单 sticky，邀请确认流程不改变；键盘及预测移动统一阻断所有普通弹窗。地图独立滚动和返回保持 R09。新增真实背包可见关闭检查。无玩法、协议、存档改动。build bugfix10 / 稳定性修复 R10。真机与新 CI 仍待复验，不把 R09 失败标记为通过。

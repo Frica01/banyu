@@ -646,3 +646,10 @@ html.virtual-landscape #mapDialog[open]{left:calc(var(--r08-pw,100vw)/2);top:cal
 html.virtual-landscape #mapScrollR09,html.virtual-landscape #mapScrollR09 *{touch-action:none}
 body.hybrid-layout #mapDialog #worldChart{max-height:150px}
 body.hybrid-layout #mapDialog #mapDestinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* R10: cap all ordinary dialogs to logical viewport; existing close form
+   stays sticky within each dialog's scrollport. Map keeps its separate header. */
+dialog.panel[open]:not(#mapDialog){max-height:calc(var(--r08-lh,100dvh) - 16px);max-width:calc(var(--r08-lw,100vw) - 16px);overflow-y:auto;overscroll-behavior:contain}
+html.virtual-landscape dialog.panel[open]:not(#mapDialog){left:calc(var(--r08-pw,100vw)/2);top:calc(var(--r08-ph,100vh)/2);max-height:calc(var(--r08-lh,100vw) - 16px);max-width:calc(var(--r08-lw,100vh) - 16px)}
+dialog.panel .dialog-close-r10{position:sticky;top:0;float:right;z-index:6;margin:0 0 6px 8px;background:inherit}
+dialog.panel .dialog-close-r10 button{min-height:34px;white-space:nowrap;padding:4px 9px;border-radius:7px;background:#30483d;color:#f9ecd4}
