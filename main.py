@@ -18,6 +18,7 @@ import together59
 import house60
 import decor60
 import yard60
+import appearance60
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -91,7 +92,7 @@ def state(r, viewer=None, timestamp=None):
     if activity and activity['kind']=='puzzle':
         activity=dict(activity)
         if viewer==1: activity.pop('symbols',None)
-    return {'type':'state','collections58':collections58.snapshot(r,timestamp),'dates57':dates57.snapshot(r,timestamp,walkable),'homecoming':homecoming.snapshot(r['world'],viewer),'world':{k:v for k,v in r['world'].items() if k not in ('owners','profiles','home56')},'players':[{k:v for k,v in p.items() if k not in ('last','cool')} for p in r['players'].values()],'race':r['race'],'activity':activity,'bond':r.get('bond'),'combat':r.get('combat'),'invite':r.get('invite'),'party':r.get('party'),'navigation':navigation.snapshot(r),'secrets':navigation.secret_snapshot(r,timestamp),'atmosphere':atmosphere.snapshot(r,timestamp),'now':timestamp,'exploration':{'voyage':r.get('voyage33'),'fishing':r.get('fishing33',{}),'event':exploration.event(timestamp)}}
+    return {'type':'state','collections58':collections58.snapshot(r,timestamp),'dates57':dates57.snapshot(r,timestamp,walkable),'homecoming':homecoming.snapshot(r['world'],viewer),'world':{k:v for k,v in r['world'].items() if k not in ('owners','profiles','home56','appearance60')},'players':[{k:v for k,v in p.items() if k not in ('last','cool')} for p in r['players'].values()],'race':r['race'],'activity':activity,'bond':r.get('bond'),'combat':r.get('combat'),'invite':r.get('invite'),'party':r.get('party'),'navigation':navigation.snapshot(r),'secrets':navigation.secret_snapshot(r,timestamp),'atmosphere':atmosphere.snapshot(r,timestamp),'now':timestamp,'exploration':{'voyage':r.get('voyage33'),'fishing':r.get('fishing33',{}),'event':exploration.event(timestamp)}}
 
 async def broadcast(r):
     timestamp=time.time();r['last_broadcast']=timestamp
@@ -314,7 +315,7 @@ async def play(ws:WebSocket,code:str):
                 except Exception:pass
             name=str(hello.get('name') or ('旅人'+str(slot+1)))[:12]
             p={'id':slot,'name':name,'x':330+slot*65,'y':310,'look':r['world']['profiles'].get(str(slot),slot) if collections58.look_allowed(r['world'],r['world']['profiles'].get(str(slot),slot)) else slot,'emote':'','emoteUntil':0,'last':time.monotonic(),'fishUntil':0,'cool':0,'scene':'home'}
-            restore_position(r,p,time.time());r['players'][token]=p;r['sockets'][token]=ws;navigation.mark(r,p);resume_combat(r,slot,time.time());homecoming.sync(r['world'],time.time());save(r)
+            appearance60.attach(r['world'],p);restore_position(r,p,time.time());r['players'][token]=p;r['sockets'][token]=ws;navigation.mark(r,p);resume_combat(r,slot,time.time());homecoming.sync(r['world'],time.time());save(r)
             await ws.send_json({'type':'welcome','id':slot,'token':token});await broadcast(r)
         while True:
             m=await ws.receive_json()
@@ -332,6 +333,12 @@ async def play(ws:WebSocket,code:str):
                     result=combat.input_action(r,p,m,t)
                     if result and kind in ('combat_upgrade_gear','combat_equip','combat_unequip','combat_salvage','combat_talent'):
                         changed=True;msg={'combat_upgrade_gear':'装备强化成功','combat_equip':'已穿戴装备','combat_unequip':'已卸下装备','combat_salvage':'已分解装备','combat_talent':'已选择职业流派'}[kind]
+                elif kind=='appearance60':
+                    updated,result=appearance60.handle(r,p,m,t)
+                    if updated:save(r)
+                    await asyncio.wait_for(ws.send_json({'type':'appearance60_result','ok':updated,'message':result}),.35)
+                    if updated:await broadcast(r)
+                    continue
                 elif kind=='yard60':
                     updated,result=yard60.handle(r,p,m,t)
                     if updated and m.get('action') not in ('seat','leave_seat'):collections58.sync(w,t,p);save(r)
@@ -448,6 +455,7 @@ async def play(ws:WebSocket,code:str):
                     else:index=m['index']
                     if collections58.look_allowed(w,index) and not r.get('combat') and not r.get('party'):
                         if p['look']!=index:p['look']=index;w['profiles'][str(p['id'])]=index;changed=True
+                        if appearance60.classic(w,p):changed=True
                 elif kind=='decorate' and t>=p['cool']:
                     p['cool']=t+.5; item=m.get('item'); x=m.get('x'); y=m.get('y')
                     if item in ('bench','lamp','flowers') and type(x) in (int,float) and type(y) in (int,float) and 240<=x<=490 and 255<=y<=330:

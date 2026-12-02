@@ -8,7 +8,7 @@ import math
 ROOT=Path(__file__).resolve().parents[1]/'static/art/v25'
 S=2
 
-def character(key,phase=None,battle=False,direction="front",gesture=None,gait=None):
+def character(key,phase=None,battle=False,direction="front",gesture=None,gait=None,custom=None,accessory=None):
     im=Image.new('RGBA',(224*S,224*S)); d=ImageDraw.Draw(im)
     # softly shaded shapes, lit from upper left; all coordinates use a 224-square canvas
     def ellipse(box,top,bottom,outline=None):
@@ -24,6 +24,10 @@ def character(key,phase=None,battle=False,direction="front",gesture=None,gait=No
     def dark(c,k=.78):return tuple(round(x*k) for x in c)
     palette={'warden':((87,145,141),(46,92,100),(92,64,52),(63,90,106)), 'warden-alt':((202,143,96),(136,91,73),(75,58,56),(97,114,116)), 'mystic':((174,132,160),(115,82,127),(99,66,54),(83,97,107)), 'mystic-alt':((132,167,115),(72,115,89),(72,58,61),(99,115,91)), 'ranger30':((112,155,109),(70,108,86),(109,75,49),(72,94,93)), 'warden-sailor':((115,158,192),(64,103,147),(73,54,47),(63,81,106)), 'mystic-garden':((229,176,127),(169,112,86),(91,58,45),(99,115,91))}
     cloth,shade,hair,pants=palette[key]; long=key.startswith('mystic'); bob=0 if phase is None else [-1,1,-1,1][phase]; swing=0 if phase is None else [0,7,0,-7][phase]; skin=(249,212,178); skin2=(205,144,114);edge=(63,65,62,255)
+    skirt=long
+    if custom is not None:
+        style,lower=custom; long=style in ('long','bob'); skirt=lower=='skirt'
+        cloth,shade,hair,pants=(28,192,28),(12,112,12),(25,38,180),(183,24,171)
     if gait is not None:
         theta=gait*math.pi/4; bob=-round(1.6*(1-math.cos(2*theta))/2); swing=0
     # feet and legs; compact body and large head distinguish cozy stylized silhouettes
@@ -50,7 +54,7 @@ def character(key,phase=None,battle=False,direction="front",gesture=None,gait=No
             line([(hipx,163+bob),knee,(footx,sole-12)],color,16)
             ellipse((footx-10,sole-15,footx+(16 if direction=='side' else 11),sole),(119,94,75),(65,62,57))
             line([(footx-6,sole-10),(footx+7,sole-10)],(172,143,109),2)
-    if long:ellipse((62,53+bob,163,161+bob),tuple(min(255,x+26) for x in hair),dark(hair,.7))
+    if long:ellipse((62,53+bob,163,(137 if custom and style=='bob' else 161)+bob),tuple(min(255,x+26) for x in hair),dark(hair,.7))
     # arms behind the torso; hands stay recognizable when walking
     if gait is None:
         ellipse((65-swing*.4,119+bob,92-swing*.4,170+bob),cloth,shade);ellipse((66-swing*.4,155+bob,85-swing*.4,176+bob),skin,skin2)
@@ -64,10 +68,21 @@ def character(key,phase=None,battle=False,direction="front",gesture=None,gait=No
             line([(sx,127+bob),((sx+ax)/2,149+bob),(ax,ay-6)],shade,15)
             ellipse((ax-8,ay-9,ax+8,ay+7),skin,skin2)
     ellipse((76,112+bob,148,183+bob),cloth,shade)
-    if long:poly([(83,145+bob),(141,145+bob),(152,186+bob),(73,186+bob)],shade);line([(85,180+bob),(139,180+bob)],tuple(min(255,x+27) for x in cloth),2)
+    if skirt:
+        hem=dark(pants,.74) if custom else shade
+        if custom:
+            poly([(88,145+bob),(136,145+bob),(158,181+bob),(148,188+bob),(76,188+bob),(66,181+bob)],hem)
+            for xx in (89,104,120,135):line([(112+(xx-112)*.55,151+bob),(xx,184+bob)],dark(pants,.57),2)
+            line([(76,181+bob),(148,181+bob)],tuple(min(255,x+27) for x in pants),2)
+        else:
+            poly([(83,145+bob),(141,145+bob),(152,186+bob),(73,186+bob)],hem)
+            line([(85,180+bob),(139,180+bob)],tuple(min(255,x+27) for x in cloth),2)
     else:rounded((80,153+bob,145,177+bob),9,shade)
     # cardigan seam, collar, tiny belt bag
-    line([(112,127+bob),(113,171+bob)],dark(shade),2);poly([(90,119+bob),(112,141+bob),(135,119+bob),(126,116+bob),(112,129+bob),(99,116+bob)],(244,231,197));rounded((121,154+bob,141,173+bob),4,(160,124,86));line([(122,159+bob),(140,159+bob)],(223,190,136),2)
+    if custom is None:
+        line([(112,127+bob),(113,171+bob)],dark(shade),2);poly([(90,119+bob),(112,141+bob),(135,119+bob),(126,116+bob),(112,129+bob),(99,116+bob)],(244,231,197));rounded((121,154+bob,141,173+bob),4,(160,124,86));line([(122,159+bob),(140,159+bob)],(223,190,136),2)
+    else:
+        poly([(92,119+bob),(112,132+bob),(132,119+bob),(125,116+bob),(112,123+bob),(99,116+bob)],(248,236,214))
     ellipse((97,100+bob,127,128+bob),skin,skin2)
     # hair mass, ears and face. Eyes intentionally small, not exaggerated anime.
     ellipse((58,21+bob,166,123+bob),tuple(min(255,x+39) for x in hair),dark(hair,.72))
@@ -79,20 +94,21 @@ def character(key,phase=None,battle=False,direction="front",gesture=None,gait=No
         ellipse((x-4,80+bob,x+4,89+bob),(65,70,65),(49,54,56));ellipse((x-1,81+bob,x+1,83+bob),(240,234,216),(240,234,216));line([(x-6,75+bob),(x+4,74+bob)],dark(hair),2)
     ellipse((86,94+bob,98,100+bob),(240,168,150),(220,139,126));ellipse((136,94+bob,148,100+bob),(240,168,150),(220,139,126));line([(115,100+bob),(119,102+bob),(124,100+bob)],(147,91,79),2)
     if long:
-        ellipse((58,54+bob,80,121+bob),hair,dark(hair));ellipse((147,55+bob,165,120+bob),hair,dark(hair));ellipse((146,47+bob,160,61+bob),cloth,shade);ellipse((151,48+bob,158,55+bob),(247,222,164),(218,169,103))
-    elif key=='warden-alt':
+        ellipse((58,54+bob,80,121+bob),hair,dark(hair));ellipse((147,55+bob,165,120+bob),hair,dark(hair));
+        if custom is None:ellipse((146,47+bob,160,61+bob),cloth,shade);ellipse((151,48+bob,158,55+bob),(247,222,164),(218,169,103))
+    elif key=='warden-alt' and custom is None:
         rounded((65,36+bob,158,54+bob),8,(166,112,80));line([(70,42+bob),(151,42+bob)],(216,160,111),3)
     if direction=='back':
         # Replace face and collar, leaving outfit silhouette and feet intact.
         ellipse((76,112+bob,148,183+bob),cloth,shade)
-        if long:poly([(83,145+bob),(141,145+bob),(152,186+bob),(73,186+bob)],shade)
+        if skirt:poly([(83,145+bob),(141,145+bob),(152,186+bob),(73,186+bob)],dark(pants,.74) if custom else shade)
         else:rounded((80,153+bob,145,177+bob),9,shade)
         line([(87,125+bob),(112,133+bob),(137,125+bob)],dark(shade),2)
         ellipse((58,21+bob,166,130+bob),tuple(min(255,x+39) for x in hair),dark(hair,.72))
-        if long:ellipse((61,51+bob,164,162+bob),hair,dark(hair,.65))
+        if long:ellipse((61,51+bob,164,(137 if custom and style=='bob' else 162)+bob),hair,dark(hair,.65))
         line([(75,44+bob),(97,32+bob),(123,33+bob),(143,45+bob)],tuple(min(255,x+44) for x in hair),3)
         if not long:line([(87,118+bob),(112,129+bob),(137,118+bob)],shade,3)
-        rounded((97,151+bob,127,174+bob),6,(161,126,88));line([(100,158+bob),(124,158+bob)],(217,184,129),2)
+        if custom is None:rounded((97,151+bob,127,174+bob),6,(161,126,88));line([(100,158+bob),(124,158+bob)],(217,184,129),2)
     elif direction=='side':
         # A genuine right-facing profile: one visible eye, nose, ear and side-swept hair.
         ellipse((58,21+bob,161,125+bob),tuple(min(255,x+39) for x in hair),dark(hair,.72))
@@ -102,7 +118,7 @@ def character(key,phase=None,battle=False,direction="front",gesture=None,gait=No
         poly([(64,73+bob),(68,42+bob),(91,27+bob),(138,29+bob),(157,52+bob),(151,76+bob),(134,60+bob),(118,70+bob),(103,62+bob),(96,82+bob),(81,87+bob)],hair)
         ellipse((144,78+bob,151,88+bob),(65,70,65),(49,54,56));ellipse((146,79+bob,148,82+bob),(240,234,216),(240,234,216))
         line([(151,102+bob),(160,102+bob)],(147,91,79),2)
-        if long:ellipse((58,54+bob,93,147+bob),hair,dark(hair))
+        if long:ellipse((58,54+bob,93,(123 if custom and style=='bob' else 147)+bob),hair,dark(hair))
         line([(74,44+bob),(100,34+bob),(125,38+bob)],tuple(min(255,x+44) for x in hair),3)
     if gesture in ('wave','reach','embrace','pairhold','pairemb','pairdance'):
         # Distinct arms, not only a rotated standing pose.
@@ -112,7 +128,18 @@ def character(key,phase=None,battle=False,direction="front",gesture=None,gait=No
         if gesture=='wave':
             for i in range(3):line([(target[0]-6+i*5,target[1]-5),(target[0]-6+i*5,target[1]-15)],skin,4)
     # Individual silhouettes and clothes, including profile/back views.
-    if key=='warden':
+    if custom is not None:
+        if style=='bun':
+            bx=91 if direction=='side' else 139
+            ellipse((bx-20,6+bob,bx+20,43+bob),tuple(min(255,x+26) for x in hair),dark(hair,.65))
+            line([(bx-10,16+bob),(bx,12+bob),(bx+12,18+bob)],tuple(min(255,x+44) for x in hair),2)
+        elif style=='long' and direction!='back':
+            line([(70,89+bob),(67,118+bob),(73,143+bob)],tuple(min(255,x+22) for x in hair),2)
+            if direction=='front':line([(156,88+bob),(158,119+bob),(151,143+bob)],tuple(min(255,x+22) for x in hair),2)
+        elif style=='bob' and direction!='back':
+            if direction=='front':ellipse((56,73+bob,82,132+bob),hair,dark(hair,.7));ellipse((147,73+bob,168,132+bob),hair,dark(hair,.7))
+            else:ellipse((57,76+bob,89,130+bob),hair,dark(hair,.7))
+    elif key=='warden':
         # Side-parted hair, denim jacket and contrasting shoulder seam.
         if direction!='back':line([(79,48+bob),(94,35+bob),(116,31+bob),(132,39+bob)],(151,110,78),4)
         line([(85,137+bob),(96,137+bob),(96,148+bob),(85,148+bob)],(185,207,193),2)
@@ -166,12 +193,32 @@ def character(key,phase=None,battle=False,direction="front",gesture=None,gait=No
             line([(171,115+bob),(190,136+bob),(184,168+bob)],(134,89,56),4);line([(171,115+bob),(184,168+bob)],(236,222,178),1)
         else:
             line([(171,113+bob),(169,190+bob)],(127,90,67),5);ellipse((159,100+bob,181,121+bob),(226,240,205),cloth)
+    if accessory is not None:
+        # Render a transparent, pose-aligned accessory overlay. Sitting applies the same transform.
+        im=Image.new('RGBA',(224*S,224*S));d=ImageDraw.Draw(im)
+        if accessory=='bow':
+            x=85 if direction=='side' else 146
+            poly([(x,43+bob),(x-18,34+bob),(x-16,54+bob),(x,48+bob)],(219,128,153));poly([(x,43+bob),(x+18,34+bob),(x+15,54+bob),(x,48+bob)],(237,165,178));ellipse((x-5,40+bob,x+5,51+bob),(250,202,203),(191,103,135))
+        elif accessory=='beret':
+            ellipse((57,8+bob,167,57+bob),(205,145,163),(144,82,114));rounded((64,43+bob,160,55+bob),5,(137,78,106));line([(111,11+bob),(116,5+bob)],(137,78,106),3)
+        elif accessory=='sunhat':
+            ellipse((39,35+bob,185,63+bob),(239,210,153),(181,139,87));ellipse((68,9+bob,156,51+bob),(247,218,160),(199,151,93));rounded((70,36+bob,154,47+bob),5,(124,162,153));ellipse((143,35+bob,155,47+bob),(250,216,183),(201,151,120))
+        elif accessory=='glasses' and direction!='back':
+            xs=(147,) if direction=='side' else (101,132)
+            for x in xs:d.ellipse(((x-13)*S,(73+bob)*S,(x+13)*S,(96+bob)*S),outline=(119,83,72,255),width=2*S)
+            if direction=='front':line([(114,82+bob),(119,82+bob)],(119,83,72),2)
+            else:line([(135,80+bob),(113,78+bob)],(119,83,72),2)
+        elif accessory=='scarf':
+            rounded((88,113+bob,137,126+bob),6,(191,104,112));line([(92,117+bob),(133,117+bob)],(244,173,164),2)
+            if direction!='back':poly([(125,122+bob),(136,121+bob),(143,149+bob),(130,145+bob)],(205,119,129));line([(131,140+bob),(141,144+bob)],(248,192,174),2)
     if gesture=='sit':
         # Lower the torso/head as one piece; bent legs remain at the same ground anchor.
         body=im.crop((0,0,224*S,178*S));im=Image.new('RGBA',(224*S,224*S));d=ImageDraw.Draw(im)
         im.alpha_composite(body.resize((224*S,158*S),Image.Resampling.LANCZOS),(0,30*S))
-        for x in (96,128):
-            rounded((x-13,171,x+14,199),9,pants);ellipse((x-15,189,x+16,212),(119,94,75),(65,62,57))
+        if accessory is None:
+            for x in (96,128):
+                rounded((x-13,171,x+14,199),9,pants);ellipse((x-15,189,x+16,212),(119,94,75),(65,62,57))
+            if custom and skirt:rounded((77,166,147,187),9,dark(pants,.74))
     return im.resize((224,224),Image.Resampling.LANCZOS)
 
 

@@ -1,0 +1,302 @@
+# 伴屿 · 开发与维护文档
+
+> 当前版本：6.0 Alpha 3 · 四季小院。基线：6.0 Alpha 2。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+
+## 1. 产品与实现约束
+
+- 温馨、养成、碎片化、异步共建优先；不加入付费抽卡、强制连续登录、收藏衰减、限时绝版或强制战斗。收藏不是经济奖励。
+- 主线仍为 Phaser 2D、五分钟世界昼夜、手机登录前强制横屏。Three.js 和旧版入口保留但不作为维护主线。
+- 两个槽位共享世界存档；各自独立控制、穿戴与接收私有回顾。涉及共同世界的更新由服务器决定，不信任客户端传来的位置、解锁、金额、旧修订号。
+- 版本升级默认保持已有房间、玩家令牌、服装编号、SQLite 表和 Docker 数据卷兼容。不得以重置存档代替迁移。
+
+## 2. 工程导航
+
+| 路径 | 职责 |
+| --- | --- |
+| `yard60.py` | 独立小院、共享格位、四季景观、花坛与双座位、权限/碰撞/修订号 |
+| `tools/art60a3.py` | CairoSVG/Pillow 生成原创四季背景及14个庭院图像资源 |
+| `decor60.py` | 房间独立外观、0/90朝向、共享实体储物箱、双修订号写入校验 |
+| `tools/art60a2.py` | Pillow/NumPy 生成独立外观层和方向家具图 |
+| `house60.py` | 独立住宅扩建、房间数据、布局/通道校验、主题、家具交互 |
+| `tools/art60.py` | 新厨房工作台透明 WebP 素材生成 |
+| `main.py` | FastAPI、WebSocket 房间、身份槽位、模拟循环、锁、状态广播、SQLite 加载/保存/健康检查 |
+| `life.py` | 生活资源、家园家具、共同花园、花束及生活交互 |
+| `exploration.py` | 航海、钓鱼、海岛、宠物及寻宝、旅行手账 |
+| `navigation.py` | 场景连接、解锁与地图导航 |
+| `atmosphere.py` | 昼夜/天气、居民位置、自然观察、环境状态 |
+| `companionship.py` | 双人生活交互、姿势及家具座位 |
+| `homecoming.py` | 5.6 独立回顾与私人心意 |
+| `dates57.py` | 5.7 约会地点、双方确认、临时状态与纪念卡 |
+| `together59.py` | 5.9 共享留言、小约定、完成历史及伙伴回顾 |
+| `tools/art59.py` | 5.9 八帧步态图集生成 |
+| `collections58.py` | 5.8 收藏目录、收录条件、初始化、权限校验、装饰和陈列 |
+| `town.py`, `activities.py`, `adventure.py`, `combat.py`, `party.py` | 小镇、活动、冒险、战斗及组队 |
+| `static/index.html` | 正式入口、面板与缓存版本 |
+| `static/diorama.js`, `static/diorama.css` | 输入、WS协议、状态、菜单、收藏/衣橱UI、横屏门禁与样式 |
+| `static/engine.js`, `static/renderer40.js`, `static/world25.js` | Phaser渲染、贴图/姿势、地图与辅助逻辑 |
+| `static/art/v25/`, `static/vendor/` | 本地美术资源与浏览器依赖 |
+| `tools/art58.py` | 5.8 可复现的素材生成（不在运行时执行） |
+| `tests/`, `test-results/` | 单元、真实网络、浏览器 fixture 测试及日志 |
+| `Dockerfile`, `compose.yaml`, `deploy.py`, `deploy.bat`, `backup.py` | 构建、部署、备份、健康检查 |
+| `docs/history/` | 历史版本 README/测试报告 |
+
+## 3. 运行与数据流
+
+```text
+浏览器输入 / 点击 / 摇杆
+    -> diorama.js 发送 WebSocket JSON
+    -> main.py 房间锁内验证与业务分发
+    -> life / exploration / dates57 / collections58 等规则
+    -> world JSON 持久化 SQLite（变更才保存）
+    -> state 广播（各槽位分别过滤私人字段）
+    -> diorama.js 更新面板，engine.js 更新 Phaser 场景
+```
+
+主页面 `/`，健康接口 `/healthz`，联机 `/ws/{code}`。同一个6–12位字母数字房间码，两位玩家用各自浏览器令牌进入；不要复制浏览器身份或清空站点数据。状态消息 `type: state` 包含 `world`、`players`、`collections58.catalog` 等；私人回顾、心意由服务端按查看者过滤。服务端是最终事实来源。真实时间成长与五分钟游戏日是不同时间轴。不要在客户端生成永久收录或自行扣减资源。
+
+## 4. 5.8 收藏系统
+
+目录是 `collections58.CATALOG`，唯一稳定字符串 ID，不要在升级中复用或更改已发布 ID。各条目包含 `id/category/name/source/art`；固定探索点附 `scene/point`，居民附 `npc/scene/story`（未收录不下发正文）；造型附 `look`，家具配色附 `style`，宠物附 `accessory` 或 `toy`。
+
+| 分类 | 数量 | 来源 |
+| --- | ---: | --- |
+| nature | 20 | 8花、4寻宝、4既有自然观察、3探索点、1鱼拓 |
+| travel | 13 | 3海岛、5约会地点、5居民故事 |
+| furniture | 10 | 8既有家具、2配色套装 |
+| wardrobe | 4 | 两组短发/长发情侣造型 |
+| pet | 3 | 两款领巾、星星玩具 |
+
+### 4.1 持久化结构
+
+`world.collection58`：
+
+```json
+{
+  "owned": {"flower_rose": {"at": null, "by": null}},
+  "display": ["flower_rose", null, null],
+  "style": "classic",
+  "pet": "classic",
+  "toy": false,
+  "photo": null,
+  "revision": 1
+}
+```
+
+`owned` 记录第一次获得（Unix秒整数、玩家槽位）；旧证据导入时间和获得者均为 null。`display` 三格，每项只能是已收录的自然或旅行 ID 或 null，不重复。`style/pet` 使用 `classic/rose/ocean`，需已解锁才可选新样式。`photo` 为已存在约会卡的独立副本或 null，原相册达到60张滚动上限也不会抹掉已经陈列的卡。`toy` 布尔值。`revision` 随新增收录和共享编辑递增。衣橱仍使用 `world.profiles` 存各槽位的造型整数，0–5为旧款，6–9为新款；不把两人绑定为相同造型。
+
+`data(w)` 补缺省字段；`sync(w,t,p)` 从真实花园图鉴、宠物寻宝、自然观察、海岛访问、纪念卡、室内家具、现有鲜鱼及累计陪伴数推导收录。`grant` 去重且不发经济收益；首次导入不制造历史事件。旧家具若已收起、鱼已消耗、纪念卡已滚出相册且无证据，不会凭空补入；之后正常游玩仍可取得。新版本一旦收录，消耗或收起不撤销。新解锁使用伙伴回顾提醒；固定点和居民故事还写旅行手账。
+
+### 4.2 WebSocket 契约
+
+所有收藏操作发送 `type: "collection58"`，结果为当前玩家的 `type: "collection58_result"`、`ok`、`message`；成功后的世界变化在正常 `state` 广播中体现。换装走原 `look` 消息与服务端新增 `look_allowed` 验证。
+
+| action | 额外字段 | 规则 |
+| --- | --- | --- |
+| `discover` | `item` | 固定点、对应场景、已解锁、85单位内 |
+| `story` | `item` | 动态居民位置、对应场景、已解锁、85单位内 |
+| `display` | `item` (ID/null), `slot` (0–2), `revision` | 室内、已收录、分类与重复检查 |
+| `style` | `item`, `revision` | 室内、配色已解锁 |
+| `pet` | `item`, `revision` | 室内、领巾已解锁 |
+| `toy` | `visible` (bool), `revision` | 室内、玩具已解锁 |
+| `photo` | `item` (卡片ID/null), `revision` | 室内、已存在约会卡 |
+
+例如 `{"type":"collection58","action":"display","item":"shell","slot":0,"revision":12}`。客户端不得自增修订号后强行重试；收到旧版本拒绝时以服务器最新状态重新选择。同行、挑战、约会等冲突状态下禁用收藏操作；每人短时间节流。已收录故事可以重读，重复请求不增加收藏或资源。
+
+## 5. 扩展开发方法
+
+1. 新收藏：在 `collections58.py` 增加稳定 ID、获取说明、贴图；在实际玩法成功或 `sync` 的可验证证据链上收录，不在 UI 按钮直接解锁。固定点要验证实际地图可达性、场景、距离、旧解锁条件。新增规则要覆盖重复提交与旧存档。
+2. 新造型：保留0–9旧编号，在 `OUTFITS` 声明新编号和前置，维护 `look_allowed`；同步 `diorama.js` 衣橱、`engine.js` 预加载/帧映射、静态预览、纪念卡剪影。检查普通移动、坐姿、双人交互和重启后身份独立。
+3. 新家具/宠物：配色扩展不应改变原碰撞/成本；若引入新家具实体须单独更新生活、碰撞和导航。宠物清醒/睡眠都要有素材，保留所有物种、跟随和陪伴进度。
+4. 新共享编辑：优先复用房间锁、修订号与伙伴回顾；验证异常类型、无权限、过期修订、重复请求、重启；私有信息不要加入公开快照。
+5. 更新目录、图片预加载、所有入口缓存版本、README、本文和测试报告；Dockerfile 显式 COPY 列表要包含新模块。保持历史说明，不把规划写成已完成。
+
+### 美术资源
+
+5.8 使用现有短发/长发轮廓的调色图集、家具配色、宠物领巾及程序绘制收藏小图。原始素材不覆盖。运行 `python -m pip install Pillow numpy`（仅开发），然后 `python tools/art58.py` 重建新增资源。输出在 `static/art/v25/`：`v58-*`、`rc8-idle-collection*`、`rc8-daily-collection*`、`v51-pair-collection*`、`v57-look-6` 至 `9`。注意保持透明通道、帧网格和原图比例；新图集需通过实际 Phaser 渲染，不只看缩略图。当前套装是配色，不是全新逐帧原画。
+
+## 6. 本地开发、测试及部署
+
+Python 3.12 推荐。进入项目根目录：
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+开发库默认 `data/world.db`，通过环境变量 `GAME_DB` 指定隔离测试数据库，不要使用生产存档做测试。打开 `http://localhost:8000`；两浏览器独立配置/无痕会话加入相同房间测试。
+
+```sh
+python -m unittest discover -s tests -p 'test_*.py'
+python tests/network59.py
+python tests/network58.py
+python -m playwright install chromium
+python tests/render59.py
+node --check static/diorama.js
+node --check static/engine.js
+node tests/renderer40.test.mjs
+```
+
+渲染测试可指定 `CHROMIUM_PATH`；采用实际 Chromium/Phaser 与显式 fixture，验证绘制和发出的请求，不冒充真实联机；真实网络由 `network59.py` 单独验证。已有 5.7/5.6/5.2 网络脚本可按功能复测。测试临时库必须与真实存档隔离；发布前检查 `test-results/v59-*.log` 与 `TEST-REPORT.md`。
+
+Windows：启动 Docker Desktop，双击 `deploy.bat`。Linux/macOS：`python3 deploy.py`。容器 `banyu-game`，镜像 `banyu:latest`，卷 `banyu-data`，端口8000。部署脚本负责升级前备份并检查 SQLite，勿执行 `docker compose down -v`。可使用 `docker compose ps`、`docker compose logs --tail 100 game`、`/healthz` 排查。在线备份示例见 README。对外开放前配置 HTTPS/WSS、访问控制及独立备份。健康接口成功不代表所有功能验收完成。
+
+## 7. 发布验收与后续开发
+
+本轮：253项单元测试、真实双WebSocket及重启、桌面/模拟手机横屏Phaser渲染、JS语法与渲染辅助测试通过。当前运行环境阻止Chromium直接访问本地HTTP，故采用离线素材/状态fixture渲染，未完成真实浏览器到后端的完整链路；未实际构建Windows Docker、未实测微信/iOS/Android真机。
+
+当前有意限制：固定三格陈列和一张纪念卡；无独立发型组合、多件宠物衣服、独立家具新品、真实摄影。新家具套装不额外增加库存。自然点固定而非随机限时掉落；居民故事为静态文本。图鉴目录随状态下发，后续可进行静态目录缓存、差量同步及低端机性能验证；收录不做数量排行榜。
+
+下一步建议：先验证真实两人错峰游玩与三分钟体验，再根据反馈增加小屋/庭院展示空间、独立装扮与长周期经济平衡。优先打通真实手机和持续联机测试，保持低压力，不用留存数字强迫玩家日常登录。
+
+
+## 8. 5.9 陪伴与动画技术说明
+
+### 8.1 数据与协议
+
+`world.together59 = {cards: {"0": {note, plan, revision, name, at}, "1": {...}}, history: []}`。`note` 为不超过100字的共享留言；`plan` 为 `flower/pet/date/discover` 或 null；`revision` 为每个槽位独立的整数；`at` 为最后编辑的真实时间（Unix秒）或 null。无计时失效、无连续签到、无积分。`history` 最多保留最近24条，每条有 `kind/by/name/for/at`；`for` 表示原小约定作者，`by` 为实际执行人。双方同类约定由同一真实事件各完成一条，不是两次独立事件。旧存档由 `room()` 补默认值，不修改表结构，不回填虚构历史。
+
+客户端发送 `{"type":"together59","action":"note","revision":0,"text":"回来一起赏花"}` 或 `{"type":"together59","action":"plan","revision":1,"kind":"flower"}`。空字符串清除留言，null 清除计划。作者取服务器身份 `p.id`，不接受客户端指定目标；禁止挑战/同行/约会期间修改，250ms节流，验证字段类型与版本。结果 `together59_result` 只发给请求者，成功后保存并广播 `state`。每人独立修订号避免双方互相覆盖；完成会提升对应卡片修订号。使用 DOM `textContent` 防止留言注入。留言为共享而非私密，私人心意仍使用5.6。客户端 `renderTogether59()` 保留正在编辑的输入/选择，结果成功后以权威状态为准。
+
+### 8.2 成功事件接入
+
+`complete(w,p,kind,t)` 仅由真实成功分支调用，不提供直接“打勾”接口。
+
+| 类型 | 成功触发位置 | 不触发 |
+| --- | --- | --- |
+| flower | `life.flower_action` 成熟采摘并增加花材后 | 未成熟、背包满、远离花园 |
+| pet | `exploration.pet_action` 玩耍/抚摸成功后 | 冷却、距离不足 |
+| date | `dates57.handle` 新纪念卡写入后 | 提前保存、重复卡、取消 |
+| discover | `collections58.handle` 首次固定点/居民故事收录后 | 重读、旧存档导入、重复获取 |
+
+事件在现有房间锁内执行，与原玩法共用保存，不另外发放资源。完成后清除待办并写真实完成历史，若执行者不是作者则写其私人回家回顾。扩展新类型时同步 `PLANS`、前端标签、导航、成功事件与单元/网络测试，保持长期可重复玩法优先。固定收藏收完后 discover 不再有新目标，可随时收起或选择其他小约定。当前不实现长期日历和无限历史。
+
+### 8.3 动画图集与相位
+
+`tools/art59.py` 调用 `art_rc8.character(..., gait=0..7)` 生成 `v59-walk-{daily|battle}-{outfit}.webp`。每张 1792×672、24 帧，帧224×224：0–7正面、8–15右侧、16–23背面。左侧水平镜像。10日常+5战斗共360帧。旧静态、坐姿、拥抱、共舞、施法等原图集不覆盖，衣橱编号不变。`python tools/art59.py` 可重建，需 Pillow/NumPy；无需新增运行依赖。
+
+`engine.js` 中 `smoothed` 使用实际插值距离与速度判定，0.65单位内直接收敛，速度阈值7；方向迟滞减少斜向闪烁。`walkFrame` 按实际累积位移每12单位推进一帧、96单位一完整周期，步态与渲染位移挂钩，不使用独立定时器。牵手使用共享 `social.distance` 相位及原连接手臂图层，停止切回旧牵手站姿。减少动态效果不播放新步态，保持移动位置反馈；船、车、约会、坐姿与特殊动作不会套用走路帧。脚底基准在图集内保持一致，不再叠加步行上下跳动或随速度缩放。`main.py` 普通移动面对实际合法位移方向（保留原速度、碰撞与寻路）。这仍是风格化2D步态，不是真实 IK 足底锁定；网络预测回调及极端网络抖动需真机进一步验证。
+
+### 8.4 发布检查
+
+`tests/test_together59.py`、`tests/network59.py`、`tests/render59.py` 负责新增功能和步态回归。历史5.8及更早渲染脚本是历史fixture，新增图集的本地映射以5.9脚本为准。部署前确认 Dockerfile 包含 together59.py、保留 banyu-data 卷，且5.9客户端缓存版本59.0（6.0 A1已更新至60.1）。真实手机、Windows Docker、长期实际体验和数值平衡尚未完成。`docs/history/DEVELOPMENT-v5.8.md` 保留上一版本技术说明。
+
+
+## 10. 6.0 Alpha 1：多房间住宅架构
+
+### 10.1 数据与兼容
+
+旧 `world.interior`（客厅家具）、`world.home53`（客厅主题、库存及修订）原封不动。新增 `world.house60`，旧存档在房间加载时补默认对象 `{"revision":0,"rooms":{}}`。旧存档无新增房间，扩建后写入同一 SQLite JSON 字段；无需 SQL schema 迁移。扩建全局 revision 与新房间各自 revision 分开，跨房间并行编辑互不冲突。示例：
+
+```json
+{
+  "revision": 2,
+  "rooms": {
+    "bedroom": {"theme":"rose","revision":0,"starter":[],"furniture":[{"slot":0,"item":"bed","pos":[470,300],"starter":true}]},
+    "kitchen60": {"theme":"sage","revision":0,"starter":[],"furniture":[]}
+  }
+}
+```
+
+示例省略其他初始家具。房间ID `interior`（旧客厅）、`bedroom`、`kitchen60`；后两者仅在扩建后可进入。`house60.ROOMS`、`GATES`、`RETURN`、`START` 定义稳定 ID、门与赠送家具。新房间每间15件，家具 slot 仅在本房间唯一。收费家具共享原币/材料，免费标记 `starter` 回收只返本房间库存；不能搬到另一房间。新房间分别赠送床/地毯/灯、餐桌/绿植/地毯。扩建免费、永久，先卧室后厨房，不要求两人在线。
+
+### 10.2 WebSocket 与权限
+
+`type: house60`，`action`、`room`；成功后由 `main.py` 锁内保存、同步收藏并广播普通 state；专用结果 `house60_result` 含 `ok/message`。`use` 为临时姿势，不额外写盘。扩建需处于客厅；编辑/使用只能在对应已解锁房间，挑战及同行禁用。服务端拒绝无效参数和过期 revision。
+
+| action | 字段 | 规则 |
+| --- | --- | --- |
+| expand | room, revision | 全局住宅修订，免费，依序扩建 |
+| theme | room, revision, theme | classic/sage/rose |
+| place | room, revision, item, starter, x, y | 10单位网格，350≤x≤850、260≤y≤450，余额/免费库存校验 |
+| move | room, revision, slot, x, y | 同房间、合法槽位、可达布局 |
+| store | room, revision, slot | 免费返库存、收费返原价 |
+| use | room, slot | 100单位内且座位路径可达，无持久化修订 |
+
+客户端复用 `layout53` 编辑器，依据当前场景选取 `world.interior/home53` 或 `world.house60.rooms[scene]`，保持服务器是事实来源。更新家具后旧选择失效，不能客户端自行累加修订。`house60.handle` 的扩建和编辑都写 `exploration.record`、`homecoming.partner_note`；`collections58.sync` 识别新房间家具证据。
+
+### 10.3 场景、移动与渲染
+
+- `navigation.gates(w)` 动态追加双向门。客厅左侧(330,490)通卧室，右侧(870,490)通厨房；新房间从(600,505)返客厅。到达点与门保持距离，验证解锁、近距、可通行性；新房间不进入原快旅SAFE集合，必须经客厅进出。
+- `house60.geometry/walkable` 统一房间边界和家具碰撞，`navigation.snapshot` 将相同几何下发给 A*；`house60.valid_layout` 用10单位洪泛检查出口到玩家及固定功能区的可达性，防止家具封死通道、重叠和占用伙伴位置。新增房间的固体家具碰撞仍按圆半径30（与旧房间一致），固定工作台是背景装饰/交互锚点。
+- `main.py` 移动、同进程重连位置恢复，`atmosphere.valid`/`companionship.SCENES` 接入新房间；姿势有效性与清理按房间及槽位，移动/切场景时结束姿势。厨房仅开放旧 `life.cook/meal`，仍校验厨房(805,240)距离及食材。旧小屋仍可做饭；宠物默认回客厅，新场景内不自动跟随。
+- `engine.js` 按场景过滤旅人并切换独立背景和家具，沿用三套背景与旧家具素材，新增工作台 `v60-kitchen-counter.webp`。房间各自主题独立，5.8家具套装配色仍为全屋共享；灯光、环境音按室内处理，5.9八帧步态不改变。`python tools/art60.py` 使用 Pillow 生成工作台，无运行时依赖。
+- 客户端入口 `60.1` 缓存版本，`diorama.js` 的 `house60` 模式、`annex60Status`、世界地图列表；住宅概览可引导走门。房间内若有相同坐标的玩家但不同场景，不能跨场景交互。
+
+### 10.4 发布检查与后续扩展
+
+运行 `python -m unittest discover -s tests -p 'test_*.py'`、`python tests/network60.py`、`python tests/render60.py`、`python tests/render59.py`、`node --check static/diorama.js`、`node --check static/engine.js`。浏览器 fixture 只验证实际渲染和发包，独立双 WebSocket 测试验证真实服务端。日志 `test-results/v60a1-*.log`；报告列出实测状态。Dockerfile 显式 COPY `house60.py`，既有 deploy.bat 和数据卷不变。
+
+新房间 ID 必须稳定；增加房间时维护门、落点、碰撞、背景、HUD、房间目录、场景权限及重连测试。Alpha 2 将优先扩展装修的材质、朝向和家具，而非增加更多同质房间。暂未做跨房间家具转移、全新大尺寸物理碰撞、真实睡眠、多宠物、连续建筑场景、真实手机和 Windows Docker 全量验收。旧版历史文档位于 `docs/history/DEVELOPMENT-v5.9.md`。
+
+
+## 11. 6.0 Alpha 2：家的模样
+
+### 数据结构与兼容性
+
+`world.home53.finishes` 或 `world.house60.rooms[room].finishes` 为可选对象，字段 `wall/floor/curtain/light/style`；不存在时分别继承旧主题、旧灯光及 `collection58.style`。枚举定义见 `decor60.FINISHES`，蔷薇和海盐家具仍受原图鉴解锁约束。原 `theme` 独立保留，设置单项外观不会覆盖它。所有装修房间独立计数 `revision`。
+
+`world.decor60 = {revision: 0, next_id: 1, storage: []}`，首次载入补默认值，使用原 SQLite JSON，不增加表。储物项 `{id, item, rotation?, starter?}`，保存原件的额外字段但去除原房间 `slot/pos`；id 单调递增，不能由客户端指定。取出分配目标房间空槽，位置重新校验，删除原储物条目。最多45件；普通回收与跨房间搬运完全分离，搬运不改变金币/材料，且免费标记不丢失。跨房间配色以目标房间为准（不是独立家具染色）。`rotation` 缺省0，支持0和90；旧家具不修改，旧版主题/柜子/宠物/留言仍有效。
+
+### 协议
+
+新增 `type: decor60`；服务端统一在 `main.py` 房间锁内调用 `decor60.handle`，成功后收录收藏、保存和广播。响应 `decor60_result` 包含 `ok/message`。失败不消费原件或资源，不发送成功状态。消息字段：
+
+| action | 额外参数 | 校验 |
+|---|---|---|
+| finish | part, value | 房间revision、枚举、既有套装解锁 |
+| rotate | slot | 房间revision、支持类型、布局可达、清理占用坐姿 |
+| pack | slot, storageRevision | 双revision、容量、家具存在 |
+| unpack | id, x, y, storageRevision | 双revision、储物ID、目标槽、网格、碰撞、可达 |
+
+所有消息需 `room`、整数 `revision`；必须在对应已建房间内、非挑战/同行。操作间隔0.2秒。旧版 `life/layout_*`、`house60` 指令及房间容量15不变。现有碰撞半径30和家具中心间距65保留，旧客厅布局另保护已扩建的两个门锚点。旋转不会改变近似圆形碰撞；侧向座位由 `life.furniture_pose` 使用相应偏移，动画继续使用5.9坐姿素材，未重做侧向身体姿势。
+
+### 客户端、美术和扩展
+
+`diorama.js` 的 `layout53` 模式新增装修下拉框、旋转与实体储物箱。房间和储物修订变化会清除失效选位；服务端仍是最终权威。`engine.js` 的 `drawFinishes60` 以和原房间背景相同的1000×432尺寸叠加透明层；`drawFurniture60` 根据房间风格、0/90方向及纹理存在性选择资产，保持新增方向图原始宽高比。灯光模式影响局部光晕，不改变昼夜或全局照明。墙纸/地板/窗帘不是新3D网格。
+
+新增家具请同时维护 `life.FURNITURE`、客户端 `lifeFurniture`、对应 `rc1-<item>.webp` 图鉴/编辑器素材与引擎预加载；方向资产 `v60-<style>-<item>-side.webp`，支持旋转时同步 `decor60.ROTATABLE` 及客户端允许列表，必要时更新座位规则；房间样式资源 `v60-finish-<part>-<value>.webp`。素材由 `python tools/art60a2.py` 生成，Pillow/NumPy 仅开发时使用。收藏目录自动读取 `life.FURNITURE`，旧解锁不受影响。每次变更缓存入口版本（本次60.2）。不要直接在多个模块重复扣款或修改储物列表。
+
+### 本轮测试与部署
+
+`python -m unittest discover -s tests -p 'test_*.py'`、`python tests/network60a2.py`、`python tests/render60a2.py`、`node --check static/diorama.js`、`node --check static/engine.js`、`node tests/renderer40.test.mjs`。前者包含原有功能及8项A2单元测试；真实双WebSocket验证同步、冲突及SQLite重启；Chromium实际Phaser使用离线状态模拟及发包捕捉。具体结果见 `TEST-REPORT.md`。Dockerfile COPY `decor60.py`，原一键部署及数据卷不变。开发文档与测试报告的A1版本已归档。真机/Windows Docker、完整浏览器端到端、长期经济及全战斗回归尚未验收。
+
+
+## 12. 6.0 Alpha 3：四季小院
+
+### 12.1 场景、权限和数据
+
+`yard60` 是独立户外场景，不是 `house60.ROOMS` 的室内子房间。`navigation.gates` 增加 home(700,395) → yard60(600,455)，小院(600,505) → home(700,450)。`main.py` 负责普通移动、同进程重连落点和房间锁内业务处理；`navigation.geometry` 发布客户端 A* 的同一组边界及圆形障碍。`atmosphere.valid` 供牵手等双人动作复用。小院固定边界 x225–975/y185–525，中间通道 x600；格位 x340/470/730/860、y235/315/395，行优先编号0–11。固体半径12–24，小径无碰撞；玩家位置检查额外12单位缓冲。格距≥80、出口和中央通道不占格位，因此不需动态迷宫连通性算法。装饰体积是近似圆形，不是逐像素物理。边缘植物及背景装饰纯绘制。
+
+```json
+{"yard60":{"revision":0,"season":"spring","next_id":9,"pieces":[{"id":1,"item":"bed","cell":0,"flower":{"kind":"rose","ready":1700000120}}]}}
+```
+
+上例仅展示字段，并非完整默认状态。`data(w)` 对旧存档按需初始化8件免费装饰。ID 单调递增；一格一件；花朵成熟使用现实 epoch seconds，移动花坛不改 ready。`flower` 可不存在；空花坛可以收起，有花须先采摘/清理。风格 spring/summer/autumn/winter 为共享手动景观，不与现实月份绑定。收藏摆件验证 `collection58.owned` 中 shell/petfind_shell 或 stone/petfind_stone，免费且不消耗藏品。旧 home44 花卉、garden55 库存及经济数据不迁移。新增数据沿用 SQLite worlds.state，Dockerfile COPY yard60.py。旧版本不能识别新场景，回退先备份再恢复旧快照。
+
+### 12.2 WebSocket 协议
+
+客户端 `type: yard60`，`action` 如下。除 `leave_seat` 外都要求 `revision` 为当前精确整数；服务端验证所在小院、挑战/同行状态、短间隔和参数，不信任客户端位置或解锁。回复 `yard60_result`（ok/message）；成功的持久操作触发 collections58.sync、save、broadcast；座位操作只广播运行时状态。
+
+| action | 额外字段 | 规则 |
+|---|---|---|
+| season | season | 四个景观 ID，免费切换 |
+| place | item, cell | 合法类型、空格、收藏门槛及角色位置 |
+| move | id, cell | 保留实体与花朵，空格和碰撞检查 |
+| remove | id | 有花或有人使用不能删除 |
+| plant | id, flower | 靠近花坛85单位，既有解锁和成熟时长 |
+| harvest | id | 成熟且花材容量足够，+2枝，调用 together59.complete 与 life.flower_note |
+| clear | id | 靠近有效花坛，主动清理 |
+| seat | id | 秋千/长椅，靠近85单位，路径采样无碰撞，两个独立座位 x±23/y+29 |
+| leave_seat | 无 | 清除本人的临时 lifePose |
+
+`lifePose` 保持原 `slot:null`，增加 `yardId`、`item:yard_swing/yard_bench`，不写入世界 JSON。移动、进出场景、挑战或同行按原规则清理。`homecoming.sync` 扫描小院实际花朵计时，使用实体ID+花种+ready 去重，两位旅人分别收到真实开花提醒。布局写入手账和伙伴回顾。小院不改变原3处花圃、杂交配方或花束上限，不重复发放经济奖励。
+
+### 12.3 美术、UI 与扩展
+
+`static/engine.js` 的 `drawYard60` 使用14个本地 WebP：4张1000×432逻辑背景（2倍采样）、8类道具图标与场景素材、秋千支架和座板。花坛复用 v55 花卉及萌芽素材；昼夜层复用 drawAtmosphere，庭院灯加入暖色光晕。秋千座板与两位角色的轻微垂直位移同取服务端时间 `sin(now*2.3)`，减少动态效果时停摆；属于装饰性动画而非物理钟摆。种花/布置面板使用真实服务器数据和格位，保留主线横屏/摇杆/点击寻路。新增道具时同步 `yard60.ITEMS/SOLID`、客户端 yardItems、引擎 sizes 与预加载、生成工具及测试。改格位时服务端与两处客户端坐标必须同步维护，不能改变旧编号。当前无任意坐标、任意旋转、真实季节系统、多宠物或庭院新增约会卡。
+
+素材再生成：开发环境 `pip install Pillow CairoSVG`（CairoSVG 可能需系统 Cairo 库）；执行 `python tools/art60a3.py`。部署不执行生成器，不新增运行依赖。入口缓存版本60.3。
+
+### 12.4 验收
+
+单测 `python -m unittest discover -s tests -p 'test_*.py'`；真实联机 `python tests/network60a3.py`；浏览器 `python tests/render60a3.py`（实际 Phaser、离线 fixture、桌面/横屏）；`node --check static/engine.js`、`node --check static/diorama.js`、`node tests/renderer40.test.mjs`。本版测试报告记录实际通过情况和限制；保留旧版文档于 docs/history。真实手机、Windows Docker、完整端到端浏览器联机、长期经济及完整战斗体验尚待实际用户验收。

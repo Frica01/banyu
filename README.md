@@ -1,8 +1,16 @@
-# 伴屿 Together Isle 6.0 Alpha 3 · 四季小院
+# 伴屿 Together Isle 6.0 Alpha 4 · 独一无二的你
 
-基于 6.0 Alpha 2（源自 4.9 Stable）的独立增量版本，沿用 Phaser、五分钟昼夜周期、横屏摇杆与点击寻路、既有联机和存档。无需 Three.js 或新增运行依赖。
+基于 6.0 Alpha 3（源自 4.9 Stable）的独立增量版本，沿用 Phaser、五分钟昼夜周期、横屏摇杆与点击寻路、既有联机和存档。无需 Three.js 或新增运行依赖。
 
-## 6.0 Alpha 3 新增体验
+## 6.0 Alpha 4 新增体验
+
+- 顶栏「换装」（手机可由「更多」打开）、手册或收藏衣橱 → 自由试衣间。独立选择4种发型、5种发色、3种上衣花纹和6种上衣色、裤/裙/同色连衣裙、5种下装色、头饰及随身配饰；帽子/发饰与眼镜/围巾分槽，可叠加。两类槽内各选一件。试穿仅本地预览，正面/侧面/背面/坐姿可切换，点击穿上才保存并广播。五套春夏秋冬和紫藤情侣色预设保留本人发型与下装轮廓，双方自行应用，不替伙伴换衣。连衣裙为裙装底图并使用上衣色，下装颜色保留但不生效。
+- 原有十套经典造型及其解锁条件不变；自由搭配免费，不复制原经典限定造型。自由搭配按玩家槽位单独持久化，旧档默认仍穿原来的经典服装；选择经典衣橱后保留上次自由搭配供再次试穿。切换前结束挑战、约会或双人同行（新版自定义写入校验）。变更记录到伙伴回家回顾，不产生资源奖励。
+- 8个组合底图（四种发型×裤/裙）与5个透明配饰层均有57帧共用动作表、额外4视角高清预览，共26个WebP。客户端材质着色、局部条纹/针织/开衫细节、配饰叠加，缓存合成后的角色纹理；沿用5.9八帧步态、方向和共同姿势，连接袖口使用当前上衣色。约会卡保存实际自由搭配快照，新旧纪念卡均能显示；远征仍采用职业造型。Three.js实验与经典旧页面不支持新增搭配。
+- 新增 `appearance60.py`，world JSON内按槽位保存 `appearance60`，`type:appearance60` 消息校验完整选项和个人修订号。无需数据库表结构或运行依赖迁移；使用 `deploy.bat`，保留原数据卷。详见 `DEVELOPMENT.md` 和 `TEST-REPORT.md`。
+- 本轮上衣三款是同一主体轮廓的材质/花纹差异，裙/裤为独立轮廓；发型和配饰为程序绘制，不是骨骼换装、真实布料模拟或完全手绘。尚无独立鞋袜、更多裙型或多套个人收藏穿搭存档；保留最近自由搭配与原经典造型。
+
+## 6.0 Alpha 3 新增体验（历史）
 
 - 海岸家园 → 四季小院，沿路标（700,395）步行进入；亦可使用地图/旅程指南导航。小院为独立户外场景，双方各自进出；原家园和3处纪念花圃、经济农场、旧约会点完整保留。新旧世界均自动获得免费入门小院。
 - 春日花信、夏日绿荫、秋日暖阳、冬日静雪四套原创程序绘制背景，随时免费切换，不设季节限定。昼夜、天气沿用服务器五分钟世界日；夜间庭院灯暖光，晴日成熟花坛周围有装饰蝴蝶，春夏花瓣、秋叶、冬日雪景；动态粒子和秋千摆动遵循减少动态效果设置。
@@ -125,7 +133,7 @@ Linux/macOS 可执行 `python3 deploy.py`。容器 `banyu-game`，镜像 `banyu:
 
 ## 发布检查与诊断
 
-`GET /healthz` 返回 `{"status":"ok"}` 表示存档表可读且模拟循环任务仍在运行，否则返回 503；不等于所有功能或写入权限均通过验证。首次启动准备 SQLite schema。新版入口使用 `60.3` 缓存版本。可用 `docker compose ps`、`docker compose logs --tail 100 game` 检查。
+`GET /healthz` 返回 `{"status":"ok"}` 表示存档表可读且模拟循环任务仍在运行，否则返回 503；不等于所有功能或写入权限均通过验证。首次启动准备 SQLite schema。新版入口使用 `60.4` 缓存版本。可用 `docker compose ps`、`docker compose logs --tail 100 game` 检查。
 
 在线备份示例（需为新文件名）：
 
@@ -140,7 +148,9 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 
 ## 测试与源码
 
-- `python -m unittest discover -s tests -p 'test_*.py'`：本版279项通过。
+- `python -m unittest discover -s tests -p 'test_*.py'`：本版287项通过。
+- `python tests/network60a4.py`：真实双WebSocket，自定义搭配独立保存、同步、拒绝非法/旧修订、经典兼容及重启恢复。
+- `python tests/render60a4.py`：实际Phaser桌面/横屏试衣间、搭配动作、照片墙（离线fixture）。
 - `python tests/network60a3.py`：真实双WebSocket，独立进院、共享布局、种植采摘、座位与重启恢复。
 - `python tests/render60a3.py`：Chromium/Phaser 桌面和横屏模拟状态、四季场景、布置及秋千动效。
 
@@ -164,7 +174,7 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 - `python tests/render_rc9.py`：桌面与触屏 Chromium + 实际 Phaser，使用模拟消息和测试状态。需要 Playwright 和 Chromium，可通过 `CHROMIUM_PATH` 指定可执行文件。
 - `node tests/renderer40.test.mjs`、`node tests/audio_rc7.test.mjs`、`node tests/preload_rc9.test.mjs`。
 - `requirements-dev.txt` 为测试依赖；资源生成脚本位于 `tools/`，另需 Pillow/NumPy/FFmpeg（仅生成资源时）。旧页面与 Three.js 实验代码保留，不作为正式主渲染器。
-- 详细历史说明在 `docs/history/`。本版测试日志在 `test-results/v60a3-*.log`；Stable 历史日志仍保留；历次渲染截图不打入部署包，避免重复体积。最新截图另行提供；测试脚本可重新生成。
+- 详细历史说明在 `docs/history/`。本版测试日志在 `test-results/v60a4-*.log`；Stable 历史日志仍保留；历次渲染截图不打入部署包，避免重复体积。最新截图另行提供；测试脚本可重新生成。
 
 ## 真机验收（尚未执行）
 

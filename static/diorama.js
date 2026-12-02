@@ -1,6 +1,6 @@
-import {createGame} from './engine.js?v=60.3';
+import {createGame} from './engine.js?v=60.4';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.3';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.4';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -137,6 +137,7 @@ function connect(reconnecting=false) {
     if(!message||typeof message!=='object')return;
     lastPacket=performance.now();
     if(message.type==='pong')return;
+    if(message.type==='appearance60_result'){if(!message.ok){wardrobeWaiting60=false;renderWardrobeCustom60();}if(message.message)notice(message.message);return;}
     if(message.type==='yard60_result'){if(message.message)notice(message.message);$('#yard60Feedback')?.replaceChildren(document.createTextNode(message.message||''));return;}
     if(message.type==='decor60_result'){if(message.message)notice(message.message);$('#decor60Feedback')?.replaceChildren(document.createTextNode(message.message||''));return;}
     if(message.type==='house60_result'){if(message.message)notice(message.message);$('#house60Feedback')?.replaceChildren(document.createTextNode(message.message||''));return;}
@@ -338,7 +339,7 @@ function renderStatus() {
   const {world, players, combat, bond} = state;
   const two = connected && players.length === 2;
   syncOrientationGate();renderInvite();renderDates();renderCollections58();
-  $('#look').disabled=!connected||!!combat||!!state.party;renderWardrobe();
+  $('#look').disabled=wardrobeBusy60();$('#wardrobeOpen60').disabled=$('#look').disabled;renderWardrobe();
   const t = now();
   const current=me()?.scene||'home',inside=current==='interior',inTown=current==='town',atSea=current==='sea',onIsland=current==='island';
   document.body.dataset.scene = combat?.mode || current;
@@ -698,10 +699,35 @@ $('#menu').onclick = () => {
   $('#menu').setAttribute('aria-expanded', String(open));
 };
 $('#bag').onclick = () => { resetInput(); $('#modal').showModal(); renderStatus(); };
-function renderWardrobe(){const dialog=$('#wardrobeDialog');if(!dialog.open)return;const current=me()?.look;ensureWardrobe58();for(const b of all('[data-outfit]')){const selected=+b.dataset.outfit===current;b.setAttribute('aria-pressed',String(selected));const entry=state?.collections58?.catalog?.find(q=>q.look===+b.dataset.outfit),locked=!!entry&&!state.world.collection58?.owned?.[entry.id];b.querySelector('small').textContent=locked?entry.source:selected?'当前造型':'选择';b.disabled=locked||!connected||!!state?.combat||!!state?.party;}$('#wardrobeStatus').textContent=connected?'选择后立即同步给伙伴':'连接已断开';}
-$('#look').onclick = () => {if(!connected||state?.combat||state?.party)return;resetInput();$('#wardrobeDialog').showModal();renderWardrobe();};
+const wardrobeLabels60={hair:['发型',{short:'清爽短发',bob:'齐肩波波',long:'柔顺长发',bun:'俏皮丸子头'}],hairColor:['发色',{chestnut:'栗棕',ink:'墨黑',honey:'蜜糖',rose:'玫瑰棕',silver:'银灰'}],top:['上衣',{cardigan:'日常开衫',sailor:'海盐条纹',sweater:'柔软针织'}],topColor:['上衣颜色',{rose:'蔷薇粉',cream:'奶油白',mint:'薄荷绿',ocean:'海盐蓝',lavender:'紫藤',ochre:'暖杏'}],bottom:['下装',{pants:'休闲长裤',skirt:'小裙子',dress:'同色连衣裙'}],bottomColor:['下装颜色',{denim:'牛仔蓝',cream:'奶油',rose:'藕粉',sage:'鼠尾草绿',walnut:'胡桃棕'}],head:['帽子 / 发饰',{none:'不戴',bow:'蝴蝶结',beret:'贝雷帽',sunhat:'花园草帽'}],accessory:['随身配饰',{none:'不戴',glasses:'圆框眼镜',scarf:'暖暖围巾'}]};
+const wardrobePreset60={spring:{top:'cardigan',topColor:'rose',bottomColor:'cream',head:'bow',accessory:'none'},summer:{top:'sailor',topColor:'ocean',bottomColor:'cream',head:'sunhat',accessory:'none'},autumn:{top:'sweater',topColor:'ochre',bottomColor:'walnut',head:'beret',accessory:'glasses'},winter:{top:'sweater',topColor:'cream',bottomColor:'denim',head:'beret',accessory:'scarf'},pair:{top:'cardigan',topColor:'lavender',bottomColor:'cream',head:'none',accessory:'none'}};
+let wardrobeDraft60=null,wardrobeRevision60=null,wardrobePose60=24,wardrobePreviewSig60='',wardrobeWaiting60=false;
+function wardrobeBusy60(){return !connected||!state||['combat','party','activity','race','bond','invite'].some(k=>!!state[k])||!!state.dates57?.active;}
+function wardrobeScene60(){return game.scene.getScenes(true)[0];}
+function wardrobePhoto60(img,p){const c=p.appearance60?.active&&wardrobeScene60()?.appearanceCanvas(p.appearance60.config,24);img.src=c?c.toDataURL():'/art/v25/v57-look-'+p.look+'.webp';img.alt=p.name;if(c)img.classList.add('custom60-photo');}
+function wardrobeTab60(custom){$('#wardrobeCustom').hidden=!custom;$('#wardrobeGrid').hidden=custom;$('#wardrobeCustomTab').setAttribute('aria-pressed',String(custom));$('#wardrobeClassicTab').setAttribute('aria-pressed',String(!custom));if(custom)renderWardrobeCustom60();}
+function wardrobeReset60(){const p=me()?.appearance60;wardrobeDraft60=p?.config?{...p.config}:null;wardrobeRevision60=p?.revision??null;wardrobePose60=24;wardrobePreviewSig60='';wardrobeWaiting60=false;renderWardrobeCustom60();}
+function renderWardrobeCustom60(){
+ if(!$('#wardrobeDialog').open||$('#wardrobeCustom').hidden)return;
+ const p=me()?.appearance60,controls=$('#wardrobeControls60');
+ if(!wardrobeDraft60){$('#wardrobeApply60').disabled=true;$('#wardrobeStatus').textContent='自由搭配需要新版服务端';return;}
+ if(!controls.children.length){for(const [key,[name,values]] of Object.entries(wardrobeLabels60)){const label=document.createElement('label');label.textContent=name;const select=document.createElement('select');select.dataset.appearance=key;select.setAttribute('aria-label',name);for(const [v,n] of Object.entries(values))select.add(new Option(n,v));select.onchange=()=>{wardrobeDraft60[key]=select.value;renderWardrobeCustom60();};label.append(select);controls.append(label);}}
+ for(const select of all('[data-appearance]')){select.value=wardrobeDraft60[select.dataset.appearance];select.disabled=select.dataset.appearance==='bottomColor'&&wardrobeDraft60.bottom==='dress';}
+ for(const b of all('[data-wardrobe-pose]'))b.setAttribute('aria-pressed',String(+b.dataset.wardrobePose===wardrobePose60));
+ const sig=JSON.stringify([wardrobeDraft60,wardrobePose60]);if(sig!==wardrobePreviewSig60){const img=wardrobeScene60()?.appearanceCanvas(wardrobeDraft60,wardrobePose60);if(img){const preview=$('#wardrobePreview60'),ctx=preview.getContext('2d');ctx.clearRect(0,0,preview.width,preview.height);ctx.drawImage(img,0,0,preview.width,preview.height);wardrobePreviewSig60=sig;}}
+ if(!connected)wardrobeWaiting60=false;const stale=wardrobeRevision60!==p?.revision, busy=wardrobeBusy60();$('#wardrobeApply60').disabled=busy||stale||wardrobeWaiting60;$('#wardrobeReset60').disabled=!p||wardrobeWaiting60;
+ $('#wardrobeStatus').textContent=wardrobeWaiting60?'正在同步搭配…':stale?'衣橱已变化，点击恢复当前再编辑':busy?'结束当前互动后即可保存':p?.active?'当前为自由搭配 · 试穿仅自己可见':'当前为经典造型 · 保存后才会换装';
+}
+$('#wardrobeCustomTab').onclick=()=>wardrobeTab60(true);$('#wardrobeClassicTab').onclick=()=>wardrobeTab60(false);$('#wardrobeReset60').onclick=wardrobeReset60;
+for(const b of all('[data-wardrobe-preset]'))b.onclick=()=>{if(!wardrobeDraft60)return;Object.assign(wardrobeDraft60,wardrobePreset60[b.dataset.wardrobePreset]);renderWardrobeCustom60();};
+for(const b of all('[data-wardrobe-pose]'))b.onclick=()=>{wardrobePose60=+b.dataset.wardrobePose;renderWardrobeCustom60();};
+$('#wardrobeApply60').onclick=()=>{if(wardrobeBusy60()||wardrobeWaiting60||wardrobeRevision60!==me()?.appearance60?.revision||!wardrobeDraft60)return;wardrobeWaiting60=send({type:'appearance60',action:'apply',revision:wardrobeRevision60,config:{...wardrobeDraft60}});renderWardrobeCustom60();};
+
+function renderWardrobe(){const dialog=$('#wardrobeDialog');if(!dialog.open)return;const current=me()?.look;ensureWardrobe58();for(const b of all('[data-outfit]')){const selected=!me()?.appearance60?.active&&+b.dataset.outfit===current;b.setAttribute('aria-pressed',String(selected));const entry=state?.collections58?.catalog?.find(q=>q.look===+b.dataset.outfit),locked=!!entry&&!state.world.collection58?.owned?.[entry.id];b.querySelector('small').textContent=locked?entry.source:selected?'当前造型':'选择';b.disabled=locked||!connected||!!state?.combat||!!state?.party;}if($('#wardrobeCustom').hidden)$('#wardrobeStatus').textContent=connected?'选择后立即同步给伙伴':'连接已断开';else {if(wardrobeWaiting60&&me()?.appearance60?.active&&JSON.stringify(me().appearance60.config)===JSON.stringify(wardrobeDraft60)){wardrobeWaiting60=false;wardrobeRevision60=me().appearance60.revision;}renderWardrobeCustom60();}}
+$('#wardrobeOpen60').onclick=()=>$('#look').click();
+$('#look').onclick = () => {if(wardrobeBusy60())return;resetInput();$('#wardrobeDialog').showModal();wardrobeReset60();wardrobeTab60(!!me()?.appearance60);renderWardrobe();};
 for(const b of all('[data-outfit]'))b.onclick=()=>{if(!b.disabled)send({type:'look',index:+b.dataset.outfit});};
-$('#wardrobeDialog').addEventListener('close',resetInput);
+$('#wardrobeDialog').addEventListener('close',()=>{wardrobeDraft60=null;wardrobeWaiting60=false;resetInput();});
 $('#interact').onclick = ()=>interact();
 $('#tapStop').onclick=()=>{clearTap();if(state?.combat)send({type:'combat_move',dx:0,dy:0});else send({type:'move',dx:0,dy:0,autoPortal:false});};
 $('#trailCheck').onclick = () => send({type:'trail_check'});
@@ -1312,7 +1338,7 @@ function renderDates(){
   const list=dateEl('div','','date57-album');for(const entry of album.slice().reverse()){
    const spot=d.spots.find(s=>s.id===entry.spot);if(!spot)continue;
    const card=dateEl('article','','date57-card');const photo=dateEl('div','','date57-photo');photo.append(dateImage(spot,true));photo.dataset.phase=entry.phase;photo.dataset.weather=entry.weather;
-   const poses=dateEl('div','','date57-poses');for(const q of entry.players){const img=document.createElement('img');img.src='/art/v25/v57-look-'+q.look+'.webp';img.alt=q.name;poses.append(img);}photo.append(poses);card.append(photo,dateEl('strong',entry.title),dateEl('small',entry.players.map(q=>q.name).join(' & ')+' · '+new Date(entry.at*1000).toLocaleString()),dateEl('small',(datePhase[entry.phase]||'')+' · '+(dateWeather[entry.weather]||'')+(entry.moment?' · '+entry.moment:'')));list.append(card);
+   const poses=dateEl('div','','date57-poses');for(const q of entry.players){const img=document.createElement('img');wardrobePhoto60(img,q);poses.append(img);}photo.append(poses);card.append(photo,dateEl('strong',entry.title),dateEl('small',entry.players.map(q=>q.name).join(' & ')+' · '+new Date(entry.at*1000).toLocaleString()),dateEl('small',(datePhase[entry.phase]||'')+' · '+(dateWeather[entry.weather]||'')+(entry.moment?' · '+entry.moment:'')));list.append(card);
   }body.append(list);return;
  }
  if(active){const spot=d.spots.find(s=>s.id===active.key);if(!spot)return;const box=dateEl('article','','date57-active');box.append(dateImage(spot));const copy=dateEl('div');copy.append(dateEl('h3',spot.name+' · '+spot.action),dateEl('p',active.moment||'不赶时间，静静享受这一刻。'),dateEl('small',`${datePhase[state.atmosphere?.phase]||''} · ${dateWeather[state.atmosphere?.weather]||''}`));const row=dateEl('div','','date57-actions');row.append(dateButton(active.saved?'已收藏纪念卡':'收藏这一刻',()=>send({type:'date57',action:'save',id:active.id}),active.saved||now()-active.started<2),dateButton('结束约会',()=>{send({type:'date57',action:'stop',id:active.id});dialog.close();}),dateButton('回到风景',()=>dialog.close()));copy.append(row);box.append(copy);body.append(box);return;}
@@ -1343,7 +1369,7 @@ function renderCollections58(){
   body.append(dateEl('p',inside?'选择三件珍藏、挂上一张共同纪念卡。':'回到小屋后即可调整共同收藏柜和纪念墙。','muted'));
   if(!inside)body.append(dateButton('回小屋',()=>{$('#collectionDialog').close();setNavigation('interior');}));
   const shelf=dateEl('div','','collection58-shelf');for(let i=0;i<3;i++){const box=dateEl('article','','collection58-cell'),q=entries.find(q=>q.id===d.display[i]);box.append(dateEl('strong','陈列格 '+(i+1)));if(q)box.append(collectionImage58(q),dateEl('small',q.name));else box.append(dateEl('p','等一件小小的珍藏'));const select=document.createElement('select');select.setAttribute('aria-label','陈列格 '+(i+1));select.append(new Option('收起 / 留空',''));for(const v of entries.filter(q=>own[q.id]&&['nature','travel'].includes(q.category)&&(!d.display.includes(q.id)||q.id===d.display[i])))select.append(new Option(v.name,v.id));select.value=d.display[i]||'';select.disabled=!inside||busy;box.append(select,dateButton('确认陈列',()=>collectionSend58('display',{item:select.value||null,slot:i}),!inside||busy));shelf.append(box);}body.append(shelf);
-  const photo=dateEl('article','','collection58-photo');photo.append(dateEl('h3','我们的纪念墙'));if(d.photo){const spot=state.dates57?.spots?.find(s=>s.id===d.photo.spot);if(spot){const pic=dateEl('div','','date57-photo');pic.append(dateImage(spot,true));const poses=dateEl('div','','date57-poses');for(const q of d.photo.players){const im=document.createElement('img');im.src='/art/v25/v57-look-'+q.look+'.webp';im.alt=q.name;poses.append(im);}pic.append(poses);photo.append(pic);}photo.append(dateEl('strong',d.photo.title));}else photo.append(dateEl('p','有一天，这里会挂上属于你们的回忆。'));
+  const photo=dateEl('article','','collection58-photo');photo.append(dateEl('h3','我们的纪念墙'));if(d.photo){const spot=state.dates57?.spots?.find(s=>s.id===d.photo.spot);if(spot){const pic=dateEl('div','','date57-photo');pic.append(dateImage(spot,true));const poses=dateEl('div','','date57-poses');for(const q of d.photo.players){const im=document.createElement('img');wardrobePhoto60(im,q);poses.append(im);}pic.append(poses);photo.append(pic);}photo.append(dateEl('strong',d.photo.title));}else photo.append(dateEl('p','有一天，这里会挂上属于你们的回忆。'));
   const sel=document.createElement('select');sel.setAttribute('aria-label','选择纪念卡');sel.append(new Option('收起纪念卡',''));for(const e of (state.world.dates57?.album||[]).slice().reverse())sel.append(new Option(e.title+' · '+new Date(e.at*1000).toLocaleDateString(),e.id));if(d.photo&&!Array.from(sel.options).some(o=>o.value===d.photo.id))sel.append(new Option(d.photo.title+'（已保留）',d.photo.id));sel.value=d.photo?.id||'';sel.disabled=!inside||busy;photo.append(sel,dateButton('确认纪念墙',()=>{if(sel.value===d.photo?.id)return;collectionSend58('photo',{item:sel.value||null});},!inside||busy));body.append(photo);return;
  }
  const filtered=entries.filter(q=>q.category===collectionTab58);body.append(dateEl('p',`本类 ${filtered.filter(q=>own[q.id]).length}/${filtered.length} · ${collectionTab58==='wardrobe'?'双方共享解锁，各自选择穿搭。':collectionTab58==='furniture'?'家具款式可重复切换，不改变位置或花费。':collectionTab58==='pet'?'宠物装饰免费更换，陪伴不衰减。':'每个小物件都有自己的来历。'}`,'muted'));
@@ -1352,7 +1378,7 @@ function renderCollections58(){
  const grid=dateEl('div','','collection58-grid');for(const q of filtered){const got=!!own[q.id],card=dateEl('article','','collection58-card');card.dataset.owned=String(got);card.dataset.item=q.id;card.append(collectionImage58(q),dateEl('strong',q.name),dateEl('small',got?'已永久收录':'尚未收录','collection58-status'),dateEl('small',q.source));
   if(got&&q.story)card.append(dateEl('p',q.story));
   if(q.point&&(!got||q.npc)){if(near(q))card.append(dateButton(q.npc?'听故事':'观察 / 拾取',()=>collectionSend58(q.npc?'story':'discover',{item:q.id}),busy));else card.append(dateButton(q.unlocked?'前往':'区域尚未解锁',()=>collectionNav58(q),busy||!q.unlocked));}
-  if(got&&q.look!==undefined)card.append(dateButton(p.look===q.look?'正在穿戴':'换上',()=>send({type:'look',index:q.look}),busy||p.look===q.look));
+  if(got&&q.look!==undefined)card.append(dateButton(!p.appearance60?.active&&p.look===q.look?'正在穿戴':'换上',()=>send({type:'look',index:q.look}),busy||(!p.appearance60?.active&&p.look===q.look)));
   if(got&&q.style)card.append(dateButton(d.style===q.style?'正在使用':'应用套装',()=>collectionSend58('style',{item:q.style}),!inside||busy||d.style===q.style));
   if(got&&q.accessory)card.append(dateButton(d.pet===q.accessory?'正在使用':'戴上领巾',()=>collectionSend58('pet',{item:q.accessory}),!inside||busy||d.pet===q.accessory));
   if(got&&q.toy)card.append(dateButton(d.toy?'收起玩具':'摆放玩具',()=>collectionSend58('toy',{visible:!d.toy}),!inside||busy));grid.append(card);

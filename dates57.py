@@ -1,5 +1,6 @@
 """Optional paired outings. Server validates locations, consent and keepsake writes."""
 import math, secrets
+from copy import deepcopy
 import atmosphere, companionship, exploration, life, navigation
 
 SPOTS={
@@ -72,7 +73,7 @@ def handle(r,p,m,t):
     if d['saved']:return '这段约会已收藏'
     if t-d['started']<2:return '先一起坐一小会儿'
     c=atmosphere.clock(t);spot=SPOTS[d['key']]
-    entry={'id':d['id'],'spot':d['key'],'title':spot['name']+' · '+spot['action'],'at':int(t),'phase':c['phase'],'weather':c['weather'],'moment':moment(r,d,t),'players':[{k:q[k] for k in ('id','name','look')} for q in sorted(r['players'].values(),key=lambda q:q['id'])]}
+    entry={'id':d['id'],'spot':d['key'],'title':spot['name']+' · '+spot['action'],'at':int(t),'phase':c['phase'],'weather':c['weather'],'moment':moment(r,d,t),'players':[dict({k:q[k] for k in ('id','name','look')},**({'appearance60':deepcopy(q['appearance60'])} if q.get('appearance60',{}).get('active') else {})) for q in sorted(r['players'].values(),key=lambda q:q['id'])]}
     album=data(r['world'])['album'];album.append(entry);del album[:-ALBUM_LIMIT];d['saved']=True
     exploration.record(r['world'],'date',entry['title'],t,scene=d['scene'],date_id=d['id'])
     from together59 import complete

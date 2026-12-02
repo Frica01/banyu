@@ -1,6 +1,6 @@
 # 伴屿 · 开发与维护文档
 
-> 当前版本：6.0 Alpha 3 · 四季小院。基线：6.0 Alpha 2。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+> 当前版本：6.0 Alpha 4 · 独一无二的你。基线：6.0 Alpha 3。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
 
 ## 1. 产品与实现约束
 
@@ -13,6 +13,8 @@
 
 | 路径 | 职责 |
 | --- | --- |
+| `appearance60.py` | 个人穿搭配置、白名单、修订号、旧造型与持久化 |
+| `tools/art60a4.py` | 57帧组合底图、透明配饰、4帧高清预览生成 |
 | `yard60.py` | 独立小院、共享格位、四季景观、花坛与双座位、权限/碰撞/修订号 |
 | `tools/art60a3.py` | CairoSVG/Pillow 生成原创四季背景及14个庭院图像资源 |
 | `decor60.py` | 房间独立外观、0/90朝向、共享实体储物箱、双修订号写入校验 |
@@ -300,3 +302,49 @@ Windows：启动 Docker Desktop，双击 `deploy.bat`。Linux/macOS：`python3 d
 ### 12.4 验收
 
 单测 `python -m unittest discover -s tests -p 'test_*.py'`；真实联机 `python tests/network60a3.py`；浏览器 `python tests/render60a3.py`（实际 Phaser、离线 fixture、桌面/横屏）；`node --check static/engine.js`、`node --check static/diorama.js`、`node tests/renderer40.test.mjs`。本版测试报告记录实际通过情况和限制；保留旧版文档于 docs/history。真实手机、Windows Docker、完整端到端浏览器联机、长期经济及完整战斗体验尚待实际用户验收。
+
+
+## 13. 6.0 Alpha 4：独一无二的你
+
+### 13.1 数据与协议
+
+`appearance60.py` 是个人换装的权威入口。SQLite `worlds.state` JSON 新增 `appearance60`：
+
+```json
+{"appearance60":{"0":{"active":true,"revision":1,"config":{"hair":"short","hairColor":"chestnut","top":"cardigan","topColor":"mint","bottom":"pants","bottomColor":"denim","head":"none","accessory":"none"}}}}
+```
+
+槽位0/1各自有 `active`、`revision`、`config`。旧世界无此字段时首次登录创建默认（inactive），`profiles` 中经典编号继续保留。登录将当前记录深拷贝到 player.appearance60；广播只携带在线角色的副本（world 顶层排除 appearance60），不暴露未在线角色的编辑草稿；本地试穿不发WS。经典 `type:look` 仍使用 `collections58.look_allowed`，合法经典切换关闭自由搭配、保留配置并递增个人修订。旧客户端忽略新增字段，会看到经典回退造型。
+
+```json
+{"type":"appearance60","action":"apply","revision":0,"config":{"hair":"short","hairColor":"chestnut","top":"cardigan","topColor":"mint","bottom":"pants","bottomColor":"denim","head":"none","accessory":"none"}}
+```
+
+服务端从连接身份确定槽位，不接受指定他人字段；必须匹配完整8字段及枚举白名单，拒绝非法类型、缺项、额外项和旧修订。挑战、战斗、小游戏、邀请、同行与约会中拒绝自定义写入。成功保存→`appearance60_result` (`ok`,`message`)→广播。完全相同的已启用配置幂等处理，不重复产生回顾。记录实际换装到伙伴回家看看，无金币/材料奖励。不改变经典衣橱的解锁；经典旧协议的历史行为保留。`dates57.handle` 存储当时的深拷贝 appearance60，之后换装不改变历史卡片；旧卡无字段仍走旧贴图。
+
+### 13.2 选项及新增规则
+
+| 字段 | 合法值 |
+|---|---|
+| hair | short, bob, long, bun |
+| hairColor | chestnut, ink, honey, rose, silver |
+| top | cardigan, sailor, sweater |
+| topColor | rose, cream, mint, ocean, lavender, ochre |
+| bottom | pants, skirt, dress |
+| bottomColor | denim, cream, rose, sage, walnut |
+| head | none, bow, beret, sunhat |
+| accessory | none, glasses, scarf |
+
+全部自由搭配选项免费。dress 使用 skirt 轮廓并继承上衣颜色；底色选择值保留便于恢复分体衣裙。头饰/帽子一槽，眼镜/围巾另一槽。四季+情侣配色是本地预设、非整套解锁物品；保留当前发型、发色和下装轮廓，每位玩家独立选择后保存。
+
+### 13.3 美术与渲染维护
+
+`tools/art_rc8.py` 的 `character` 增加可选 `custom=(hair,bottom)` 与 `accessory`，原有默认调用与经典素材文件不变。`tools/art60a4.py` 生成8个组合轮廓底图和5个透明配饰图（13×2份：896×896动作表 + 896×224高清试衣图），每张动作表有效57帧，8列8行、每格112×112；高清试衣图4格224×224。所有帧采用相同原224像素姿势锚点缩放；旧战斗/经典图集仍原样加载。生成器需要 Pillow/NumPy，仅开发时运行 `python tools/art60a4.py`，发布包包含已生成资源。
+
+动作帧映射：0–23（front/side/back，各8帧5.9步态）；24–42（原方向帧0–18）；43–56（原组合动作0–13，含牵手、拥抱、舞蹈、正背坐姿）。高清试衣索引24、29、34、55。`engine.js` 的 `appearanceCanvas` 通过标记颜色区分头发蓝、上衣绿、下装品红材质，按颜色表映射明暗，再叠加配饰→头饰；花纹仅绘于上衣标记区域。`appearanceTexture` 使用 Phaser CanvasTexture 添加57个帧，按8字段签名缓存，正常最多8个、避免清除正在使用的纹理；场景渲染选择同一合成图集对应帧，避免每帧重绘服装。DOM试衣镜和纪念卡预览调用单帧合成，不把每张相册图加入游戏纹理缓存。双人袖口使用实际上衣颜色；照片墙使用当时保存的合成造型。
+
+扩展发型/下装轮廓需同步 Python白名单、JS选项与底图命名/生成器；新增配饰要提供完整57帧及高清四视图，确保坐姿变换与原动作一致；新增颜色同步 `appearanceColors60`、客户端名称、Python白名单。新增上衣轮廓而非花纹需要扩展模板维度和缓存策略。避免为每个颜色组合预生成全套图集。注意移动端内存：新增26张素材解码约50MB（未计缓存），仍需真机测量；使用112像素动作帧而非全量224，缓存只为实际穿戴生成。试衣面板支持手机横屏，保存后才改角色；重新打开或恢复当前可解决旧修订冲突。入口缓存60.4。
+
+### 13.4 维护与测试
+
+单测 `python -m unittest discover -s tests -p 'test_*.py'`，真实联机 `python tests/network60a4.py`，浏览器 `python tests/render60a4.py`（桌面1440×900、横屏844×390，实际Phaser、离线fixture）；旧庭院 `python tests/render60a3.py`，`node tests/renderer40.test.mjs` 和 JS语法检查。发布前检查26个图集尺寸、57有效帧（配饰背面无眼镜是合理空帧）和4高清视图。开发文档、README、产品路线及测试报告必须同步。暂不支持骨骼换装、衣服物理、自定义身体、独立鞋袜或多套保存，旧版页面和Three.js实验只支持经典造型。真实手机/Windows Docker/完整浏览器端到端联机及全战斗回归仍需验收。
