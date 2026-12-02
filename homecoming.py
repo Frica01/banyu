@@ -22,7 +22,7 @@ def note(w,slots,kind,title,t):
 
 
 def partner_note(w,p,kind,title,t):
-    note(w,[1-p['id']],kind,title,t)
+    if w.get('mode')!='solo':note(w,[1-p['id']],kind,title,t)
 
 
 def sync(w,t):
