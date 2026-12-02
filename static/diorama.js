@@ -1,6 +1,6 @@
-import {createGame} from './engine.js?v=60.8-release04';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-release04';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-release04';
+import {createGame} from './engine.js?v=60.8-release05';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-release05';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-release05';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -317,7 +317,13 @@ function actionLabel(place,world,own,t){
   if(place.key==='fish'&&place.type==='action')return own?.fishUntil?(t<own.fishUntil?'等待咬钩':t<own.fishUntil+2.5?'收竿！':'重新抛竿'):'抛竿';
   return place.type==='explore'?`探索${place.label}`:place.label;
 }
-function visualInteraction(){const place=nearby();return place?{...place,label:actionLabel(place,state.world,me(),now())}:null;}
+let visualMemoR05=null;
+function visualInteraction(){
+ const stamp=performance.now();
+ if(visualMemoR05?.state===state&&visualMemoR05.id===id&&stamp-visualMemoR05.at<100)return visualMemoR05.value;
+ const place=nearby(),value=place?{...place,label:actionLabel(place,state.world,me(),now())}:null;
+ visualMemoR05={state,id,at:stamp,value};return value;
+}
 function townInteractionHint(key){
   const both=soloPlay()||state?.players.length===2;
   const hints={townSail:'请两人一起到小镇码头再邀请出海',islandLand:'请让船靠近岛屿登陆点',islandReturn:'请两人一起回到岛屿码头',islandCache:'宝箱可能已开启，未开启时需要两人一起到达',islandHerbs:'本次航行的香草可能已采集',seaCache:'宝箱尚未刷新或船只不够靠近',worldEvent:'需要两人到场，且本次事件尚未领取',seaFish:'请靠近海钓水域',seaDock:'请将船驶回港口'};

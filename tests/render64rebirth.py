@@ -161,6 +161,10 @@ with sync_playwright() as p:
   assert page.evaluate("rc().entities.get('collection58-shelf').displayWidth===100&&rc().entities.get('collection58-photo').displayWidth===80")
   page.screenshot(path=str(out/f'normal-r03-{label}.png'))
   assert page.evaluate("game.pixelRatio476>0&&game.pixelRatio476<=1.5")
+  page.wait_for_function("rc().performanceR05().samples>=15")
+  stats=page.evaluate("rc().performanceR05()")
+  assert stats['fps']>0 and stats['p95Ms']>0 and stats['updateMs']>=0 and stats['target']==60
+  (out/f'performance-r05-{label}.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
   # Render the four light/weather moods without changing the world clock implementation.
   for hour,phase,weather in [(6.5,'dawn','clear'),(18.5,'dusk','clear'),(22,'night','clear'),(12,'day','rain')]:
    page.evaluate("([hour,phase,weather])=>{Object.assign(state.atmosphere,{hour,phase,weather});renderStatus()}",[hour,phase,weather]);page.wait_for_timeout(120)
