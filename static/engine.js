@@ -355,6 +355,65 @@ export function studioFurniture67(item,style,side,w,h){
   }
   return null;
 }
+// Beta 4.7.4: preserve the painted map silhouette; refine pigment and natural scenery.
+const landscapeModes474=new Set(['home','town','forest','mountain']);
+export function landscapePixel474(r,g,b,x,y,mode){
+  const l=.299*r+.587*g+.114*b;
+  const grass=Math.max(0,Math.min(1,(g-r*.94+8)/43))*Math.max(0,Math.min(1,(g-b+5)/40));
+  const water=Math.max(0,Math.min(1,(b-r+5)/45))*Math.max(0,Math.min(1,(g-r+8)/40));
+  const earth=Math.max(0,Math.min(1,(r-b)/48))*(1-grass);
+  const style=({home:[.14,3,5,2],town:[.11,5,2,-1],forest:[.12,-2,5,1],mountain:[.15,1,3,5]})[mode]||[.12,0,0,0];
+  const hash=((Math.imul(x+31,374761393)^Math.imul(y+17,668265263))>>>0)%23/22-.5;
+  const brush=Math.sin(x*.115+y*.047)*Math.sin(y*.14)*1.7+hash*2.5;
+  const grain=brush*(.45+.55*Math.min(1,l/90));
+  const pigments=[grass*-3+water*-4+earth*4,grass*5+water*3+earth*1,grass*1+water*6-earth*3];
+  return [r,g,b].map((c,i)=>Math.max(0,Math.min(255,Math.round(c*(1-style[0])+l*style[0]+style[i+1]+pigments[i]+grain))));
+}
+export function studioLandscape474(image,mode,sx=0,sy=0,w=image.width,h=image.height){
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,sx,sy,w,h,0,0,w,h);
+  const im=ctx.getImageData(0,0,w,h),d=im.data;
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+    if(d[i+3]<16)continue;
+    const p=landscapePixel474(d[i],d[i+1],d[i+2],x,y,mode);d[i]=p[0];d[i+1]=p[1];d[i+2]=p[2];
+  }
+  ctx.putImageData(im,0,0);return canvas;
+}
+export function studioNature474(kind,mode,w,h){
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d');ctx.scale(w/200,h/240);
+  const {shape,rect,oval,gradient}=studioPen67(ctx);
+  const line=(d,c,s=1)=>shape(d,null,c,s);
+  if(kind==='rock'){
+    oval(100,230,69,7,'#36453b30');
+    shape('M30 219 Q22 187 41 155 L65 132 88 84 120 64 156 102 177 169 171 223 Q105 236 30 219Z',gradient(35,80,168,230,'#b6b7aa','#68766e'),'#63716a',1.2);
+    shape('M65 132 L88 84 120 64 143 112 107 146Z','#c3c3b3');
+    shape('M107 146 L143 112 156 102 177 169 171 223 133 225Z','#77867f');
+    shape('M30 219 L41 155 65 132 107 146 91 199Z','#9eaa9b');
+    for(const d of ['M65 134 l26 22 -8 19','M120 77 l-10 34 16 15','M153 145 l-16 34 10 29','M45 179 l19 7 -4 27'])line(d,'#51645e78',1.8);
+    for(let i=0;i<15;i++){const x=35+(i*23)%133,y=177+(i*17)%42;oval(x,y,3+i%5,1.4+(i%3)*.7,['#8b9d71','#a8b28a','#748a70'][i%3]);}
+    return canvas;
+  }
+  const forest=mode==='forest',p=forest?['#b4c398','#7e9e77','#567c64','#355b50']:['#c3c99d','#99ae7a','#6b916a','#466b59'];
+  oval(100,230,56,6,'#334b3630');
+  shape('M78 225 Q91 207 91 159 L78 100 94 91 107 155 126 110 137 112 114 171 Q107 207 124 225 Q104 235 78 225Z',gradient(78,90,126,232,'#b09973','#6c5846'),'#625441',1.2);
+  for(const d of ['M94 221 Q101 199 99 165','M109 219 Q101 190 110 167','M100 161 l-12 -31','M109 161 l20 -35'])line(d,'#d1b58b70',1.5);
+  const masses=[[56,102,41,38],[142,102,41,39],[100,65,57,52],[57,64,38,37],[141,65,38,37],[101,37,37,29],[100,106,58,43]];
+  for(const [i,[x,y,rx,ry]] of masses.entries()){
+    oval(x+3,y+5,rx,ry,p[3]);
+    const d=`M${x-rx} ${y+5} Q${x-rx-5} ${y-ry*.58} ${x-rx*.5} ${y-ry*.7} Q${x-5} ${y-ry-8} ${x+rx*.36} ${y-ry*.82} Q${x+rx+8} ${y-ry*.48} ${x+rx} ${y+5} Q${x+rx*.75} ${y+ry} ${x} ${y+ry*.86} Q${x-rx*.9} ${y+ry} ${x-rx} ${y+5}Z`;
+    shape(d,gradient(x-rx,y-ry,x+rx,y+ry,p[i%2],p[2]),p[3],.8);
+    for(let j=0;j<12;j++){const dx=((j*31+i*13)%61/60-.5)*rx*1.3,dy=((j*19+i*7)%43/42-.5)*ry*1.3;
+      line(`M${x+dx-3} ${y+dy} q3 -3 7 -2`,j%3===0?'#e8dcb06c':'#385f4d38',1.2);}
+  }
+  for(let i=0;i<13;i++){const x=56+(i*29)%90,y=216+(i*7)%11;line(`M${x} ${y+8} q-3 -5 -2 -9`,p[i%4],1.5);}
+  return canvas;
+}
+export function landscapePlant474(mode,i,j){
+  const colors={home:[0xf3dfae,0xe5b9b1,0xece9d3],town:[0xcdbd9d,0xd8bdab,0xe6dfc4],forest:[0xc9d4a5,0xe2d6b5,0xb9c0d1],mountain:[0xe7e3ca,0xb7b2cb,0xd8be9c]};
+  const seed=(Math.imul(i+1,1597334677)^Math.imul(j+7,3812015801))>>>0;
+  return {dx:(seed%101/100-.5)*54,dy:((seed>>>8)%101/100-.5)*21,h:3+((seed>>>16)%7),color:(colors[mode]||colors.home)[(seed>>>24)%3],flower:j%5===0};
+}
 const furniture = ['flowers', 'bench', 'lamp'];
 // Scenic background textures are not needed on the coast or in the house.
 const remoteLand64=new Set(['rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon'].map(coastalArt));
@@ -491,8 +550,23 @@ export function createGame(readState, options = {}) {
       },32);return tex?key:asset;
     }
 
+    landscape474(mode,asset){
+      if(!landscapeModes474.has(mode))return asset;
+      const f=this.textures.get(asset)?.get();if(!f?.source?.image||!f.cutWidth||!f.cutHeight)return asset;
+      const key='land474-'+mode+'-'+asset;
+      const tex=this.studioCache66('land474',key,()=>this.textures.addCanvas(key,studioLandscape474(f.source.image,mode,f.cutX,f.cutY,f.cutWidth,f.cutHeight)),4);
+      return tex?key:asset;
+    }
+    nature474(asset){
+      if(!landscapeModes474.has(this.mode)||!['rc4-grove','rc5-pillar','rc4-cottage','rc4-lodge'].includes(asset))return asset;
+      const f=this.textures.get(asset)?.get();if(!f?.source?.image||!f.cutWidth||!f.cutHeight)return asset;
+      const key='nature474-'+this.mode+'-'+asset;
+      const tex=this.studioCache66('nature474',key,()=>this.textures.addCanvas(key,
+        asset==='rc4-grove'||asset==='rc5-pillar'?studioNature474(asset==='rc4-grove'?'tree':'rock',this.mode,f.cutWidth,f.cutHeight):studioLandscape474(f.source.image,this.mode,f.cutX,f.cutY,f.cutWidth,f.cutHeight)),16);
+      return tex?key:asset;
+    }
     sprite(id, asset, x, y, height, pose = {}) {
-      asset=legacyIdle(coastalArt(asset));
+      asset=this.nature474(legacyIdle(coastalArt(asset)));
       let sprite = this.entities.get(id);
       if (!sprite) {
         sprite = this.add.image(0, 0, asset).setOrigin(.5, .98);
@@ -615,7 +689,7 @@ export function createGame(readState, options = {}) {
         this.motion.clear();
         this.occlusion.clear();
         this.traces=[];this.steps.clear();
-        this.land.setTexture(land);
+        this.land.setTexture(!battle?this.landscape474(mode,land):land);
         this.land.clearTint();
         if (battle) this.land.setPosition(500, 293 * pitch).setDisplaySize(1140, 937 * pitch);
         else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
@@ -795,16 +869,24 @@ export function createGame(readState, options = {}) {
     }
 
     drawGroundDetail(mode){
-      // Static, walkable ground accents, independent from hitboxes and navigation.
+      // Static flower/grass clusters on the existing walkable ground; no new obstacles.
       const g=this.groundDetail;g.clear();
-      if(!['home','town','forest','mountain'].includes(mode))return;
+      if(!landscapeModes474.has(mode))return;
       const beds={home:[[310,250],[410,242],[806,243],[898,245],[285,397],[550,452],[925,300],[374,463],[487,429]],town:[[300,250],[405,244],[605,243],[705,249],[815,258],[934,370],[315,464]],forest:[[420,259],[462,260],[663,407],[705,401],[775,231],[815,228]],mountain:[[403,257],[448,255],[628,410],[684,410],[775,210]]}[mode];
       for(const [i,[x,y]] of beds.entries()){
-        const py=y*pitch;g.fillStyle(0x395a4a,.08).fillEllipse(x+5,py+4,67,26);g.fillStyle(0x61784d,.16).fillEllipse(x,py,55,22);g.lineStyle(1,0xe9ddb0,.22).lineBetween(x-21,py-6,x+15,py-8);
-        for(let j=0;j<15;j++){
-          const px=x+Math.sin(i*17+j*2.7)*26, yy=py+Math.cos(i*11+j*1.9)*10;
-          g.lineStyle(1, j%3===0?0xc1bd80:0x668650,.55).lineBetween(px,yy,px+Math.sin(j)*4,yy-3-j%4);
-          if(j%5===0)g.fillStyle(j%2?0xf1e0aa:0xddb08c,.8).fillCircle(px,yy-4,1.7);
+        const py=y*pitch;
+        g.fillStyle(0x395a4a,.065).fillEllipse(x+5,py+4,67,25);
+        g.fillStyle(0x61784d,.12).fillEllipse(x,py,54,20);
+        for(let j=0;j<24;j++){
+          const p=landscapePlant474(mode,i,j),px=x+p.dx,yy=py+p.dy;
+          const leaf=mode==='mountain'?0x859774:mode==='forest'?0x577c61:0x76956a;
+          g.lineStyle(.8,leaf,.64).lineBetween(px,yy,px-2,yy-p.h).lineBetween(px,yy-2,px+3,yy-p.h*.6);
+          if(p.flower){
+            g.fillStyle(p.color,.85).fillEllipse(px-1.3,yy-p.h,2.8,1.7).fillEllipse(px+1.3,yy-p.h,2.8,1.7);
+            g.fillStyle(0xc6a66c,.8).fillCircle(px,yy-p.h,.65);
+          }
+          if(mode==='mountain'&&j%9===0)g.fillStyle(0xb7b7a3,.38).fillEllipse(px,yy,5,2);
+          if(mode==='town'&&j%8===0)g.fillStyle(0xc3aa8c,.38).fillEllipse(px,yy,4,2);
         }
       }
     }
@@ -973,7 +1055,7 @@ export function createGame(readState, options = {}) {
       if(battle)return;
       for(const sprite of this.entities.values()){
         if(!sprite.visible)continue;
-        if(sprite.texture.key==='rc4-grove')sprite.setAngle(Math.sin(t*1.35+sprite.x*.037)*(weather==='rain'?1.55:.9));
+        if(sprite.texture.key==='rc4-grove'||sprite.texture.key.endsWith('-rc4-grove'))sprite.setAngle(Math.sin(t*1.35+sprite.x*.037)*(weather==='rain'?1.55:.9));
         if(['rc5-bloom','rc5-sprout','crop32-herb','crop32-wheat','crop32-tomato'].includes(sprite.texture.key))sprite.setAngle(Math.sin(t*2.1+sprite.x*.04)*2.3);
       }
       const patches={home:[[310,250],[410,242],[806,243],[898,245],[285,397],[550,452],[925,300],[374,463],[487,429]],town:[[300,250],[405,244],[605,243],[705,249],[815,258],[934,370],[315,464]],forest:[[420,259],[462,260],[663,407],[705,401],[775,231],[815,228]],mountain:[[403,257],[448,255],[628,410],[684,410],[775,210]]}[mode]||[];

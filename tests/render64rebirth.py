@@ -129,6 +129,7 @@ with sync_playwright() as p:
   assert page.evaluate("!rc().textures.exists('rc5-rc2-town')")
   page.evaluate("state.dates57.active=null;state.players.forEach(q=>{q.scene='town';q.x=650;q.y=435});renderStatus()")
   page.wait_for_function("rc().mode==='town'&&rc().textures.exists('rc5-rc2-town')&&$('#sceneLoading64').hidden",timeout=15000)
+  assert page.evaluate("rc().land.texture.key.startsWith('land474-town-')&&rc().entities.get('forge').texture.key.startsWith('nature474-town-')")
   page.evaluate("window.townTexture64=rc().textures.get('rc5-rc2-town');state.players.forEach(q=>q.scene='interior');renderStatus()")
   page.wait_for_function("rc().mode==='interior'")
   page.evaluate("state.players.forEach(q=>q.scene='town');renderStatus()")
