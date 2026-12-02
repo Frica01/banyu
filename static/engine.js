@@ -377,8 +377,10 @@ export function createGame(readState, options = {}) {
       const sleeve=(x,y,tx,ty,color)=>{g.lineStyle(7,0x5a5149,.65*blend).lineBetween(x,y,tx,ty);g.lineStyle(5,color,blend).lineBetween(x,y,tx,ty);g.fillStyle(0xe9b997,blend).fillCircle(tx,ty,3.4);};
       if(pat){
         const initiator=actors[0].id===social.leader?0:1,source=initiator===0?pa:pb,target=initiator===0?pb:pa,who=actors[initiator];
-        const side=target.x>=source.x?1:-1,tx=target.x-side*6,ty=target.y-target.displayHeight*.88+(this.reducedMotion?0:Math.sin(phase*7)*2);
-        sleeve(source.x+side*12,source.y-34,tx,ty,appearanceSleeve60(who)??colors[who.look%colors.length]??colors[initiator]);
+        const side=target.x>=source.x?1:-1,tx=target.x-side*6,ty=target.y-target.displayHeight*.79+(this.reducedMotion?0:Math.sin(phase*7)*2);
+        const sx=source.x+side*13,sy=source.y-40,ex=sx+side*13,ey=Math.min(sy-13,ty+13),color=appearanceSleeve60(who)??colors[who.look%colors.length]??colors[initiator];
+        for(const [width,ink,alpha] of [[8,0x5a5149,.65*blend],[6,color,blend]]){g.lineStyle(width,ink,alpha).beginPath().moveTo(sx,sy).lineTo(ex,ey).lineTo(tx,ty).strokePath();g.fillStyle(ink,alpha).fillCircle(ex,ey,width/2);}
+        g.fillStyle(0xe9b997,blend).fillEllipse(tx,ty,9,7);
       }else if(hug){sleeve(ax,ay,cx+sign*7,cy,appearanceSleeve60(actors[0])??colors[actors[0].look%colors.length]??colors[0]);sleeve(bx,by,cx-sign*7,cy+5,appearanceSleeve60(actors[1])??colors[actors[1].look%colors.length]??colors[1]);}
       else{sleeve(ax,ay,cx,cy,appearanceSleeve60(actors[0])??colors[actors[0].look%colors.length]??colors[0]);sleeve(bx,by,cx,cy,appearanceSleeve60(actors[1])??colors[actors[1].look%colors.length]??colors[1]);g.fillStyle(0xf2c7a3,1).fillCircle(cx,cy,3.2);}
     }
