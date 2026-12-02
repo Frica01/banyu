@@ -100,12 +100,34 @@ with sync_playwright() as p:
  for label,w,h in [('portrait',390,844),('landscape',844,390),('desktop',1440,900)]:
   page=browser.new_page(viewport={'width':w,'height':h},has_touch=label!='desktop',device_scale_factor=1,reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html);page.add_script_tag(path=str(root/'vendor'/'phaser.min.js'));page.add_script_tag(content='const store=new Map();const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};const ART='+json.dumps(assets)+';'+world+'\n'+engine+'\n'+modes+'\n'+client)
   assert page.evaluate("game===null && $('#world').hidden && $('#assetLoading64').hidden")
-  page.locator('#soloMode').click();assert page.evaluate("game===null");page.screenshot(path=str(out/f'lobby-{label}.png'))
+  # Real login layout: both modes, including small landscape/virtual landscape.
+  def assert_lobby_fit():
+   assert page.evaluate("(()=>{const l=$('#lobby'),r=l.getBoundingClientRect();return l.scrollHeight<=l.clientHeight+1&&l.scrollWidth<=l.clientWidth+1&&['#name','#join','#soloMode','#duoMode',...($('#duoFields').hidden?[]:['#room','#random'])].every(k=>{const b=$(k).getBoundingClientRect();return b.width>0&&b.height>0&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1;});})()")
+  if label!='desktop':
+   page.locator('#duoMode').click();assert_lobby_fit();page.screenshot(path=str(out/f'lobby-duo-r07-{label}.png'))
+   page.set_viewport_size({'width':320 if label=='portrait' else 568,'height':568 if label=='portrait' else 320})
+   page.wait_for_timeout(180);assert_lobby_fit();page.locator('#soloMode').click();assert_lobby_fit()
+   page.set_viewport_size({'width':w,'height':h});page.wait_for_timeout(180)
+  page.locator('#soloMode').click();assert page.evaluate("game===null")
+  if label!='desktop': assert_lobby_fit()
+  page.screenshot(path=str(out/f'lobby-{label}.png'))
   page.evaluate("id=0;connected=true;sound=false;guideMode=null;state="+json.dumps(fixture)+";state.world.mode='solo';window.secondLook64="+json.dumps(second)+";state.players=state.players.slice(0,1);state.players[0].scene='interior';state.players[0].x=578;state.players[0].y=415;stateAt=performance.now();$('#lobby').hidden=true;$('#hud').hidden=false;window.sentRC=[];socket={readyState:WebSocket.OPEN,bufferedAmount:0,send:s=>sentRC.push(JSON.parse(s)),close(){}};window.rc=()=>game?.scene?.getScenes(true)[0];lastPacket=performance.now();setInterval(()=>lastPacket=performance.now(),500);renderGuide();renderStatus();")
   page.wait_for_function("gameReady64&&rc()?.mode==='interior'&&rc().entities.get('traveler-0')?.visible",timeout=25000)
   assert page.locator('#assetLoading64').is_hidden();assert page.evaluate("game.canvas.width>game.canvas.height")
   assert page.evaluate("rc().entities.get('traveler-0').texture.key.startsWith('person67-')")
   assert page.evaluate("rc().entities.get('interior-0').texture.key.startsWith('prop67-')")
+  original_zoom=page.evaluate("rc().cameras.main.zoom")
+  if label=='desktop':
+   page.evaluate("$('#world').dispatchEvent(new WheelEvent('wheel',{deltaY:-200,bubbles:true,cancelable:true}))")
+  else:
+   page.evaluate("(()=>{const el=$('#world'),emit=(type,id,x,y)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,pointerType:'touch',clientX:x,clientY:y,button:0,bubbles:true,cancelable:true}));emit('pointerdown',41,100,100);emit('pointerdown',42,180,100);emit('pointermove',42,240,100);emit('pointerup',42,240,100);emit('pointerup',41,100,100);})()")
+   assert page.evaluate("tapGoal===null&&!pinchR07.active")
+  page.wait_for_function("viewZoomR07>1&&rc().cameras.main.zoom>"+str(original_zoom*1.1))
+  assert page.locator('#zoomResetR07').is_visible()
+  page.screenshot(path=str(out/f'zoom-r07-{label}.png'))
+  page.locator('#zoomResetR07').click()
+  page.wait_for_function("viewZoomR07===1&&Math.abs(rc().cameras.main.zoom-"+str(original_zoom)+")<.05")
+  assert page.locator('#zoomResetR07').is_hidden()
   # Optional player-first activity entry: works in solo and restores normal HUD on close.
   page.locator('#todayR02').click();assert page.locator('#journeyDialog').is_visible();assert page.locator('[data-idea=date]').is_visible();assert page.locator('[data-journey=together]').is_hidden()
   page.screenshot(path=str(out/f'today-r02-{label}.png'))

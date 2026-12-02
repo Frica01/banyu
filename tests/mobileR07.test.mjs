@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.window={devicePixelRatio:1};
+const {clampViewZoomR07,wheelZoomR07,cameraBoundsR07,createPinchR07}=await import('../static/engine.js');
+test('wheel and pinch zoom stay within 75–200 percent',()=>{
+ assert.equal(clampViewZoomR07(NaN),1);assert.equal(clampViewZoomR07(.1),.75);assert.equal(clampViewZoomR07(99),2);
+ assert.ok(wheelZoomR07(1,-100)>1);assert.ok(wheelZoomR07(1,100)<1);
+ assert.equal(wheelZoomR07(2,-100),2);assert.equal(wheelZoomR07(.75,100),.75);
+ const g=createPinchR07();assert.equal(g.down(1,0,0,1),false);assert.equal(g.down(2,100,0,1),true);
+ assert.equal(g.move(2,150,0),1.5);assert.equal(g.move(2,50,0),.75);
+ assert.equal(g.up(2,50,0),false);assert.equal(g.up(1,0,0),false);assert.equal(g.active,false);
+});
+test('single tap, drag, cancellation, and three fingers do not confuse movement',()=>{
+ const g=createPinchR07();g.down(1,10,10,1);assert.equal(g.up(1,11,11),true);
+ g.down(1,10,10,1);g.move(1,40,40);assert.equal(g.up(1,10,10),false);
+ g.down(1,0,0,1);assert.equal(g.up(1,0,0,true),false);
+ g.down(1,0,0,1);g.down(2,100,0,1);g.down(3,0,100,1);assert.equal(g.move(3,0,200),null);
+ for(const i of [1,2,3])assert.equal(g.up(i,0,0),false);
+ g.down(1,0,0,1);g.reset();assert.equal(g.up(1,0,0),false);
+});
+test('camera remains within map when zoomed in and centers if viewport is larger',()=>{
+ const land={x:600,y:216,w:1000,h:432};
+ assert.deepEqual(cameraBoundsR07(-100,10000,800,400,2,land),{x:300,y:332});
+ assert.deepEqual(cameraBoundsR07(50,500,1440,900,.75,land),{x:600,y:216});
+ assert.deepEqual(cameraBoundsR07(600,216,800,400,2,land),{x:600,y:216});
+});

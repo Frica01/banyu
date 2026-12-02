@@ -4,6 +4,43 @@ const Phaser = globalThis.Phaser;
 const pitch = .72;
 const annex60=mode=>['bedroom','kitchen60'].includes(mode);
 const indoor60=mode=>mode==='interior'||annex60(mode);
+// Mobile polish: view-only zoom, independent of server/world positions.
+export function clampViewZoomR07(value){return Number.isFinite(value)?Math.max(.75,Math.min(2,value)):1;}
+export function wheelZoomR07(value,delta,mode=0){
+  if(!Number.isFinite(delta)||!delta)return clampViewZoomR07(value);
+  const pixels=delta*(mode===1?16:mode===2?400:1);
+  return clampViewZoomR07(value*Math.exp(-Math.max(-300,Math.min(300,pixels))*.0025));
+}
+export function cameraBoundsR07(x,y,width,height,zoom,land){
+  const axis=(p,center,size,half)=>half*2>=size?center:Math.max(center-size/2+half,Math.min(center+size/2-half,p));
+  return {x:axis(x,land.x,land.w,width/zoom/2),y:axis(y,land.y,land.h,height/zoom/2)};
+}
+// Touch contacts only; a multi-touch sequence can never become a single tap on release.
+export function createPinchR07(){
+  const points=new Map();let multi=false,startDistance=0,startZoom=1;
+  const distance=()=>{const [a,b]=points.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;};
+  return {
+    down(id,x,y,zoom){
+      if(points.has(id))return false;
+      points.set(id,{x,y,sx:x,sy:y,moved:false});
+      if(points.size>=2){multi=true;if(points.size===2){startDistance=Math.max(8,distance());startZoom=clampViewZoomR07(zoom);}return true;}
+      return false;
+    },
+    move(id,x,y){
+      const p=points.get(id);if(!p)return null;
+      p.x=x;p.y=y;p.moved||=Math.hypot(x-p.sx,y-p.sy)>12;
+      return points.size===2&&multi&&startDistance?clampViewZoomR07(startZoom*distance()/startDistance):null;
+    },
+    up(id,x,y,cancel=false){
+      const p=points.get(id);if(!p)return false;
+      const tap=!cancel&&!multi&&!p.moved&&Math.hypot(x-p.sx,y-p.sy)<=12;
+      points.delete(id);if(points.size<2)startDistance=0;if(!points.size)multi=false;
+      return tap;
+    },
+    reset(){points.clear();multi=false;startDistance=0;},
+    get active(){return points.size>0;}
+  };
+}
 // RELEASE 05: a bounded ring of observed frame intervals and scene-update times.
 // No allocation/sort in the frame hot path; summaries are created only on demand.
 export function createPerfR05(capacity=180){
@@ -850,7 +887,7 @@ export function createGame(readState, options = {}) {
     retryScenic64(){const key=this.loadingLandKey64;if(!key||this.pendingLand64)return;if(this.attemptLand64)this.attemptLand64[key]=0;if(this.retryLand64)this.retryLand64[key]=0;}
 
     update(ms, elapsed) {
-      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet, scenicView} = readState();
+      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet, scenicView, viewZoom} = readState();
       if(!state){this.perfR05?.reset();this.retryScenic64();options.onSceneLoading?.(false);return;}this.quiet64=!!quiet;this.viewR03=!!scenicView&&!state.combat&&!state.party;
       let switched=false;
       const battle = state?.combat, mode = battle?.mode || (state?.players.find(p=>p.id===id)?.scene || 'home');
@@ -911,7 +948,9 @@ export function createGame(readState, options = {}) {
       if(scenicRegion){const hw=width/zoom/2,hh=height/zoom/2;focusX=hw<500?Phaser.Math.Clamp(focusX,100+hw,1100-hw):600;focusY=hh<300*pitch?Phaser.Math.Clamp(focusY,hh,600*pitch-hh):300*pitch;}
       // A small cinematic close-up for stationary paired actions only. The camera
       // returns to its normal framing on cancel/scene change; no gameplay positions move.
-      this.pairZoom=switched?0:(this.pairZoom||0);
+      const manualZoom=!battle&&!state.party&&!state.activity&&!state.race?clampViewZoomR07(viewZoom??1):1;
+      if(manualZoom!==1)this.pairFocus=false;
+      this.pairZoom=switched||manualZoom!==1?0:(this.pairZoom||0);
       this.pairZoom=this.reducedMotion?0:Phaser.Math.Linear(this.pairZoom,this.pairFocus?1:0,1-Math.exp(-dt*6));
       if(this.pairFocus){const [a,b]=actors;this.cinema476=cinemaFrame476(a,b,width,height,zoom,{x:this.land.x,y:this.land.y,w:this.land.displayWidth,h:this.land.displayHeight});}
       if(switched&&!this.pairFocus)this.cinema476=null;
@@ -925,9 +964,15 @@ export function createGame(readState, options = {}) {
         focusX=Phaser.Math.Clamp(focusX,this.land.x-bw/2+hw,this.land.x+bw/2-hw);
         focusY=Phaser.Math.Clamp(focusY,this.land.y-bh/2+hh,this.land.y+bh/2-hh);
       }
-      const follow = switched ? 1 : 1 - Math.exp(-dt * 8);
+      const manual=manualZoom!==1,landBounds={x:this.land.x,y:this.land.y,w:this.land.displayWidth,h:this.land.displayHeight};
+      if(manual){
+        zoom=Math.max(.1,zoom*manualZoom);
+        if(me&&manualZoom>1){focusX=me.x;focusY=(me.y-32)*pitch;}
+        const f=cameraBoundsR07(focusX,focusY,width,height,zoom,landBounds);focusX=f.x;focusY=f.y;
+      }
+      const follow = switched||this.reducedMotion ? 1 : 1 - Math.exp(-dt * 8);
       let cx=Phaser.Math.Linear(camera.midPoint.x,focusX,follow),cy=Phaser.Math.Linear(camera.midPoint.y,focusY,follow);
-      if(tapMode||compact&&height>width){const bw=this.land.displayWidth,bh=this.land.displayHeight,hw=width/zoom/2,hh=height/zoom/2;cx=Phaser.Math.Clamp(cx,this.land.x-bw/2+hw,this.land.x+bw/2-hw);cy=Phaser.Math.Clamp(cy,this.land.y-bh/2+hh,this.land.y+bh/2-hh);}
+      if(manual||tapMode||compact&&height>width){const f=cameraBoundsR07(cx,cy,width,height,zoom,landBounds);cx=f.x;cy=f.y;}
       camera.setZoom(zoom * pixelRatio).centerOn(cx,cy);
 
       if (battle) this.drawBattle(battle, now, t, dt, id);

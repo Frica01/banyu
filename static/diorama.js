@@ -1,6 +1,6 @@
-import {createGame} from './engine.js?v=60.8-release05';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-release05';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-release05';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-mobile07';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-mobile07';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-mobile07';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -61,16 +61,17 @@ function closeDialogs(){for(const d of all('dialog[open]'))d.close();}
 function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
-  resetInput();closeDialogs();setView476(false);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
+  resetInput();closeDialogs();setView476(false);setZoomR07(1);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
   retryCount=0;document.body.classList.remove('solo-play','more-open');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
+let viewZoomR07=1;const pinchR07=createPinchR07();let touchSceneR07=null,gestureBaseR07=1;
 let navGoal=null, arrivalTimer, mapSignature="", routeCache=null, navMemo=null;
 let heard = new Set();
 
 const now = () => state ? state.now + (performance.now() - stateAt) / 1000 : Date.now() / 1000;
 const me = () => state?.players.find(player => player.id === id);
-const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:touchControls.matches, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
+const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:touchControls.matches, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
 let game=null,gameReady64=false,sceneLoading64=false,sceneLoadingFailed64=false;
 let quiet64=localStorage.getItem('banyu-quiet64')!=='off',view476=false;
 function setView476(value){
@@ -391,6 +392,7 @@ function drawRadar(fight, ownId){
 }
 
 function renderStatus() {
+  const resetZoom=$('#zoomResetR07');resetZoom.hidden=viewZoomR07===1||!canZoomR07();
   if (!state) return;
   ensureGame64();
   const {world, players, combat, bond} = state;
@@ -583,7 +585,7 @@ function stopStick() {
 }
 let aimPointer=null, aimX=0, aimY=0, mouseHeld=false, autoHeld=false, buttonHeld=false, mouseAim=null, attackPointer=null;
 function blockingInvite(){return $('#inviteDialog').open && state?.invite?.kind!=='leave';}
-function resetInput() { clearTap(); keys.clear(); stopStick(); const old=aimPointer;aimPointer=null;if(old!==null&&aimPad.hasPointerCapture(old))aimPad.releasePointerCapture(old); aimX=aimY=0; mouseAim=null;mouseHeld=autoHeld=buttonHeld=false; attackPointer=null; $('#aimStick').style.transform=''; if(state?.combat){send({type:'combat_aim',hold:false});send({type:'combat_move',dx:0,dy:0});} }
+function resetInput() { pinchR07.reset();touchSceneR07=null;clearTap(); keys.clear(); stopStick(); const old=aimPointer;aimPointer=null;if(old!==null&&aimPad.hasPointerCapture(old))aimPad.releasePointerCapture(old); aimX=aimY=0; mouseAim=null;mouseHeld=autoHeld=buttonHeld=false; attackPointer=null; $('#aimStick').style.transform=''; if(state?.combat){send({type:'combat_aim',hold:false});send({type:'combat_move',dx:0,dy:0});} }
 function aimMessage() {
   const manual=aimPointer!==null || mouseHeld;
   const [ax,ay]=aimPointer!==null?[aimX,aimY/.72]:(mouseAim||[0,0]);
@@ -685,13 +687,53 @@ function tapMovement(){
   if(goal.index>=goal.path.length){tapFlash={point:goal.end,at:t};tapGoal=null;$('#tapStop').hidden=true;return [0,0];}
   const [x,y]=goal.path[goal.index],dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy),scale=Math.max(22,d);return [dx/scale,dy/scale];
 }
-$('#world').addEventListener('pointerdown',e=>{
-  if(!connected||orientationBlocked||document.hidden||all('dialog[open]').length||e.button!==0)return;
-  if(e.pointerType==='mouse'&&!touchControls.matches){if(state?.combat){mouseHeld=true;mouseDirection(e);send({type:'combat_attack',...aimMessage()});}return;}
+function canZoomR07(){return !!(connected&&state&&gameReady64&&!sceneLoading64&&!document.hidden&&!orientationBlocked&&!state.combat&&!state.party&&!state.activity&&!state.race&&!all('dialog[open]').length&&$('#world').dataset.renderer!=='three');}
+function setZoomR07(v){
+  viewZoomR07=clampViewZoomR07(v);if(Math.abs(viewZoomR07-1)<.015)viewZoomR07=1;
+  const button=$('#zoomResetR07');button.hidden=viewZoomR07===1||!canZoomR07();button.textContent=Math.round(viewZoomR07*100)+'% · 复位';
+}
+$('#zoomResetR07').onclick=()=>setZoomR07(1);
+function touchTapR07(e){
   const pt=worldPoint(e);if(!pt)return;e.preventDefault();
   if(state?.combat){const actor=tapActor();if(!actor||actor.hp<=0||state.combat.pausedAt||state.combat.phase!=='playing')return;const enemy=state.combat.enemies.filter(v=>v.hp>0&&Math.abs(v.x-pt.x)<42&&pt.y<=v.y+15&&pt.y>=v.y-112).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y-35)-Math.hypot(b.x-pt.x,b.y-pt.y-35))[0];if(enemy){clearTap();send({type:'combat_lock',target:enemy.id});send({type:'combat_attack'});return;}startTap(pt);return;}
   startTap(pt,tapHit(pt));
+}
+const worldR07=$('#world');
+function worldInputR07(){return connected&&!orientationBlocked&&!document.hidden&&!sceneLoading64&&!all('dialog[open]').length;}
+worldR07.addEventListener('pointerdown',e=>{
+  if(!worldInputR07()||e.button!==0)return;
+  if(e.pointerType==='mouse'&&!touchControls.matches){if(state?.combat){mouseHeld=true;mouseDirection(e);send({type:'combat_attack',...aimMessage()});}return;}
+  if(e.pointerType==='mouse'){touchTapR07(e);return;}
+  if(!worldPoint(e))return;
+  e.preventDefault();
+  if(!pinchR07.active)touchSceneR07=tapScene();
+  if(pinchR07.down(e.pointerId,e.clientX,e.clientY,viewZoomR07)){
+    clearTap();send({type:state?.combat?'combat_move':'move',dx:0,dy:0,autoPortal:false});
+  }
+  try{worldR07.setPointerCapture(e.pointerId);}catch{}
 });
+worldR07.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse')return;
+  const zoom=pinchR07.move(e.pointerId,e.clientX,e.clientY);
+  if(zoom!==null&&canZoomR07()){e.preventDefault();setZoomR07(zoom);}
+});
+function finishTouchR07(e,cancel=false){
+  if(e.pointerType==='mouse')return;
+  const same=touchSceneR07===tapScene();
+  const tap=pinchR07.up(e.pointerId,e.clientX,e.clientY,cancel);
+  if(!pinchR07.active)touchSceneR07=null;
+  if(tap&&same&&worldInputR07())touchTapR07(e);
+}
+worldR07.addEventListener('pointerup',e=>finishTouchR07(e));
+for(const type of ['pointercancel','lostpointercapture'])worldR07.addEventListener(type,e=>finishTouchR07(e,true));
+worldR07.addEventListener('wheel',e=>{
+  if(!canZoomR07())return;
+  e.preventDefault();setZoomR07(wheelZoomR07(viewZoomR07,e.deltaY,e.deltaMode));
+},{passive:false});
+// Safari trackpad pinch (nonstandard gesture events); touch pinch uses Pointer Events.
+worldR07.addEventListener('gesturestart',e=>{if(!canZoomR07()||pinchR07.active)return;e.preventDefault();gestureBaseR07=viewZoomR07;},{passive:false});
+worldR07.addEventListener('gesturechange',e=>{if(!canZoomR07()||pinchR07.active)return;e.preventDefault();setZoomR07(gestureBaseR07*e.scale);},{passive:false});
+worldR07.addEventListener('gestureend',e=>{if(canZoomR07())e.preventDefault();},{passive:false});
 addEventListener('pointermove',e=>{if(mouseHeld)mouseDirection(e);});
 function releaseAttack(e){if(e.pointerType==='mouse')mouseHeld=false;if(e.pointerId===attackPointer){buttonHeld=false;attackPointer=null;}}
 addEventListener('pointerup',releaseAttack);

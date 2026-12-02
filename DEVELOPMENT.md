@@ -614,3 +614,7 @@ A6 日常与旧 `life.RECIPES`（远征餐盒）共用真实食材来源，但�
 基线90c93e4。部署审计确认 compose.yaml 固定 banyu-game / banyu:latest / banyu-data / 8000，deploy.py 会主动探测旧容器并停止替换，新目录或仅更改项目名不安全。新增 standalone compose.preview.yaml：isle-preview / isle-preview-game / isle-preview:rc / isle-preview-data / 127.0.0.1:18000，不使用 deploy.py，不合并两个配置，不改变生产部署或服务端。CI 同时启动测试生产与预览服务，验证两者健康及独立挂载，分别 down 且不删卷。该预览默认仅本机访问。真实旧库副本、双设备、GPU/真机性能未验收，正式合并和 tag 保留人工发布门槛。
 
 RELEASE 06 补充：90c93e4 的 visual artifact 15584438387 已获取，46张PNG、3份JSON，混合样本FPS为4.80/12.41/14.91，不能视作真实GPU数据或性能达标。详情 docs/RELEASE-476.md。增加5秒稳态窗口，单独记录renderer及减少动态状态，不把截图时延混入新窗口。不修改游戏逻辑。
+
+## R07 手机适配与手势缩放
+
+基线4da04e1四项CI通过。手机入口使用 body.hybrid-layout 横向双栏，原虚拟横屏 CSS 单位转换继续生效，软键盘/极短视口允许滚动。createPinchR07 按pointerId管理触点，12 CSS px单击阈值，多指序列直到全部释放均不产生tap，pointercancel/lostcapture/blur/切屏清理；物理触点距离不依赖旋转。wheelZoomR07 归一化deltaMode，Safari gesturechange作为补充。viewZoomR07仅本地镜头，范围0.75–2倍，放大跟随自己而非双指中心；复位恢复原镜头，自动双人镜头在手动缩放时暂停，战斗/挑战/Three.js不允许缩放。原坐标变换worldPoint使用实时camera，无服务器/存档/资源变更。新增3项Node测试及三视口浏览器手势/小屏表单断言；真机Safari和触控板兼容仍需验证。
