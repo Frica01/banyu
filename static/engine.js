@@ -66,13 +66,16 @@ const appearanceSleeve60=p=>p?.appearance60?.active&&appearanceValid60(p.appeara
 const appearanceFrame60=112,appearanceAtlas60=896;
 
 const furniture = ['flowers', 'bench', 'lamp'];
+// Scenic background textures are not needed on the coast or in the house.
+const remoteLand64=new Set(['rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon'].map(coastalArt));
+const land64=(mode,battle,party,island)=>coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home:'court39',yard60:'v60a3-yard-spring',interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior',town:'rc2-town',forest:'rc2-forest',mountain:'rc2-mountain',cave:'cave41',park:'party34-'+party,sea:'sea32',island:'island33-'+island,dungeon:'ruins',defense:'rampart'}[mode]);
 
 export function createGame(readState, options = {}) {
   const rendererType = options.renderer === 'canvas' ? Phaser.CANVAS : options.renderer === 'gpu' ? Phaser.AUTO : Phaser.CANVAS;
   class Isle extends Phaser.Scene {
     preload() {
       this.load.on?.('progress',value=>options.onProgress?.(value));
-      for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v60-kitchen-counter',...['fish_stew','herb_salad','garden_stew','wheat_bread','tea','toast','coffee','cookie'].map(k=>'v60a6-'+k),'v60a3-swing-frame','v60a3-swing-seat',...['spring','summer','autumn','winter'].map(k=>'v60a3-yard-'+k),...['bed','path','fence','bench','swing','lamp','shell','stone'].map(k=>'v60a3-'+k),...['doublebed','nightstand','dresser','sideboard'].map(k=>'rc1-'+k),...['classic','rose','ocean','oak'].flatMap(c=>['rug','bed','sofa','table','doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k+'-side')), ...['classic','rose','ocean','oak'].flatMap(c=>['doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k)),...['rug','bed','sofa','table','plant','lamp','hearth','bookshelf'].map(k=>'v60-oak-'+k),...Object.entries({wall:['cream','sage','rose'],floor:['oak','white','walnut'],curtain:['linen','ocean','rose']}).flatMap(([part,values])=>values.map(v=>'v60-finish-'+part+'-'+v)),'v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean','lavender','honey'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].flatMap(k=>['v57-date-'+k,'v57-base-'+k]),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) this.load.image(key, `/art/v25/${key}.webp`);
+      for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v60-kitchen-counter',...['fish_stew','herb_salad','garden_stew','wheat_bread','tea','toast','coffee','cookie'].map(k=>'v60a6-'+k),'v60a3-swing-frame','v60a3-swing-seat',...['spring','summer','autumn','winter'].map(k=>'v60a3-yard-'+k),...['bed','path','fence','bench','swing','lamp','shell','stone'].map(k=>'v60a3-'+k),...['doublebed','nightstand','dresser','sideboard'].map(k=>'rc1-'+k),...['classic','rose','ocean','oak'].flatMap(c=>['rug','bed','sofa','table','doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k+'-side')), ...['classic','rose','ocean','oak'].flatMap(c=>['doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k)),...['rug','bed','sofa','table','plant','lamp','hearth','bookshelf'].map(k=>'v60-oak-'+k),...Object.entries({wall:['cream','sage','rose'],floor:['oak','white','walnut'],curtain:['linen','ocean','rose']}).flatMap(([part,values])=>values.map(v=>'v60-finish-'+part+'-'+v)),'v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean','lavender','honey'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].map(k=>'v57-base-'+k),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) if(!remoteLand64.has(key))this.load.image(key, `/art/v25/${key}.webp`);
       for (const key of [...outfits.map(dailyOutfit),...[...baseOutfits,'ranger30'].map(battleOutfit)]) {
         this.load.spritesheet(walkSheet(key), `/art/v25/${walkSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
         this.load.spritesheet(directionSheet(key), `/art/v25/${directionSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
@@ -164,8 +167,8 @@ export function createGame(readState, options = {}) {
     label(id, text, x, y, color = '#fff1d3', size = 12) {
       let label = this.labels.get(id);
       if (!label) {
-        label = this.add.text(0, 0, '', {fontFamily: 'system-ui, sans-serif', fontStyle: 'bold',
-          stroke: '#202c28', strokeThickness: 3, resolution: 2}).setDepth(1000).setOrigin(.5, .5);
+        label = this.add.text(0, 0, '', {fontFamily: 'system-ui, sans-serif', fontStyle: 'normal',
+          stroke: '#202c28', strokeThickness: 2, resolution: 2}).setDepth(1000).setOrigin(.5, .5);
         this.labels.set(id, label);
       }
       if (label.text !== text) label.setText(text);
@@ -182,14 +185,15 @@ export function createGame(readState, options = {}) {
       const active=focus&&!!target&&Math.hypot(x-target[0],y-target[1])<8;
       // Tiny local accent, not a gameplay hitbox; props have no collision or input handlers.
       const opacity=muted?.48:badge&&!active?.72:1;
+      const calm=this.quiet64&&!['dungeon','defense','park'].includes(this.mode);
       this.landmarkHits?.push({id,x,y,sx:x+dx,sy:(y+dy)*pitch-lift,size,muted:muted||!focus});
-      this.sprite('rc1-'+id,'rc1-'+kind,x+dx,y+dy,size,{width:size,depth:y+2,lift:lift+(active&&!this.reducedMotion&&badge?Math.sin(this.markerTime*3)*1.6:0),alpha:opacity});
+      if(!calm||active||distance<150)this.sprite('rc1-'+id,'rc1-'+kind,x+dx,y+dy,size,{width:size,depth:y+2,lift:lift+(active&&!this.reducedMotion&&badge?Math.sin(this.markerTime*3)*1.6:0),alpha:opacity});
       if(active){
         const g=this.floor,py=y*pitch;
         g.fillStyle(0xd5f5d3,.13).fillEllipse(x,py,42,17);
         g.lineStyle(2,0xcdf6da,.88).lineBetween(x-10,py+9,x-4,py+12).lineBetween(x-4,py+12,x+4,py+12).lineBetween(x+4,py+12,x+10,py+9);
       }
-      if(!this.pairFocus&&(active||(sign&&distance<175)||(!focus&&distance<90))){
+      if(!this.pairFocus&&(active||(sign&&distance<(calm?105:175))||(!focus&&distance<90))){
         const labelId='rc1-label-'+id;
         const text=active?this.interaction.label:name;
         this.label(labelId,text,x+dx,y*pitch+dy*pitch-lift-size-7-labelLift,active?'#fff9e9':'#e3f3e8',active?13:11);
@@ -234,12 +238,23 @@ export function createGame(readState, options = {}) {
       return v;
     }
 
+    ensureLand64(key,ms){
+      if(!remoteLand64.has(key)||this.textures.exists(key)){options.onSceneLoading?.(false);return true;}
+      options.onSceneLoading?.(true);
+      if(this.pendingLand64||ms<(this.retryLand64?.[key]||0))return false;
+      this.pendingLand64=key;
+      this.load.once('complete',()=>{this.pendingLand64=null;if(!this.textures.exists(key)){this.retryLand64??={};this.retryLand64[key]=ms+3000;}});
+      this.load.image(key, `/art/v25/${key}.webp`);this.load.start();return false;
+    }
+
     update(ms, elapsed) {
-      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode} = readState();
+      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet} = readState();
+      if(!state){options.onSceneLoading?.(false);return;}this.quiet64=!!quiet;
       let switched=false;
       const battle = state?.combat, mode = battle?.mode || (state?.players.find(p=>p.id===id)?.scene || 'home');
       const t = ms / 1000, dt = Math.min(elapsed / 1000, .05);
       const island=state?.exploration?.voyage?.island||'fern';const partyMode=state?.party?.mode||'park';const sceneKey=mode+':'+(mode==='park'?partyMode:'')+':' +(battle?.adventure?.index??(mode==='island'?island:'classic'));
+      const land=land64(mode,battle,partyMode,island);if(!this.ensureLand64(land,ms))return;
       if (sceneKey !== this.sceneKey) {
         switched=true;
         if(this.sceneKey&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){const transition={interior:[520,105,77,51],forest:[580,36,63,44],mountain:[540,72,85,87],cave:[720,19,29,43],sea:[650,38,91,104],island:[620,46,92,91],town:[510,92,85,62],park:[480,74,102,79]}[mode]||[340,23,40,38];this.cameras.main.resetFX();this.cameras.main.fadeIn(...transition);}
@@ -251,7 +266,7 @@ export function createGame(readState, options = {}) {
         this.motion.clear();
         this.occlusion.clear();
         this.traces=[];this.steps.clear();
-        this.land.setTexture(coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home: 'court39', yard60:'v60a3-yard-spring', interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior', town:'rc2-town', forest:'rc2-forest', mountain:'rc2-mountain', cave:'cave41', park:'party34-'+partyMode, sea:'sea32',island:'island33-'+island, dungeon: 'ruins', defense: 'rampart'}[mode]));
+        this.land.setTexture(land);
         this.land.clearTint();
         if (battle) this.land.setPosition(500, 293 * pitch).setDisplaySize(1140, 937 * pitch);
         else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
@@ -338,7 +353,7 @@ export function createGame(readState, options = {}) {
         if(mode==='sea'){if(actor.id===state.bond?.leader)this.sprite('boat','boat32',actor.x+11,actor.y+13,82,{width:124,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='race'){this.shadow(actor.x,actor.y,64);this.sprite('kart-'+actor.id,'life-wagon',actor.x,actor.y+8,45,{width:76,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='kitchen'&&state.party.held?.[String(actor.id)]){const held=state.party.held[String(actor.id)];this.sprite('held-'+actor.id,'crop32-'+held.food,actor.x+25,actor.y-18,28,{width:25,depth:actor.y+2});}
-        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{...(date.key==='kite'?{}:{lifePose:{scene:mode,kind:['picnic','dinner'].includes(date.key)?'eat':'sit',until:null,item:null}}),datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,visualMotion:handViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,aboard:true,lifePose:{scene:mode,kind:'sit',item:null,until:null},visualMotion:{...rideViews[actors.indexOf(actor)],y:rideViews[actors.indexOf(actor)].y-29/pitch}}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
+        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{...(date.key==='kite'?{}:{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null}}),datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,visualMotion:handViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,aboard:true,lifePose:{scene:mode,kind:'sit',item:null,until:null},visualMotion:{...rideViews[actors.indexOf(actor)],y:rideViews[actors.indexOf(actor)].y-29/pitch}}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
       }
       if(rideBond)this.drawBike64(rideBond,rideViews,state.world.bike64,this.reducedMotion);
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,...petMotion63('follow',v.moving,t,0,this.reducedMotion)});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
@@ -358,9 +373,9 @@ export function createGame(readState, options = {}) {
         this.drawPairContact(actors,a,b,social,phase);
         const label={hand:'牵手同行',hug:phase<.88?'靠近彼此':phase>3.12?'轻轻分开':'拥抱',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱'}[social.mode];
         this.label('social-pair',label,cx,cy*pitch+25,'#ffe4bf',11);
-        this.label('social-names',actors.map(q=>q.name||'旅人').join(' · '),cx,cy*pitch-97,'#f3e7c7',12);
-        if(!reduce&&(embrace64(social.mode)||social.mode==='pat')){const u=(phase*.7)%1,yy=cy*pitch-86-u*13,alpha=Math.sin(Math.PI*u)*.8;this.effects.fillStyle(0xffbcae,alpha).fillCircle(cx-3,yy,4).fillCircle(cx+3,yy,4).fillTriangle(cx-7,yy+1,cx+7,yy+1,cx,yy+9);}
-        if(!reduce&&social.mode!=='hand')for(let j=0;j<5;j++){const angle=j*Math.PI*2/5+phase*.8,r=23+Math.sin(phase*2+j)*7;this.effects.fillStyle(0xffd8a0,.35+.25*Math.sin(phase*3+j)).fillCircle(cx+Math.cos(angle)*r,cy*pitch-54+Math.sin(angle)*15,1.5);}
+        if(!this.quiet64)this.label('social-names',actors.map(q=>q.name||'旅人').join(' · '),cx,cy*pitch-97,'#f3e7c7',12);
+        if(!this.quiet64&&!reduce&&(embrace64(social.mode)||social.mode==='pat')){const u=(phase*.7)%1,yy=cy*pitch-86-u*13,alpha=Math.sin(Math.PI*u)*.8;this.effects.fillStyle(0xffbcae,alpha).fillCircle(cx-3,yy,4).fillCircle(cx+3,yy,4).fillTriangle(cx-7,yy+1,cx+7,yy+1,cx,yy+9);}
+        if(!this.quiet64&&!reduce&&social.mode!=='hand')for(let j=0;j<5;j++){const angle=j*Math.PI*2/5+phase*.8,r=23+Math.sin(phase*2+j)*7;this.effects.fillStyle(0xffd8a0,.35+.25*Math.sin(phase*3+j)).fillCircle(cx+Math.cos(angle)*r,cy*pitch-54+Math.sin(angle)*15,1.5);}
       }
     }
 
@@ -462,7 +477,7 @@ export function createGame(readState, options = {}) {
     }
 
     drawDates(state,mode,t,actors,date,now){
-      for(const spot of state.dates57.spots||[]){if(spot.scene!==mode||!spot.unlocked)continue;const [x,y]=spot.point;this.floor.lineStyle(1.5,0xf3d5a4,.65).strokeEllipse(x,y*pitch,84,27);if(!date||date.key!==spot.id)this.label('date-spot-'+spot.id,(state.world?.mode==='solo'?'✧ ':'♡ ')+spot.name,x,y*pitch+23,'#fce6bb',12);}
+      for(const spot of state.dates57.spots||[]){if(spot.scene!==mode||!spot.unlocked)continue;const [x,y]=spot.point;if(this.quiet64&&(date||!this.viewer||Math.hypot(this.viewer.x-x,this.viewer.y-y)>110))continue;this.floor.lineStyle(1,0xf3d5a4,.42).strokeEllipse(x,y*pitch,84,27);if(!date||date.key!==spot.id)this.label('date-spot-'+spot.id,spot.name,x,y*pitch+23,'#fce6bb',12);}
       if(!date)return;const spot=state.dates57.spots.find(s=>s.id===date.key);if(!spot)return;const [x,y]=date.point,g=this.floor,e=this.effects,cy=y*pitch;
       if(date.key==='picnic'){g.fillStyle(0xc99898,.95).fillRoundedRect(x-53,cy-24,106,49,7);g.lineStyle(1,0xf7e4c8,.8);for(let j=-40;j<=40;j+=13)g.lineBetween(x+j,cy-22,x+j,cy+22);for(let j=-17;j<=17;j+=11)g.lineBetween(x-50,cy+j,x+50,cy+j);g.fillStyle(0xf7e2c2,1).fillEllipse(x,cy+13,22,10);g.fillStyle(0xd7ad76,1).fillEllipse(x,cy+12,12,6);}
       if(date.key==='garden'){const ripe=Object.values(state.world.home44?.flowers||{}).filter(f=>f.ready<=state.now);if(ripe.length&&!this.reducedMotion)for(let j=0;j<5;j++){const a=(t*.24+j*.2)%1;e.fillStyle(0xf1b5c0,(1-a)*.7).fillEllipse(x-45+j*20+Math.sin(t+j)*7,cy-60+a*80,5,3);}}
@@ -502,7 +517,7 @@ export function createGame(readState, options = {}) {
         this.warmPool(x,y,72,.45);
       }else{
         // A temporary picnic-style low table: no edits to the player's furniture or pantry.
-        g.fillStyle(0x6e5546,.95).fillEllipse(x,cy+21,126,39);g.fillStyle(0xb58b70,1).fillEllipse(x,cy+14,126,39);g.fillStyle(0xe5c3a8,1).fillEllipse(x,cy+14,84,32);
+        g.fillStyle(0x4d382b,.95).fillEllipse(x,cy+21,126,39);g.fillStyle(0x8b654b,1).fillEllipse(x,cy+14,126,39);g.lineStyle(1,0xc5a782,.7).strokeEllipse(x,cy+14,119,34);g.fillStyle(0xc7b69a,1).fillEllipse(x,cy+14,84,26);
         const food=style==='garden'?0x91b97e:style==='dessert'?0xd59caa:0xe3ad7d;
         for(const dx of (date.solo?[0]:[-30,30])){
           g.fillStyle(0xffecd2,1).fillEllipse(x+dx,cy+12,27,17);g.fillStyle(food,1).fillEllipse(x+dx,cy+12,17,10);g.fillStyle(0x76966b,1).fillEllipse(x+dx-5,cy+10,5,4);g.fillStyle(0xf3d79d,1).fillCircle(x+dx+5,cy+13,3);
