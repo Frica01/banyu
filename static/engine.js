@@ -479,7 +479,7 @@ export function createGame(readState, options = {}) {
       const reduced=this.reducedMotion,t=reduced?0:Math.max(0,now-(date.effect?.at||date.started));
       if(date.key==='cinema'){
         // Original, looping landscape vignettes. No external video or streaming requests.
-        const sx=x-80,sy=cy-131,w=160,h=82;
+        const sx=x-80,sy=cy-166,w=160,h=82;
         f.fillStyle(0x927762,.85).fillRoundedRect(x-59,cy-18,118,37,11);f.lineStyle(2,0xe0c6a5,.8).strokeRoundedRect(x-59,cy-18,118,37,11);
         g.fillStyle(0x594c42,.98).fillRoundedRect(sx-5,sy-5,w+10,h+10,6);
         g.fillStyle(style==='stars'?0x30445f:style==='forest'?0xb4cfac:0x9ecad6,1).fillRect(sx,sy,w,h);
