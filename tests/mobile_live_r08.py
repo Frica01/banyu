@@ -121,8 +121,25 @@ def expose_world_target(page,key,kind):
             if find_world_hit(page,key,kind):return
     raise AssertionError(('target not exposed by actual camera controls',key,kind,page.evaluate('banyuDiagnostics()')))
 
+def wait_camera_stable(page):
+    # A zoom reset updates requested zoom/anchor synchronously but the camera
+    # eases toward its new centre across render frames. Select a real screen
+    # target only once the rendered camera and player have stopped changing.
+    page.wait_for_function("""()=>{
+      const d=banyuDiagnostics(),p=d.player,c=d.cameraCenter;
+      if(!c||!p||!d.zoomAllowed){window.__cameraProbe=null;return false;}
+      const v=[...c,d.cameraZoom,p.x,p.y];
+      const old=window.__cameraProbe;
+      const same=old&&v.every((n,i)=>Math.abs(n-old.v[i])<.12);
+      window.__cameraProbe={v,n:same?old.n+1:0};
+      return window.__cameraProbe.n>=8;
+    }""",timeout=10000)
+    page.evaluate("delete window.__cameraProbe")
+
 def tap_world(page,key=None,kind=None,ground=False):
+    wait_camera_stable(page)
     if not ground:expose_world_target(page,key,kind)
+    wait_camera_stable(page)
     hit=find_world_hit(page,key,kind,ground)
     assert hit,('no visible world target',key,kind,ground,page.evaluate('banyuDiagnostics().player'))
     assert page.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('#world')",hit[:2]),('HUD changed before touch',hit)
