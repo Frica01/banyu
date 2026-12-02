@@ -168,6 +168,8 @@ def run(browser,label,w,h,touch):
         page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed&&banyuDiagnostics().cameraZoom>0",timeout=60000)
         original=page.evaluate("banyuDiagnostics().cameraZoom")
         assert page.locator('#storyOpen').is_visible() and page.locator('#storyTracker').is_visible()
+        assert page.locator('#storyTrackHint').is_visible() and page.locator('#storyTrackHint').inner_text()
+        page.screenshot(path=str(OUT/f'rebirth-final-first-minute-{label}.png'))
         page.locator('#storyOpen').click();assert page.locator('#storyDialog').is_visible()
         assert page.locator('#storySteps .story-step').count()==6
         action=page.locator('#storyClaim') if page.locator('#storyClaim').is_visible() else page.locator('#storyGo')
@@ -183,6 +185,7 @@ def run(browser,label,w,h,touch):
         page.wait_for_function("document.querySelector('#storyProgress').value===1&&document.querySelector('#storySteps .story-step[data-status=current] strong')?.textContent==='海岸的第一份收获'",timeout=10000)
         assert page.locator('#storySteps .story-step[data-status=done]').count()==1
         page.locator('#regionOpen').click();page.locator('#regionDialog').wait_for(state='visible')
+        assert page.locator('#regionDialog > #regionTabs').count()==1
         page.locator('[data-region-tab=prosperity]').click();assert page.locator('#regionContent [data-milestone]').count()==15
         page.locator('[data-milestone=arrival]').get_by_role('button',name='领取 4金币').click()
         page.locator('[data-milestone=arrival][data-claimed=true]').wait_for(state='visible',timeout=10000)
@@ -592,6 +595,7 @@ def run(browser,label,w,h,touch):
         page.screenshot(path=str(OUT/f'rebirth-ii-farm-{label}.png'))
         if not page.locator('#farmOpen').is_visible():page.locator('#moreToggle').click()
         page.locator('#farmOpen').click();assert page.locator('#farmDialog').is_visible()
+        assert page.locator('#farmDialog > #farmTabs').count()==1
         page.locator('#farmContent [data-farm=chicken]').get_by_role('button',name='自动前往').click()
         page.wait_for_function("(()=>{const p=banyuDiagnostics().player;return p.scene==='coastfarm'&&Math.hypot(p.x-350,p.y-320)<=55&&document.querySelector('#tapStop').hidden})()",timeout=30000)
         if not page.locator('#farmOpen').is_visible():page.locator('#moreToggle').click()

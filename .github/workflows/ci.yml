@@ -86,3 +86,22 @@ jobs:
           name: mobile-live-screenshots
           path: screenshots/v64rebirth/
           if-no-files-found: warn
+
+  journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Fresh player full story and growth journey
+        run: python tests/journey_final.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rebirth-final-journey
+          path: screenshots/v64rebirth/
+          if-no-files-found: warn

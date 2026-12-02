@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-vi';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -436,6 +436,7 @@ function renderStatus() {
   const two = connected && players.length === 2;
   const solo=soloPlay(),explorers=two||solo&&connected;
   document.body.classList.toggle('solo-play',solo);
+  document.body.classList.toggle('newcomer-rf',!combat&&!state.party&&!!state.story_rebirth&&state.story_rebirth.done<3);
   $('#invite').hidden=$('#legacy').hidden=$('#mapPartner').hidden=$('#memory60Dates').hidden=solo;
   $('#homeTogether59').hidden=$('#indoorTogether59').hidden=solo;
   $('#garden44Open').textContent=solo?'我的花园':'共同花园';
@@ -1817,7 +1818,7 @@ let areaExpanded=!touchControls.matches,areaScene='',areaDate64='';
 function renderAreaPanel(scene){
  const safe=['home','interior','bedroom','kitchen60','town','forest','mountain','park','cave','yard60','coastfarm','bamboo','lostruins','hiddenbay'].includes(scene)&&!state?.combat&&!state?.party;
  const dateKey=quiet64&&state?.dates57?.active?.id||'';
- if(areaScene!==scene||areaDate64!==dateKey){areaScene=scene;areaDate64=dateKey;areaExpanded=!dateKey&&(!touchControls.matches||(soloPlay()&&scene==='park'));}
+ if(areaScene!==scene||areaDate64!==dateKey){areaScene=scene;areaDate64=dateKey;areaExpanded=!dateKey&&((!touchControls.matches&&!(scene==='home'&&state?.story_rebirth?.done<3))||(soloPlay()&&scene==='park'));}
  document.body.classList.toggle('quiet-date64',!!dateKey);
  const button=$('#areaToggle');button.hidden=!safe;button.textContent=areaExpanded?'收起区域':scene==='interior'?'小屋菜单':'区域';button.setAttribute('aria-expanded',String(areaExpanded));document.body.classList.toggle('area-collapsed',safe&&!areaExpanded);
 }
@@ -2199,6 +2200,7 @@ for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
  for(const child of [...d.childNodes])if(child!==form)scroll.append(child);
  heading.append(title,form);d.append(heading,scroll);d.classList.add('dialog-shell-r11');
  if(d.id==='storyDialog'){d.append($('#storyActions'));sourceTitle?.setAttribute('class','story-source-title');}
+ if(d.id==='regionDialog'||d.id==='farmDialog'){const tabs=d.querySelector('nav');if(tabs){tabs.classList.add('fixed-journey-tabs');d.insertBefore(tabs,scroll);}}
  // Unified document touch handler covers this scrollport and nested lists.
 }
 // Re-evaluate logical geometry before an open dialog can receive focus.
@@ -2213,6 +2215,11 @@ addEventListener('resize',syncExpeditionChoices);
 
 // A single visible, optional chapter tracker, independent of the daily leisure menu.
 let storySignature='';
+const storyInteractions={fish:['fish','action','海边垂钓，咬钩后收竿'],fisher:['fisher','npc','找阿潮交付一条鲜鱼'],forest:['survey','navigation','调查中央路标'],clue:['clue','secret','调查古树刻痕'],falls:['falls','secret','寻找山涧瀑布'],lighthouse:['light','coastfarm','调查旧灯塔'],market:['vendor','npc','听小满的故事'],forest_letter:['walker','npc','听小岚的故事'],mountain_promise:['guide','npc','听山野向导的故事'],crystal:['cave_ore','ecology','采集洞窟矿晶']};
+function activeStory(){const s=state?.story_rebirth;if(s?.current)return {q:s.current,ready:s.ready,chapter:1};const second=state?.region_journey?.chapter;return second?.unlocked&&second.current?{q:second.current,ready:second.ready,chapter:2}:null;}
+function storyContextTarget(q){const rule=storyInteractions[q?.id];if(!rule||me()?.scene!==q.scene||state?.navigation?.busy||state?.bond)return null;return tapTargets().find(v=>v.key===rule[0]&&v.type===rule[1]&&nearLife(...v.point,v.range))||null;}
+function storyButtonLabel(q,place){return place.key==='fish'?actionLabel(place,state.world,me(),now()):place.type==='npc'?'交谈':place.type==='ecology'?'采集':'调查';}
+function storyTrackerAction(){const current=activeStory();if(!current)return;const {q,ready,chapter}=current;if(ready){if(chapter===1)storyClaim();else send({type:'region_journey',action:'chapter_claim',target:q.id});return;}const place=storyContextTarget(q);if(place){interact(place);return;}if(chapter===1)storyGo();else regionNavigate(q);}
 function renderStoryRebirth(){
  const s=state?.story_rebirth,chapter=state?.region_journey?.chapter,next=!s?.current&&chapter?.unlocked?chapter.current:null,q=s?.current||next,blocked=!connected||!s||!!(state?.combat||state?.party||state?.activity||state?.race||state?.invite||state?.dates57?.active);
  $('#storyOpen').hidden=blocked;
@@ -2220,10 +2227,14 @@ function renderStoryRebirth(){
  if(!s)return;
  $('#storyTrackChapter').textContent=next?chapter.title+' · '+chapter.done+'/'+chapter.total:s.chapter+' · '+s.done+'/'+s.total;
  $('#storyTrackTitle').textContent=q?.title||'第一卷已完成';
- $('#storyTrackAction').textContent=(next?chapter.ready:s.ready)?'记录':'前往';
+ const ready=next?chapter.ready:s.ready,place=q&&!ready?storyContextTarget(q):null,rule=storyInteractions[q?.id];
+ $('#storyTrackHint').textContent=ready?'目标已完成 · 记录领奖':q?.id==='arrival'?'抵达小屋外 · 开启旅程':rule?.[2]||'';
+ $('#storyTrackAction').textContent=ready?'记录':place?storyButtonLabel(q,place):'前往';
+ $('#storyTrackAction').disabled=!!(place?.key==='fish'&&me()?.fishUntil>now())||!!state?.bond;
+ $('#storyTrackAction').title=q?.desc||'';
  $('#storyOpen').setAttribute('aria-label','任务 · '+s.done+'/'+s.total);
  if(!$('#storyDialog').open)return;
- const sig=JSON.stringify([s.done,s.ready,s.current]);
+ const sig=JSON.stringify([s.done,s.ready,s.current,!!(s.current&&storyContextTarget(s.current))]);
  if(storySignature===sig)return;
  storySignature=sig;$('#storyProgress').max=s.total;$('#storyProgress').value=s.done;
  const root=$('#storySteps');root.replaceChildren();
@@ -2233,6 +2244,7 @@ function renderStoryRebirth(){
   const copy=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p');title.textContent=item.title;desc.textContent=i>s.done?'后续旅程 · 敬请探索':item.desc;copy.append(title,desc);row.append(mark,copy);root.append(row);
  }
  $('#storyGo').hidden=!s.current||s.ready;$('#storyClaim').hidden=!s.current||!s.ready;
+ $('#storyGo').textContent=s.current&&storyContextTarget(s.current)?'开始互动':'自动前往';
  $('#storyClaim').textContent=q?'记录完成 · +'+q.reward+'金币':'记录完成';
 }
 function storyClaim(){
@@ -2240,12 +2252,12 @@ function storyClaim(){
 }
 function storyGo(){
  const q=state?.story_rebirth?.current;if(!q)return;
- const run=()=>{if(!connected||state?.story_rebirth?.current?.id!==q.id)return;setNavigation({scene:q.scene,point:q.point,radius:q.radius,label:q.label,npc:q.npc});beginAutoNavigation();};
+ const run=()=>{if(!connected||state?.story_rebirth?.current?.id!==q.id)return;const place=storyContextTarget(q);if(place){interact(place);return;}setNavigation({scene:q.scene,point:q.point,radius:q.radius,label:q.label,npc:q.npc});beginAutoNavigation();};
  const dialog=$('#storyDialog');
  if(dialog.open){dialog.addEventListener('close',run,{once:true});dialog.close();}else run();
 }
 $('#storyOpen').onclick=()=>{if(!connected||all('dialog[open]').length)return;resetInput();storySignature='';$('#storyDialog').showModal();renderStoryRebirth();};
-$('#storyTrackAction').onclick=()=>{const s=state?.story_rebirth,chapter=state?.region_journey?.chapter;if(!s?.current&&chapter?.current){if(chapter.ready)send({type:'region_journey',action:'chapter_claim',target:chapter.current.id});else regionNavigate(chapter.current);return;}return s?.ready?storyClaim():storyGo();};
+$('#storyTrackAction').onclick=storyTrackerAction;
 $('#storyGo').onclick=storyGo;$('#storyClaim').onclick=storyClaim;
 
 // REBIRTH II: location-aware starter farm, existing resident quests remain authoritative.

@@ -1021,3 +1021,13 @@ body.hybrid-layout #regionDialog[open]{width:min(720px,calc(var(--r08-lw,100vw) 
 
 /* REBIRTH VI: growth journal and compact skill meters. */
 #prosperityOpen{min-height:40px;margin-bottom:7px}#regionTabs{flex-wrap:wrap}#regionTabs button{flex:1 1 17%;min-width:58px}.prosperity-heading{grid-column:1/-1}.prosperity-heading progress,.prosperity-skills progress{width:100%;height:7px;accent-color:#c3ae72}.prosperity-skills{display:grid;gap:5px}.prosperity-skills span{font-size:11px;display:block;color:#e4d9bc}.region-card[data-claimed=true]{border-color:#8da9828c}.farm-card-actions{flex-wrap:wrap;justify-content:flex-end}
+
+/* FINAL: keep the first journey leg actionable without covering the map. */
+#storyTrackHint{display:block;color:#c9d5bd;font-size:10px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;margin-top:2px}
+#storyTracker{background:#213a33f5;border:1px solid #a8ba9866;border-left:3px solid #dfc28b;min-height:49px;box-shadow:0 3px 10px #14291e33}
+#storyTrackAction{min-width:48px;flex:none;font-size:12px}
+body.hybrid-layout #storyTracker{width:min(240px,37%);max-width:37%;padding:3px 5px}body.hybrid-layout #storyTrackHint{font-size:10px}body.hybrid-layout #storyTracker strong{font-size:12px;white-space:normal}body.hybrid-layout #storyTracker small{font-size:9px}
+body.hybrid-layout:not(.battle-mobile) :is(#homeStatus,#interiorStatus,#townStatus,#parkStatus,#regionStatus,#annex60Status,#yard60Status,#farmStatus){top:calc(var(--mobile-top-edge,55px) + 69px);max-height:max(42px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 129px))}
+@media(min-width:761px){body.newcomer-rf:not(.hybrid-layout) #expeditions #menu{display:block;min-height:40px}body.newcomer-rf:not(.hybrid-layout) #expeditions:not(.open) #menuBody{display:none}body.newcomer-rf:not(.hybrid-layout) #expeditions.open #menuBody{display:block}body:not(.hybrid-layout) #storyTracker:not([hidden])~#homeStatus{top:119px}}
+#regionDialog>.fixed-journey-tabs,#farmDialog>.fixed-journey-tabs{flex:0 0 auto;margin:0;padding:6px 10px;border-bottom:1px solid #a9bca24a;background:#243e35;gap:5px}#regionDialog>.fixed-journey-tabs button,#farmDialog>.fixed-journey-tabs button{min-height:40px;padding-inline:5px;min-width:0;white-space:nowrap}
+#regionDialog .region-card,#farmDialog .farm-card{background:#a8bc9b0b;border-color:#a8ba9a4d}#regionDialog .region-card strong{font-size:14px;letter-spacing:.02em}#regionDialog .region-card p{font-size:12px}#storyOpen,#storyTrackAction,#storyActions button{background:#d8bf89!important;color:#263b32!important;box-shadow:none}

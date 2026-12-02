@@ -23,7 +23,7 @@ def ready(w,p,index):
     if not 0<=index<len(STEPS):return False
     if index==0:return bool(p and life.scene(p)=='home' and math.hypot(p['x']-360,p['y']-310)<=85)
     ecology=w.get('ecology48',{});quests=ecology.get('quests',{})
-    if index==1:return w.get('life',{}).get('fish',0)>=1 or quests.get('fisher')=='done'
+    if index==1:return w.get('life',{}).get('fish',0)>=1 or quests.get('fisher')=='done' or 'lakefish' in w.get('collection58',{}).get('owned',{})
     if index==2:return quests.get('fisher')=='done'
     if index==3:return '森林古道地图' in w.get('discoveries',[])
     return ('clue' if index==4 else 'falls') in w.get('secrets41',{}).get('found',[])
