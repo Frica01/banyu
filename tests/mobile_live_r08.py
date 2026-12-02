@@ -93,7 +93,8 @@ def expose_world_target(page,key,kind):
         if find_world_hit(page,key,kind):return
     for _ in range(3):
         minus=page.locator('#zoomMinusR08')
-        if not minus.is_enabled():break
+        # Native button state: avoid Playwright's erroneous aria-readonly query.
+        if minus.evaluate('el=>{if(!(el instanceof HTMLButtonElement))throw Error("expected zoom button");return el.disabled}'):break
         minus.click()
         if find_world_hit(page,key,kind):return
     for zoom_in in (False,True):
