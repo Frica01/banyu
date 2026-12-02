@@ -1,6 +1,6 @@
-import {createGame} from './engine.js?v=60.8-solo3';
+import {createGame} from './engine.js?v=60.8-bike1';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -18,7 +18,7 @@ const roles = {
 };
 const buffNames={regen:'回春',barrier:'护盾',guard:'减伤',power:'鼓舞',haste:'迅捷',taunt:'嘲讽'};
 const partyNames={kitchen:'双人餐厅',race:'环岛竞速',arena:'宝石竞技',puzzle:'默契遗迹'};
-const inviteNames={date_sunset:"去海边看日落",date_garden:"去花园赏花",date_stars:"去山顶观星",date_picnic:"一起林间野餐",date_fishing:"一起湖边垂钓",party_kitchen:'双人餐厅',party_race:'环岛竞速',party_arena:'宝石竞技',party_puzzle:'默契遗迹',hug:'拥抱',hand:'牵手',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱',ride:'双人乘车',sail:'双人出海',dungeon:'地下遗迹',defense:'守卫水晶',leave:'结束远征'};
+const inviteNames={date_sunset:"去海边看日落",date_garden:"去花园赏花",date_stars:"去山顶观星",date_picnic:"一起林间野餐",date_fishing:"一起湖边垂钓",party_kitchen:'双人餐厅',party_race:'环岛竞速',party_arena:'宝石竞技',party_puzzle:'默契遗迹',hug:'拥抱',hand:'牵手',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱',ride:'一起骑自行车',sail:'双人出海',dungeon:'地下遗迹',defense:'守卫水晶',leave:'结束远征'};
 const audio = new Map();
 let ambientEnabled=localStorage.getItem('banyu-ambient')==='on',ambientTrack=null,ambientKey='',ambientBlocked='',ambientFades=new Map();
 const guidePreference = 'banyu-guide-seen';
@@ -407,6 +407,12 @@ function renderStatus() {
   $('#expeditionHint').textContent = solo?'个人远征 · 难度已适配，可随时结束':two ? (state.activity || state.race ? '先结束当前挑战' : '') : '等待另一位旅人上线';
   $('#expeditionHint').hidden = !$('#expeditionHint').textContent;
   for (const button of all('[data-home]')) button.disabled = !two || !!combat || partner?.scene!==me()?.scene || ((atSea||onIsland)||button.dataset.home==='ride'&&current!=='home');
+  const riding=bond?.mode==='ride',bikeArea=['home','town','forest','mountain'].includes(current);
+  $('#bikeStart').disabled=!connected||!bikeArea||!!combat||!!state.party||!!state.invite||!!state.dates57?.active||!!bond||(!solo&&(!partner||partner.scene!==current||Math.hypot(partner.x-me().x,partner.y-me().y)>85));
+  $('#bikeStart').textContent=solo?'独自骑行':'邀请骑行';$('#bikeHUD').hidden=!riding;$('#bikeSwap').hidden=!riding||solo||bond.leader!==id;
+  $('#bikeInfo').textContent=riding?(solo?'自在骑行':bond.leader===id?'你在骑行':'伙伴骑行'):'';
+  $('#bikeSave').disabled=!connected||!!combat||!!state.invite||!!state.party||!!state.dates57?.active||!!bond&&(!riding||bond.leader!==id);
+  const bikeKey=JSON.stringify([room,world.bike64]);if($('#bikeStyle').dataset.key!==bikeKey){$('#bikeStyle').dataset.key=bikeKey;$('#bikeColor').value=world.bike64?.color||'mint';$('#bikeBasket').checked=world.bike64?.basket??true;}
   $('#stopBond').hidden = !bond?.mode;
   for (const button of all('[data-home]:not(#stopBond)')) {
     const verb = {hug:'拥抱',hand:'牵手',ride:'乘车'}[button.dataset.home];
@@ -606,6 +612,7 @@ function tapTargets(){
 }
 function tapActor(){return state?.combat?.actors?.[String(id)]||me();}
 function tapScene(){return state?.combat?`${state.combat.mode}:${state.combat.adventure?.index??0}`:me()?.scene||'home';}
+function bikeRouteOffset(){return state?.bond?.mode==='ride'?(state.bond.offset||false):state?.bond?.mode==='sail';}
 function tapGeometry(){if(state?.combat)return {bounds:[65,85,935,555],circles:(state.combat.obstacles||[]).map(o=>[o.x,o.y,o.radius+17])};return state?.navigation?.geometry?.[me()?.scene||'home'];}
 function tapHit(pt){
   const targets=tapTargets(),sc=game.scene.getScenes(true)[0],py=pt.y*.72;
@@ -629,7 +636,7 @@ function startTap(pt,target=null){
   stopStick();
   clearTap();const a=tapActor();if(!a)return;
   if(['sail','ride'].includes(state.bond?.mode)&&state.bond.leader!==id){if(target&&Math.hypot(a.x-target.point[0],a.y-target.point[1])<=target.range){interact(target);return;}notice('当前由伙伴带路');return;}
-  const g=tapGeometry(),boat=['sail','ride'].includes(state.bond?.mode),start=[a.x,a.y],point=target?.point||[pt.x,pt.y];
+  const g=tapGeometry(),boat=bikeRouteOffset(),start=[a.x,a.y],point=target?.point||[pt.x,pt.y];
   if(target&&Math.hypot(a.x-point[0],a.y-point[1])<=target.range-8){interact(target);return;}
   const route=chooseTapPath(g,start,point,target,boat);if(!route){notice('这里暂时无法到达');return;}
   tapGoal={...route,target,scene:tapScene(),index:1,last:[a.x,a.y],progress:performance.now(),created:performance.now(),replan:performance.now(),geometry:JSON.stringify(g)};$('#tapStop').hidden=false;
@@ -640,7 +647,7 @@ function tapMovement(){
   if(goal.target){const target=tapTargets().find(q=>sameTarget(q,goal.target)||(q.type==='companion'&&q.player===goal.target.player));if(!target){clearTap();notice('交互目标已变化');return [0,0];}
     if(Math.hypot(a.x-target.point[0],a.y-target.point[1])<=target.range-8){clearTap();interact(target);return [0,0];}
     if(Math.hypot(target.point[0]-goal.target.point[0],target.point[1]-goal.target.point[1])>30&&t-goal.replan>550){startTap({x:target.point[0],y:target.point[1]},target);return [0,0];}}
-  const g=tapGeometry(),boat=['sail','ride'].includes(state.bond?.mode),pos=[a.x,a.y];
+  const g=tapGeometry(),boat=bikeRouteOffset(),pos=[a.x,a.y];
   if(Math.hypot(a.x-goal.last[0],a.y-goal.last[1])>3){goal.last=pos;goal.progress=t;}
   // Replan if the shared geometry changes or authoritative movement has stopped.
   if(t-goal.replan>600&&(goal.geometry!==JSON.stringify(g)||t-goal.progress>1000)){
@@ -813,6 +820,7 @@ function inviteCommand(type,extra={}){if(state?.invite)send({type,id:state.invit
 $('#inviteDialog').addEventListener('cancel',e=>e.preventDefault());
 $('#inviteAccept').onclick=()=>inviteCommand('invite_accept');$('#inviteReject').onclick=()=>inviteCommand('invite_reject');$('#inviteCancel').onclick=()=>inviteCommand('invite_cancel');$('#inviteReady').onclick=()=>inviteCommand('invite_ready');$('#roleChoice').onchange=e=>inviteCommand('invite_role',{role:e.target.value});
 
+$('#bikeStart').onclick=()=>send({type:'interaction',action:'ride'});$('#bikeStop').onclick=()=>{clearTap();stopStick();send({type:'interaction',action:'stop'});};$('#bikeSwap').onclick=()=>{clearTap();stopStick();send({type:'interaction',action:'ride_swap'});};$('#bikeSave').onclick=()=>send({type:'interaction',action:'ride_style',color:$('#bikeColor').value,basket:$('#bikeBasket').checked});
 for (const button of all('[data-home]')) button.onclick = () => send({type:'interaction', action:button.dataset.home});
 $('#sound').setAttribute('aria-pressed', String(sound));
 $('#sound').onclick = () => {
@@ -1210,7 +1218,7 @@ $('#navWalk').onclick=()=>{const step=navStep();if(!connected||!step?.point||sta
  const kinds={walk:'navigation',survey:'navigation',sail:'town',dock:'town',land:'town',embark:'town'};const keys={walk:step.to,survey:'survey',sail:'townSail',dock:'seaDock',land:'islandLand',embark:'islandReturn'};
  const target=tapTargets().find(q=>q.type===kinds[step.kind]&&q.key===keys[step.kind]&&Math.hypot(q.point[0]-step.point[0],q.point[1]-step.point[1])<5);
  // Moving towards a paired action is allowed; actually inviting/boarding requires explicit interaction.
- if(target&&['walk','survey'].includes(step.kind))startTap({x:step.point[0],y:step.point[1]},target);else if(target){const p=me(),g=tapGeometry(),boat=state.bond?.mode==='sail',route=chooseTapPath(g,[p.x,p.y],step.point,target,boat);if(route){if(Math.hypot(p.x-route.end[0],p.y-route.end[1])<8)notice('已靠近 '+target.label+'，请点击对应交互，双人行动需要伙伴配合。');else startTap({x:route.end[0],y:route.end[1]});}else notice('暂时无法到达该入口');}else startTap({x:step.point[0],y:step.point[1]});};
+ if(target&&['walk','survey'].includes(step.kind))startTap({x:step.point[0],y:step.point[1]},target);else if(target){const p=me(),g=tapGeometry(),boat=bikeRouteOffset(),route=chooseTapPath(g,[p.x,p.y],step.point,target,boat);if(route){if(Math.hypot(p.x-route.end[0],p.y-route.end[1])<8)notice('已靠近 '+target.label+'，请点击对应交互，双人行动需要伙伴配合。');else startTap({x:route.end[0],y:route.end[1]});}else notice('暂时无法到达该入口');}else startTap({x:step.point[0],y:step.point[1]});};
 $('#worldMap').onclick=openMap;$('#navCancel').onclick=()=>{navGoal=null;renderNavigation();};$('#mapHome').onclick=()=>setNavigation('home');$('#mapPartner').onclick=()=>setNavigation('partner');$('#mapJournal').onclick=()=>{$('#mapDialog').close();openLife('journal');};$('#surveyRegion').onclick=()=>send({type:'navigation',action:'survey'});$('#mapDialog').addEventListener('close',resetInput);
 
 $('#islandGuide').onclick=()=>{navGoal='home';renderNavigation();};
