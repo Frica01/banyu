@@ -497,8 +497,13 @@ async def play(ws:WebSocket,code:str):
                 elif kind=='atmosphere':
                     msg=atmosphere.handle(r,p,m,t,walkable)
                 elif kind=='region_journey':
-                    if t<p.get('region_journey_at',0):continue
-                    p['region_journey_at']=t+.25
+                    action=m.get('action')
+                    if not isinstance(action,str) or action not in ('hear','accept','complete','chapter_claim','region_claim'):continue
+                    limits=p.setdefault('region_journey_limits',{})
+                    if t<limits.get(action,0):
+                        await asyncio.wait_for(ws.send_json({'type':'region_journey_result','ok':False,'message':'请稍后再试'}),.35)
+                        continue
+                    limits[action]=t+.25
                     updated,msg=region_journey.handle(r,p,m,t)
                     if updated:save(r)
                     await asyncio.wait_for(ws.send_json({'type':'region_journey_result','ok':updated,'message':msg}),.35)
