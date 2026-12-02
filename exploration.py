@@ -112,7 +112,7 @@ def walkable(r,x,y):
 
 
 def both(r,scene,point,radius=85):
-    return len(r['players'])==2 and all(life.scene(q)==scene and town.close(q,point,radius) for q in r['players'].values())
+    return len(r['players'])==life.required_players(r) and all(life.scene(q)==scene and town.close(q,point,radius) for q in r['players'].values())
 
 
 def cleanup_fishing(r,t):
