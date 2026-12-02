@@ -13,7 +13,7 @@ def pieces(w,scene):return w.get('interior',[]) if scene=='interior' else house6
 def note(w,p,title,t):
     from exploration import record
     from homecoming import partner_note
-    record(w,'home',title,t,scene=life.scene(p));partner_note(w,p,'home',title,t)
+    record(w,'home',title,t,scene=life.scene(p),player=p['id']);partner_note(w,p,'home',title,t)
 def stores(w,needs):return {k:w.setdefault('town',{}) if k in ('tomatoes','wheat') else life.data(w) for k in needs}
 
 def handle(r,p,m,t):
@@ -69,6 +69,7 @@ def handle(r,p,m,t):
                 result=life.furniture_pose(r,p,f,t)
                 if (p.get('lifePose') or {}).get('kind')!='eat':return False,result
             life.mark_pose(p,'eat',t,6,slot=slot,item=f['item']);p['lifePose']['recipe']=meal['recipe'];meal['eaten'].append(p['id']);msg='享用了'+RECIPES[meal['recipe']][0]
+            note(w,p,msg,t)
             if len(meal['eaten'])==2:
                 msg='两个人都享用了'+RECIPES[meal['recipe']][0];f.pop('supper60');note(w,p,msg,t)
         else:
@@ -78,6 +79,10 @@ def handle(r,p,m,t):
             if old.get('slot')!=slot or old.get('scene')!=s or old.get('kind') not in ('sit','read','rain','sleep'):
                 result=life.furniture_pose(r,p,f,t)
                 if (p.get('lifePose') or {}).get('kind')!='sit':return False,result
-            life.mark_pose(p,a,t,slot=slot,item=f['item']);return True,{'read':'坐下来读书','rain':'坐下来听窗外的声音','sleep':'道一声晚安，休息一会儿'}[a]
+            life.mark_pose(p,a,t,slot=slot,item=f['item']);msg={'read':'坐下来读书','rain':'坐下来听窗外的声音','sleep':'道一声晚安，休息一会儿'}[a]
+            if old.get('kind')!=a or old.get('slot')!=slot or old.get('scene')!=s:
+                from exploration import record
+                record(w,'home',msg,t,scene=s,player=p['id'])
+            return True,msg
     else:return False,'未知生活操作'
     d['revision']+=1;return True,msg

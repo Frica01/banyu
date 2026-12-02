@@ -21,6 +21,7 @@ import yard60
 import appearance60
 import pets60
 import hearth60
+import memories60
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -88,7 +89,7 @@ def room(code):
     fresh=code not in rooms
     if fresh: rooms[code]={'code':code,'world':migrate(load(code)),'players':{},'sockets':{},'lock':asyncio.Lock(),'race':None,'activity':None,'bond':None}
     life.data(rooms[code]['world']);life.home_data(rooms[code]['world']);life.flower_data(rooms[code]['world']);life.design_data(rooms[code]['world']);town.data(rooms[code]['world']);exploration.data(rooms[code]['world']);exploration.pet_data(rooms[code]['world']);party.data(rooms[code]['world'])
-    if fresh:collections58.sync(rooms[code]['world']);together59.data(rooms[code]['world']);house60.data(rooms[code]['world']);decor60.data(rooms[code]['world']);yard60.data(rooms[code]['world']);pets60.data(rooms[code]['world']);hearth60.data(rooms[code]['world'])
+    if fresh:collections58.sync(rooms[code]['world']);together59.data(rooms[code]['world']);house60.data(rooms[code]['world']);decor60.data(rooms[code]['world']);yard60.data(rooms[code]['world']);pets60.data(rooms[code]['world']);hearth60.data(rooms[code]['world']);memories60.data(rooms[code]['world'])
     return rooms[code]
 
 def state(r, viewer=None, timestamp=None):
@@ -97,7 +98,7 @@ def state(r, viewer=None, timestamp=None):
     if activity and activity['kind']=='puzzle':
         activity=dict(activity)
         if viewer==1: activity.pop('symbols',None)
-    return {'type':'state','collections58':collections58.snapshot(r,timestamp),'dates57':dates57.snapshot(r,timestamp,walkable),'homecoming':homecoming.snapshot(r['world'],viewer),'world':{k:v for k,v in r['world'].items() if k not in ('owners','profiles','home56','appearance60')},'players':[{k:v for k,v in p.items() if k not in ('last','cool')} for p in r['players'].values()],'race':r['race'],'activity':activity,'bond':r.get('bond'),'combat':r.get('combat'),'invite':r.get('invite'),'party':r.get('party'),'navigation':navigation.snapshot(r),'secrets':navigation.secret_snapshot(r,timestamp),'atmosphere':atmosphere.snapshot(r,timestamp),'now':timestamp,'exploration':{'voyage':r.get('voyage33'),'fishing':r.get('fishing33',{}),'event':exploration.event(timestamp)}}
+    return {'type':'state','memory60':memories60.summary(r['world']),'collections58':collections58.snapshot(r,timestamp),'dates57':dates57.snapshot(r,timestamp,walkable),'homecoming':homecoming.snapshot(r['world'],viewer),'world':{k:v for k,v in r['world'].items() if k not in ('owners','profiles','home56','appearance60','memories60')},'players':[{k:v for k,v in p.items() if k not in ('last','cool')} for p in r['players'].values()],'race':r['race'],'activity':activity,'bond':r.get('bond'),'combat':r.get('combat'),'invite':r.get('invite'),'party':r.get('party'),'navigation':navigation.snapshot(r),'secrets':navigation.secret_snapshot(r,timestamp),'atmosphere':atmosphere.snapshot(r,timestamp),'now':timestamp,'exploration':{'voyage':r.get('voyage33'),'fishing':r.get('fishing33',{}),'event':exploration.event(timestamp)}}
 
 async def broadcast(r):
     timestamp=time.time();r['last_broadcast']=timestamp
@@ -338,6 +339,20 @@ async def play(ws:WebSocket,code:str):
                     result=combat.input_action(r,p,m,t)
                     if result and kind in ('combat_upgrade_gear','combat_equip','combat_unequip','combat_salvage','combat_talent'):
                         changed=True;msg={'combat_upgrade_gear':'装备强化成功','combat_equip':'已穿戴装备','combat_unequip':'已卸下装备','combat_salvage':'已分解装备','combat_talent':'已选择职业流派'}[kind]
+                elif kind=='memory60':
+                    request=m.get('request');request=request if type(request) is int else None
+                    if m.get('action')=='list':
+                        result=memories60.view(w,p['id'],m,t)
+                        await asyncio.wait_for(ws.send_json({'type':'memory60_page','request':request,'data':result}),.35)
+                    else:
+                        if t<p.get('memory60_at',0):updated,result=False,'请稍后再试'
+                        else:
+                            p['memory60_at']=t+.15
+                            updated,result=memories60.handle(r,p,m,t)
+                        if updated:save(r)
+                        await asyncio.wait_for(ws.send_json({'type':'memory60_result','request':request,'ok':updated,'message':result}),.35)
+                        if updated:await broadcast(r)
+                    continue
                 elif kind=='hearth60':
                     updated,result=hearth60.handle(r,p,m,t)
                     if updated:save(r)

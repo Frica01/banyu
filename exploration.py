@@ -52,6 +52,7 @@ def pet_action(r,p,m,t):
         r['pet_play_until']=t+5;p['emote']='♥';p['emoteUntil']=t+3
         from together59 import complete
         complete(w,p,'pet',t)
+        record(w,'pet',('陪' if a=='pet_play' else '轻轻摸了摸')+ld['pet_name']+('玩了一会儿' if a=='pet_play' else ''),t,player=p['id'],scene=life.scene(p))
         return '一起玩耍 · 留下一点温暖' if a=='pet_play' else '轻轻摸了摸小伙伴'
     if not home:return '请回小屋的宠物角'
     if a in ('pet_personality','pet_nest'):
@@ -71,7 +72,10 @@ def pet_action(r,p,m,t):
     return '未知宠物操作'
 
 def record(w,kind,title,t,**extra):
-    d=data(w);d['journal'].append(dict(kind=kind,title=title,at=int(t),**extra));d['journal']=d['journal'][-80:]
+    d=data(w);entry=dict(kind=kind,title=title,at=int(t),**extra)
+    from memories60 import record as archive_record
+    archive_record(w,entry)
+    d['journal'].append(entry);d['journal']=d['journal'][-80:]
 
 
 def event(t):

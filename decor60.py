@@ -69,6 +69,6 @@ def handle(r,p,m,t):
     else:return False,'未知装修操作'
     if key=='interior':
         from exploration import record
-        record(w,'home',title,t,scene=key)
+        record(w,'home',title,t,scene=key,player=p['id'])
         return True,life.design_change(w,p,title,t)
     q['revision']+=1;return house60.changed(w,p,house60.ROOMS[key]+' · '+title,t)

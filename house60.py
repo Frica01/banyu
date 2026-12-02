@@ -56,7 +56,7 @@ def valid_layout(r,key,new,candidate):
 def changed(w,p,title,t):
     from homecoming import partner_note
     from exploration import record
-    partner_note(w,p,'home',title,t);record(w,'home',title,t,scene=life.scene(p))
+    partner_note(w,p,'home',title,t);record(w,'home',title,t,scene=life.scene(p),player=p['id'])
     return True,title
 
 

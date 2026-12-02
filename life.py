@@ -22,7 +22,7 @@ def flower_data(w):
 def flower_note(w,p,title,t):
     d=flower_data(w);d['changes']=(d['changes']+[{'by':p['id'],'title':title,'at':int(t)}])[-16:]
     from exploration import record
-    record(w,'home',title,t)
+    record(w,'home',title,t,player=p['id'],scene=scene(p))
     from homecoming import partner_note
     partner_note(w,p,'flower',title,t)
     return title
@@ -227,6 +227,8 @@ def home_action(r,p,m,t):
         d['flowers'][key]={'kind':flower,'ready':t+FLOWER_SECONDS[flower]};mark_pose(p,'gather',t,1.3)
         from homecoming import partner_note
         partner_note(w,p,'flower','伙伴种下了'+FLOWERS[flower],t)
+        from exploration import record
+        record(w,'home','种下'+FLOWERS[flower],t,player=p['id'],scene=scene(p))
         return '种下'+FLOWERS[flower]+' · 离线也会生长'
     if a=='display':
         item=m.get('item');shelves=[f for f in w['interior'] if f['item']=='bookshelf' and close(p,furniture_position(f),100)]

@@ -21,7 +21,7 @@ def rooms(w):
 def note(w,p,title,t):
     from homecoming import partner_note
     partner_note(w,p,'pet',title,t)
-    exploration.record(w,'pet',title,t,scene=life.scene(p))
+    exploration.record(w,'pet',title,t,scene=life.scene(p),player=p['id'])
 
 
 def handle(r,p,m,t):
@@ -50,6 +50,7 @@ def handle(r,p,m,t):
             from together59 import complete
             complete(w,p,'pet',t)
             n=f['affection'];title='陪'+f['name']+'玩了一会儿' if a=='play' else '轻轻摸了摸'+f['name']
+            exploration.record(w,'pet',title,t,scene=scene,player=p['id'])
             if n in (3,10,30):
                 f['milestones'].append({'count':n,'at':int(t),'by':p['id']});note(w,p,f['name']+'留下了第'+str(n)+'次陪伴纪念',t)
             if not f['gift'] and (n==3 or n%10==0):

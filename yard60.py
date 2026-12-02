@@ -25,7 +25,7 @@ def walkable(w,x,y):
 def note(w,p,title,t):
     from homecoming import partner_note
     from exploration import record
-    partner_note(w,p,'home',title,t);record(w,'home',title,t,scene=SCENE)
+    partner_note(w,p,'home',title,t);record(w,'home',title,t,scene=SCENE,player=p['id'])
     return True,title
 
 def seated(p):

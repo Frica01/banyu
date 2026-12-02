@@ -1,6 +1,6 @@
 # 伴屿 · 开发与维护文档
 
-> 当前版本：6.0 Alpha 6 · 人间烟火。基线：6.0 Alpha 5。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+> 当前版本：6.0 Alpha 7 · 岁月有痕。基线：6.0 Alpha 6。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
 
 ## 1. 产品与实现约束
 
@@ -13,6 +13,7 @@
 
 | 路径 | 职责 |
 | --- | --- |
+| `memories60.py` | A7时间轴归档、纪念册、封存信、分页及按身份读取 |
 | `hearth60.py` | A6共享料理、餐桌双份、生活姿势、距离与修订校验 |
 | `tools/art60a6.py` | 原创程序绘制8张料理WebP和5个合成生活OGG |
 | `appearance60.py` | 个人穿搭配置、白名单、修订号、旧造型与持久化 |
@@ -424,3 +425,20 @@ A6 日常与旧 `life.RECIPES`（远征餐盒）共用真实食材来源，但�
 ### 15.4 测试及后续边界
 
 实际结果见 `TEST-REPORT.md`。`test_hearth60.py` 8个测试；`network60a6.py` 真实双WebSocket、旧档种子与重启；`render60a6.py` 离线状态驱动实际Phaser桌面和手机横屏，验证食谱界面、发包、桌面料理、阅读/晚安等；`audio_rc7.test.mjs` 更新室内雨声路由测试。美术均为程序合成，动作沿用5.9/6.0A4模板+小道具，不是手绘厨房动画。没有实际洗切物理、躺卧、睡衣、自由配方、跨房间端菜或个体饥饿；未进行真实手机、Windows Docker、实际浏览器端到端联机或长期经济/全战斗验收。Alpha 7 将使用真实生活事件扩展共同时间轴和纪念功能，不应伪造故事或强制每日完成。
+
+
+## 6.0 Alpha 7 · 岁月有痕（维护增量）
+
+### 数据与迁移
+
+`memories60.data(w)` 在首次读档时初始化 `world.memories60 = {revision, next, timeline, album, letters, cover, full}`。`timeline` 为 `{id: int, source: {kind,title,at,...}, card?: 约会卡深拷贝}`；`next` 单调递增，删除不复用。旧 `exploration.journal` 最近80条和旧 `dates57.album` 仍存在的卡按时间导入，约会ID关联去重；不存在的旧事件不补造。`exploration.record` 在原滚动日志写入前调用归档，保留原逻辑。成功动作才记录；A7额外接入旧花园种植、宠物互动、各人用餐及改变阅读/听雨/晚安姿势等。已知行为人使用服务端槽位，未知历史作者不补造。约会卡保存当时旧造型或自由搭配快照，不随当前衣橱修改。手写日常 `source` 另存真实场景、昼夜天气、同场景在线名单与住宅家具/庭院件数摘要；同场景不等于共同完成某活动，文本由玩家撰写，非游戏验证过的陈述。
+
+容量为5000条时间轴、120页共同珍藏、每个寄信槽位100封（含已打开），均不自动淘汰旧条目。时间轴满后自动记录暂停，现有80条旅行日志仍独立滚动；作者可删除自己手写记录及对应收藏。旧自动归档暂无删除/分卷/导出；长期实际使用前应加入可导出的独立归档表或分段存储，并测试容量和SQLite写入性能。保存备份以保留完整历史。`album` 为独立深拷贝，取消收藏不移除原时间轴。三种免费封面 `rose/sea/wood` 属于共同主题。所有业务写入在原 WebSocket 房间锁内，按唯一ID查重，作者/接收人取登录槽位，不信任客户端传来的身份或场景。
+
+### WebSocket 协议与隐私
+
+客户端 `type: memory60, action: list, request, tab, page, group, year`，页码从0起每页20，分类 `all/home/travel/pet`，年度以UTC为准，0表示所有年份（review必须选具体年份）。`memory60_page` 按原request返回 `data`（或null）；`memory60_result` 包含request/ok/message。写操作：`moment(title,text)`、`pin/unpin(id)`、`remove(id,confirm:true)`、`cover(value)`、`letter(title,text,open_at)`、`open(id)`。`open_at` 为秒级UTC epoch，未来且不超过3660天；本机datetime-local转为时间戳，服务端使用真实时间。收件人只能在到时亲手开启，寄信人可看自己的副本，未开启时收件人仅看寄件人/时间/封存状态。信件正文和标题不得加入 `world` 广播、事件、回顾或日志；`state` 只发送 `memory60` revision/count/albumCount/limit/full。所有完整页是当前连接私发。这里不提供端到端加密，SQLite/备份/服务器管理员可读，公网需HTTPS/WSS、保护令牌与数据库。信件无撤回或自动过期，未实现未来开启推送，打开界面或刷新即可查看。不要将私信重新接入 `exploration.record`。
+
+### 前端和维护
+
+`static/index.html` 中 `memory60Dialog`，`static/diorama.js` 尾部 A7 模块使用请求编号、5秒超时、明确刷新、DOM textContent 安全呈现及固定分页。保留旧 `memoryDialog` 并通过纪念日与愿望按钮进入；旧记忆、心情与愿望数据不迁移也不删除。新手账为CSS纸面样式，复用真实约会卡背景及人物素材（不是新增摄影）。缓存版本60.7。新记录扩展优先在成功提交后调用 `exploration.record`，不记录移动帧、不保存无意义的周期状态，不造情感评分。新类别需同步 `GROUPS` 和 JS `memory60Kinds`。详细实测见 `TEST-REPORT.md`，历史A6文档已归档。Alpha8优先长期存储、浏览器端到端与真机性能、联机鲁棒性、统一美术和体验回归；不宣称已全面生产验收。
