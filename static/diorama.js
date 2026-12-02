@@ -2188,6 +2188,7 @@ for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
  const scroll=document.createElement('div');scroll.className='dialog-scroll-r11';scroll.tabIndex=0;
  for(const child of [...d.childNodes])if(child!==form)scroll.append(child);
  heading.append(title,form);d.append(heading,scroll);d.classList.add('dialog-shell-r11');
+ if(d.id==='storyDialog'){d.append($('#storyActions'));sourceTitle?.setAttribute('class','story-source-title');}
  // Unified document touch handler covers this scrollport and nested lists.
 }
 // Re-evaluate logical geometry before an open dialog can receive focus.

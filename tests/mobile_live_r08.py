@@ -153,13 +153,17 @@ def run(browser,label,w,h,touch):
         assert page.locator('#storyOpen').is_visible() and page.locator('#storyTracker').is_visible()
         page.locator('#storyOpen').click();assert page.locator('#storyDialog').is_visible()
         assert page.locator('#storySteps .story-step').count()==6
+        action=page.locator('#storyClaim') if page.locator('#storyClaim').is_visible() else page.locator('#storyGo')
+        bounds=action.bounding_box()
+        assert bounds and bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=w+1 and bounds['y']+bounds['height']<=h+1,(label,'story action outside viewport',bounds)
+        assert page.locator('#storyDialog > #storyActions').count()==1,(label,'story actions not fixed')
         page.screenshot(path=str(OUT/f'rebirth-i-story-{label}.png'))
         if not page.locator('#storyClaim').is_visible():
             page.locator('#storyGo').click()
-            page.wait_for_function('state.story_rebirth?.ready',timeout=30000)
+            page.wait_for_function("document.querySelector('#storyTrackAction').textContent==='记录'",timeout=30000)
             page.locator('#storyOpen').click()
         page.locator('#storyClaim').click()
-        page.wait_for_function("state.story_rebirth?.done===1&&state.story_rebirth?.current?.id==='fish'",timeout=10000)
+        page.wait_for_function("document.querySelector('#storyProgress').value===1&&document.querySelector('#storySteps .story-step[data-status=current] strong')?.textContent==='海岸的第一份收获'",timeout=10000)
         assert page.locator('#storySteps .story-step[data-status=done]').count()==1
         page.locator('#storyDialog .dialog-close-r10 button').click()
         page.wait_for_function('banyuDiagnostics().zoomAllowed')
@@ -515,13 +519,13 @@ def run(browser,label,w,h,touch):
             page.wait_for_function("banyuDiagnostics().player?.scene==='town'&&banyuDiagnostics().zoomAllowed",timeout=60000)
             entries=[json.loads(x) for x in frames[start_frames:] if isinstance(x,str) and '"type":"navigation"' in x and '"action":"enter"' in x]
             assert [x.get('destination') for x in entries]==['home','town'],(label,entries)
-            assert page.evaluate('!navAuto&&!tapGoal'),(label,'auto route did not stop')
+            page.wait_for_function("document.querySelector('#tapStop').hidden&&document.querySelector('#navWalk').textContent==='自动前往'",timeout=5000)
             page.screenshot(path=str(OUT/f'rebirth-i-town-{label}.png'))
             # Starting a new journey then pressing a manual direction must cancel auto without losing the route.
             page.locator('#worldMap').click();page.locator('#worldChart [aria-label="神秘森林"]').click();page.locator('#atlasAuto').click()
-            page.wait_for_function('!!navAuto&&!!tapGoal',timeout=10000)
+            page.wait_for_function("!document.querySelector('#tapStop').hidden&&document.querySelector('#navWalk').textContent==='暂停寻路'",timeout=10000)
             page.keyboard.press('a')
-            page.wait_for_function('!navAuto&&!tapGoal',timeout=5000)
+            page.wait_for_function("document.querySelector('#tapStop').hidden&&document.querySelector('#navWalk').textContent==='自动前往'",timeout=5000)
             page.locator('#navCancel').click()
             page.locator('#worldMap').click()
             page.locator('#mapDestinations .map-destination').filter(has_text='海岸家园').get_by_role('button',name='快旅').click()
@@ -549,7 +553,7 @@ def run(browser,label,w,h,touch):
         page.wait_for_function("!banyuDiagnostics().renderRunning&& !banyuDiagnostics().connection.connected")
         page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().renderRunning&&banyuDiagnostics().connection.connected&&banyuDiagnostics().zoomAllowed",timeout=60000)
-        assert page.evaluate('state.story_rebirth?.done===1'),(label,'story progress lost after reconnect')
+        assert '1/6' in page.locator('#storyOpen').get_attribute('aria-label'),(label,'story progress lost after reconnect')
 
         if touch:
             samples=[]

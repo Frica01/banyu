@@ -965,3 +965,9 @@ body.hybrid-layout #storyDialog[open]{width:min(680px,calc(var(--r08-lw,100vw) -
 @media(min-width:761px){body:not(.hybrid-layout) #storyTracker{top:49px}body:not(.hybrid-layout) #storyTracker:not([hidden])~#homeStatus{top:100px}}
 
 #atlasAuto{background:#ddc38b;color:#293e33;border-color:#f0e1b3;font-weight:700;margin-right:5px;min-height:40px}
+
+/* REBIRTH I actual screenshot feedback: one heading and always-visible chapter action. */
+#storyDialog .story-source-title{position:absolute;width:1px;height:1px;margin:-1px!important;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#storyDialog > #storyActions{flex:0 0 auto;padding:6px 12px;border-top:1px solid #b8b79555;background:#203a32}
+#storyDialog > #storyActions button{min-height:40px}
+#storyDialog .dialog-scroll-r11>p.muted{margin:2px 0 7px;font-size:11px}
