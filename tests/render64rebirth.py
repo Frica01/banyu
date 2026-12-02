@@ -96,7 +96,7 @@ second=fixture['players'][1];fixture['players']=fixture['players'][:1];fixture['
 
 client=client.replace("'/art/v25/'+spot.coverArt+'.webp'","ART[spot.coverArt]")
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swshader'])
+ browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None),args=['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swshader'])
  for label,w,h in [('portrait',390,844),('landscape',844,390),('desktop',1440,900)]:
   page=browser.new_page(viewport={'width':w,'height':h},has_touch=label!='desktop',device_scale_factor=1,reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html);page.add_script_tag(path=str(root/'vendor'/'phaser.min.js'));page.add_script_tag(content='const store=new Map();const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};const ART='+json.dumps(assets)+';'+world+'\n'+engine+'\n'+modes+'\n'+client)
   assert page.evaluate("game===null && $('#world').hidden && $('#assetLoading64').hidden")
@@ -141,6 +141,9 @@ with sync_playwright() as p:
   assert page.locator('#moreToggle').is_visible();assert not page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click();assert page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click()
   page.screenshot(path=str(out/f'classic-{label}.png'))
   assert page.evaluate("rc().land.texture.key.startsWith('room67-interior-')")
+  page.locator('#view476').click();assert page.locator('#view476').get_attribute('aria-pressed')=='true';assert not page.locator('#stats').is_visible();page.screenshot(path=str(out/f'view476-{label}.png'))
+  page.locator('#view476').click();assert page.locator('#stats').is_visible()
+  assert page.evaluate("game.pixelRatio476>0&&game.pixelRatio476<=1.5")
   # Render the four light/weather moods without changing the world clock implementation.
   for hour,phase,weather in [(6.5,'dawn','clear'),(18.5,'dusk','clear'),(22,'night','clear'),(12,'day','rain')]:
    page.evaluate("([hour,phase,weather])=>{Object.assign(state.atmosphere,{hour,phase,weather});renderStatus()}",[hour,phase,weather]);page.wait_for_timeout(120)

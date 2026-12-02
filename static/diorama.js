@@ -1,5 +1,5 @@
-import {createGame} from './engine.js?v=60.8-light475';
-import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
+import {createGame} from './engine.js?v=60.8-poem476';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-poem476';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
 
 const $ = selector => document.querySelector(selector);
@@ -61,7 +61,7 @@ function closeDialogs(){for(const d of all('dialog[open]'))d.close();}
 function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
-  resetInput();closeDialogs();state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
+  resetInput();closeDialogs();setView476(false);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
   retryCount=0;document.body.classList.remove('solo-play','more-open');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
@@ -70,17 +70,23 @@ let heard = new Set();
 
 const now = () => state ? state.now + (performance.now() - stateAt) / 1000 : Date.now() / 1000;
 const me = () => state?.players.find(player => player.id === id);
-const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:touchControls.matches, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
+const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:touchControls.matches, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
 let game=null,gameReady64=false,sceneLoading64=false,sceneLoadingFailed64=false;
-let quiet64=localStorage.getItem('banyu-quiet64')!=='off';
+let quiet64=localStorage.getItem('banyu-quiet64')!=='off',view476=false;
+function setView476(value){
+ view476=!!value;document.body.classList.toggle('view476',view476);
+ const button=$('#view476');button.setAttribute('aria-pressed',String(view476));button.textContent=view476?'退出观景':'观景';
+ if(view476){document.body.classList.remove('more-open');$('#moreToggle').setAttribute('aria-expanded','false');}
+}
+$('#view476').onclick=()=>setView476(!view476);
 function applyQuiet64(){document.body.classList.toggle('quiet64',quiet64);$('#quiet64').setAttribute('aria-pressed',String(quiet64));$('#quiet64').textContent=quiet64?'静享：开':'静享：关';}
 $('#quiet64').onclick=()=>{quiet64=!quiet64;localStorage.setItem('banyu-quiet64',quiet64?'on':'off');applyQuiet64();if(state){areaScene='';renderStatus();}};applyQuiet64();
 // Keep the lobby independent of the full texture atlas. A valid state starts the engine once.
 function ensureGame64(){
  const host=$('#world'),loading=$('#assetLoading64'),wasHidden=host.hidden;host.hidden=false;
- if(game){loading.hidden=gameReady64;if(wasHidden&&gameReady64&&host.clientWidth&&host.clientHeight){const ratio=Math.min(window.devicePixelRatio||1,2);game.scale.resize(Math.round(host.clientWidth*ratio),Math.round(host.clientHeight*ratio));}return game;}
+ if(game){loading.hidden=gameReady64;if(wasHidden&&gameReady64&&host.clientWidth&&host.clientHeight){const scene=game.scene.getScenes(true)[0];scene?.scale?.refresh();window.dispatchEvent(new Event('resize'));}return game;}
  loading.hidden=false;
- game=createGame(readRenderState,{renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;},onSceneLoading:(value,failed=false)=>{if(sceneLoading64===value&&sceneLoadingFailed64===failed)return;const changed=sceneLoading64!==value;sceneLoading64=value;sceneLoadingFailed64=failed;$('#sceneLoading64').hidden=!value;$('#sceneLoading64 p').textContent=failed?'暂时无法加载地图，请重试或返回首页。':'正在准备下一处风景…';$('#sceneLoadingRetry64').hidden=!failed;if(value&&changed)resetInput();}});
+ game=createGame(readRenderState,{quality:typeof baseQuality476==='function'?baseQuality476():'balanced',renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;},onSceneLoading:(value,failed=false)=>{if(sceneLoading64===value&&sceneLoadingFailed64===failed)return;const changed=sceneLoading64!==value;sceneLoading64=value;sceneLoadingFailed64=failed;$('#sceneLoading64').hidden=!value;$('#sceneLoading64 p').textContent=failed?'暂时无法加载地图，请重试或返回首页。':'正在准备下一处风景…';$('#sceneLoadingRetry64').hidden=!failed;if(value&&changed)resetInput();}});
  if(typeof setupRenderModes==='function')setupRenderModes(game,readRenderState);return game;
 }
 
@@ -381,6 +387,7 @@ function renderStatus() {
   if (!state) return;
   ensureGame64();
   const {world, players, combat, bond} = state;
+  const viewBlocked=!!(combat||state.party||state.activity||state.race||state.invite);if(viewBlocked&&view476)setView476(false);$('#view476').hidden=viewBlocked;
   const two = connected && players.length === 2;
   const solo=soloPlay(),explorers=two||solo&&connected;
   document.body.classList.toggle('solo-play',solo);
@@ -699,6 +706,7 @@ addEventListener('pagehide', resetInput);
 document.addEventListener('focusin',e=>{if(e.target.matches?.('input,select,textarea')||e.target.closest?.('dialog'))resetInput();});
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });
 addEventListener('keydown', event => {
+  if(event.key==='Escape'&&view476&&!all('dialog[open]').length){setView476(false);return;}
   if(connected && event.key.toLowerCase()==='m'&&!event.repeat&&!event.target.matches('input,select,textarea')){event.preventDefault();if(all('dialog[open]').some(d=>d.id!=='mapDialog'))return;if($('#mapDialog').open)$('#mapDialog').close();else openMap();return;}
   if (!connected || ($('#modal').open||$('#lifeDialog').open||($('#mapDialog').open || $('#graphicsDialog').open || $('#mailDialog').open || $('#memoryDialog').open || $('#journeyDialog').open || $('#wardrobeDialog').open||$('#npcDialog').open||$('#collectionDialog').open)) || blockingInvite() || event.target.matches('input,select,textarea')) return;
   const key = direction[event.key] || event.key.toLowerCase();

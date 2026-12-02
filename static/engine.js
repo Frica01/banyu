@@ -4,7 +4,29 @@ const Phaser = globalThis.Phaser;
 const pitch = .72;
 const annex60=mode=>['bedroom','kitchen60'].includes(mode);
 const indoor60=mode=>mode==='interior'||annex60(mode);
-const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+// 476: bound back-buffer size independently of asset resolution.
+export function renderRatio476(dpr,quality='balanced',width=0,height=0){
+  const cap=quality==='high'?2:quality==='economy'?1:1.5;
+  const budget=quality==='high'?6000000:quality==='economy'?1800000:3600000;
+  const natural=Math.max(.5,Math.min(Number.isFinite(dpr)&&dpr>0?dpr:1,cap));
+  const area=Math.max(1,width*height);
+  return Math.min(natural,Math.sqrt(budget/area));
+}
+export function cinemaFrame476(a,b,width,height,baseZoom,land){
+  const x=(a.x+b.x)/2,y=(a.y+b.y)/2*pitch-35;
+  const spanX=Math.abs(a.x-b.x)+150,spanY=Math.abs(a.y-b.y)*pitch+155;
+  const zoom=Math.min(1.65,Math.max(.1,width/spanX),Math.max(.1,height/spanY),Math.max(baseZoom,height/300));
+  const hw=width/zoom/2,hh=height/zoom/2;
+  const clamp=(v,lo,hi,mid)=>lo<=hi?Math.max(lo,Math.min(hi,v)):mid;
+  return {zoom,x:clamp(x,land.x-land.w/2+hw,land.x+land.w/2-hw,land.x),y:clamp(y,land.y-land.h/2+hh,land.y+land.h/2-hh,land.y)};
+}
+export function dailyPose476(actor,living,profile,now){
+  if(actor.aboard)return 'legacy';
+  if(living&&!['sit','eat','warm','rain','sleep'].includes(living.kind))return living.kind==='read'?'read':'work';
+  if(profile?.fishUntil>now)return 'work';
+  if(profile?.emote==='👋'&&profile?.emoteUntil>now)return 'wave';
+  return 'idle';
+}
 const art = ['court', 'ruins', 'rampart', 'cottage', 'lodge', 'warden', 'warden-alt',
   'mystic', 'mystic-alt', 'turret', 'golem', 'runner', 'grunt', 'guard', 'crystal', 'sprout', 'bloom',
   'world35-forest','world35-mountain','party34-park','party34-kitchen','party34-race','party34-arena','party34-puzzle','town32','sea32','island33-fern','island33-amber','island33-moon','fox33','boat32','cache32','crop32-herb','crop32-tomato','crop32-wheat','cottage-interior31','life-rug','life-sofa','life-plant','life-bed','life-table','life-lamp','life-hearth','life-bookshelf','life-cat','life-wagon','ranger30', 'room-fight', 'room-elite', 'room-rest', 'room-boss', 'empty-plot', 'pond', 'bridge-broken', 'bridge-fixed', 'grove', 'waystone'];
@@ -192,7 +214,7 @@ export function pairEase472(mode,phase,duration){
   const u=socialBlend64(phase,Math.max(.1,duration));
   return u*u*(3-2*u);
 }
-export function studioPerson67(config,direction,step,seated,blink,contactSide=0){
+export function studioPerson67(config,direction,step,seated,blink,contactSide=0,action='idle'){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=224;
   const ctx=canvas.getContext('2d'),{shape,rect,oval,gradient}=studioPen67(ctx);
   const c=config,side=direction==='side',back=direction==='back';
@@ -233,7 +255,9 @@ export function studioPerson67(config,direction,step,seated,blink,contactSide=0)
   function arm(sign,far){
     // A reaching arm is rendered once, by the contact overlay, not twice.
     if(sign===contactSide)return;
-    const {shoulder:[x,y],elbow:[ex,ey],wrist:[wx,wy]}=personArm472(direction,step,seated,sign);
+    let {shoulder:[x,y],elbow:[ex,ey],wrist:[wx,wy]}=personArm472(direction,step,seated,sign);
+    if(sign===1&&action==='wave'){ex=x+10;ey=y+19;wx=x+15;wy=y-9;}
+    if(action==='work'||action==='read'){ex+=sign*3;ey=y+30;wx=112+sign*(side?7:11)+(side?10:0);wy=y+42;}
     const color=far?clothDark:top;
     const d=`M${x-6} ${y-2} Q${ex-6} ${ey-6} ${ex-5} ${ey+2} L${wx-4} ${wy} L${wx+4} ${wy} Q${ex+6} ${ey+5} ${ex+6} ${ey-1} L${x+7} ${y-2}Z`;
     fabric(d,far?top:clothLight,color,x-6,y,x+6,wy);
@@ -464,6 +488,8 @@ const remoteLand64=new Set(['rc2-town','rc2-forest','rc2-mountain','cave41','sea
 const land64=(mode,battle,party,island)=>coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home:'court39',yard60:'v60a3-yard-spring',interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior',town:'rc2-town',forest:'rc2-forest',mountain:'rc2-mountain',cave:'cave41',park:'party34-'+party,sea:'sea32',island:'island33-'+island,dungeon:'ruins',defense:'rampart'}[mode]);
 
 export function createGame(readState, options = {}) {
+  const host=globalThis.document?.getElementById('world');
+  let pixelRatio=renderRatio476(window.devicePixelRatio||1,options.quality,host?.clientWidth||window.innerWidth,host?.clientHeight||window.innerHeight);
   const rendererType = options.renderer === 'canvas' ? Phaser.CANVAS : options.renderer === 'gpu' ? Phaser.AUTO : Phaser.CANVAS;
   class Isle extends Phaser.Scene {
     preload() {
@@ -495,7 +521,7 @@ export function createGame(readState, options = {}) {
       this.traces=[];this.steps=new Map();this.lifeLayer=this.add.graphics().setDepth(-620);this.lightLayer=this.add.graphics().setDepth(-610);
       this.cameras.main.centerOn(600, 300 * pitch);
       this.game.canvas.setAttribute('aria-label', '伴屿游戏场景');
-      const resize = () => {const host=document.getElementById('world');if(!host.clientWidth||!host.clientHeight)return;this.scale.resize(Math.round(host.clientWidth * pixelRatio),Math.round(host.clientHeight * pixelRatio));};
+      const resize = () => {const host=document.getElementById('world');if(!host.clientWidth||!host.clientHeight)return;pixelRatio=renderRatio476(window.devicePixelRatio||1,options.quality,host.clientWidth,host.clientHeight);this.game.pixelRatio476=pixelRatio;this.scale.resize(Math.round(host.clientWidth * pixelRatio),Math.round(host.clientHeight * pixelRatio));};
       window.addEventListener('resize', resize);window.visualViewport?.addEventListener('resize',resize);document.addEventListener('fullscreenchange',resize);
       this.events.once('shutdown', () => {window.removeEventListener('resize', resize);window.visualViewport?.removeEventListener('resize',resize);document.removeEventListener('fullscreenchange',resize);});
       options.onReady?.();
@@ -543,7 +569,7 @@ export function createGame(readState, options = {}) {
     studioCache66(kind,key,build,limit){
       this.studio66??=new Map();const cache=this.studio66.get(kind)||new Map();this.studio66.set(kind,cache);
       if(this.textures.exists(key)){cache.delete(key);cache.set(key,true);return this.textures.get(key);}
-      if(cache.size>=limit){const used=new Set([...this.entities.values()].map(s=>s.texture.key));for(const old of cache.keys()){if(!used.has(old)){this.textures.remove(old);cache.delete(old);break;}}}
+      if(cache.size>=limit){const used=new Set([...this.entities.values()].map(s=>s.texture.key));if(this.land?.texture?.key)used.add(this.land.texture.key);for(const old of cache.keys()){if(!used.has(old)){this.textures.remove(old);cache.delete(old);break;}}}
       if(cache.size>=limit)return null;
       const tex=build();if(tex)cache.set(key,true);return tex;
     }
@@ -556,10 +582,10 @@ export function createGame(readState, options = {}) {
       const classic=['short','long','short','bob','short','long','bob','short','bun','long'];const i=Math.max(0,outfits.indexOf(outfit));
       return profile?.appearance60?.active&&appearanceValid60(profile.appearance60.config)?profile.appearance60.config:{hair:classic[i],hairColor:['chestnut','ink','honey','chestnut'][i%4],top:['cardigan','sweater','sailor'][i%3],topColor:['mint','lavender','cream','rose','ocean','ochre'][i%6],bottom:i%2?'skirt':'pants',bottomColor:i%2?'cream':'denim',head:'none',accessory:'none'};
     }
-    person67(profile,outfit,direction,step,seated,blink,contactSide=0){
+    person67(profile,outfit,direction,step,seated,blink,contactSide=0,action='idle'){
       const config=this.personConfig472(profile,outfit);
-      const key='person67-472-'+Object.keys(appearanceOptions60).map(k=>config[k]).join('-')+(contactSide?'-contact'+contactSide:'')+'-'+direction+'-'+step+'-'+Number(seated)+'-'+Number(blink);
-      return this.studioCache66('person67',key,()=>this.textures.addCanvas(key,studioPerson67(config,direction,step,seated,blink,contactSide)),80)?key:null;
+      const key='person67-472-'+Object.keys(appearanceOptions60).map(k=>config[k]).join('-')+(contactSide?'-contact'+contactSide:'')+(action==='idle'?'':'-'+action)+'-'+direction+'-'+step+'-'+Number(seated)+'-'+Number(blink);
+      return this.studioCache66('person67',key,()=>this.textures.addCanvas(key,studioPerson67(config,direction,step,seated,blink,contactSide,action)),80)?key:null;
     }
     prop67(item,style,side,asset){
       if(side||!['sofa','table','rug','bookshelf','plant','lamp'].includes(item))return null;
@@ -764,7 +790,7 @@ export function createGame(readState, options = {}) {
       this.bedPieces63=indoor60(mode)?(annex60(mode)?state?.world?.house60?.rooms?.[mode]?.furniture:state?.world?.interior)||[]:[];
       this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.light475=daylight475(this.worldHour,mode);this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const camera = this.cameras.main;
-      this.pairFocus=!battle&&actors.length===2&&(date||socialModes64.slice(1).includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion;
+      this.pairFocus=!battle&&actors.length===2&&(date||socialModes64.slice(1).includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<160;
       const width = camera.width / pixelRatio, height = camera.height / pixelRatio;
       const compact = width < 760;
       const scenicRegion = !battle && ['forest','mountain','cave'].includes(mode);
@@ -779,7 +805,9 @@ export function createGame(readState, options = {}) {
       // returns to its normal framing on cancel/scene change; no gameplay positions move.
       this.pairZoom=switched?0:(this.pairZoom||0);
       this.pairZoom=this.reducedMotion?0:Phaser.Math.Linear(this.pairZoom,this.pairFocus?1:0,1-Math.exp(-dt*6));
-      if(this.pairZoom>.002&&actors.length===2){const [a,b]=actors,f=this.pairZoom;zoom=Phaser.Math.Linear(zoom,Math.max(zoom,Math.min(1.65,height/270)),f);focusX=Phaser.Math.Linear(focusX,(a.x+b.x)/2,f);focusY=Phaser.Math.Linear(focusY,((a.y+b.y)/2-35)*pitch,f);}
+      if(this.pairFocus){const [a,b]=actors;this.cinema476=cinemaFrame476(a,b,width,height,zoom,{x:this.land.x,y:this.land.y,w:this.land.displayWidth,h:this.land.displayHeight});}
+      if(switched&&!this.pairFocus)this.cinema476=null;
+      if(this.pairZoom>.002&&this.cinema476){const f=this.pairZoom,frame=this.cinema476;zoom=Phaser.Math.Linear(zoom,frame.zoom,f);focusX=Phaser.Math.Linear(focusX,frame.x,f);focusY=Phaser.Math.Linear(focusY,frame.y,f);}
       // Portrait view covers the actual scene rather than leaving opaque bars around a short map.
       // Keep authoritative coordinates unchanged. Touch layouts cover the canvas in either orientation.
       if(tapMode||compact&&height>width){
@@ -1394,16 +1422,17 @@ export function createGame(readState, options = {}) {
       if(!image?.visible)return false;
       const [bx,by]=furniturePos(bed),side=bed.rotation===90,seat=(side?actor.y<by:actor.x<bx)?0:1;
       const p=pillow63(bed.item,side,seat),x=image.x+(p.u-.5)*image.displayWidth,py=image.y+(p.v-.98)*image.displayHeight;
-      const custom=profile?.appearance60?.active?this.appearanceTexture(profile.appearance60.config):null;
-      const asset=custom||directionSheet(dailyOutfit(outfit)),frame=custom?24:0;
-      if(!this.textures.exists(asset))return false;
-      const stretch=idleBreath63(t,actor.id,reduce),key='sleep63-'+actor.id;
-      // Crop the existing front portrait to its head; the bed's own blanket covers the body.
-      // Dedicated sprite ID prevents crop state leaking into standing/walking animations.
-      const closed=this.closedEyes63(asset,frame,'front');
-      this.sprite(key,closed||asset,x,(py+p.size*(.98-.27)*stretch)/pitch,p.size,{frame:closed?undefined:frame,width:p.size,stretch,depth:image.depth+.5});
-      const head=this.entities.get(key);
-      head.setCrop(0,0,head.frame.width,Math.ceil(head.frame.height*.53));
+      const config=this.personConfig472(profile,outfit),textureKey='sleep476-'+Object.values(config).join('-');
+      const texture=this.studioCache66('sleep476',textureKey,()=>{
+        const source=studioPerson67(config,'front',null,false,true);
+        const canvas=document.createElement('canvas');canvas.width=80;canvas.height=68;
+        canvas.getContext('2d').drawImage(source,72,0,80,68,0,0,80,68);
+        return this.textures.addCanvas(textureKey,canvas);
+      },12);
+      if(!texture)return false;
+      const stretch=idleBreath63(t,actor.id,reduce),key='sleep63-'+actor.id,headSize=p.size*.76;
+      this.sprite(key,textureKey,x,(py+headSize*.48*stretch)/pitch,headSize,{width:headSize*80/68,stretch,depth:image.depth+.5});
+      this.entities.get(key).setCrop();
       this.steps.delete('traveler-'+actor.id);
       if(!actor.sharedSeat)this.label('living-'+actor.id,'晚安休息',x,py-p.size*.42,own?'#ffe4ad':'#c6f9e9',11);
       if(!reduce){const g=this.effects,drift=Math.sin(t*1.7+actor.id)*2;g.fillStyle(0xf5e5ba,.85).fillCircle(x+p.size*.30,py-13+drift,2.5);g.fillStyle(0xf5e5ba,.55).fillCircle(x+p.size*.40,py-20+drift,1.5);}
@@ -1479,7 +1508,8 @@ export function createGame(readState, options = {}) {
       const artStep=walkingArt?Math.floor((handWalk?sharedStride:v.stride)%96/12):null;
       const artFlip=artDirection==='side'&&v.flip;
       const contactSide=paired&&!artSeated?pairSide472(actor.id,social.leader,social.mode,actor.partnerX-v.x,actor.partnerY-v.y,artFlip):0;
-      const original=!battle&&!actor.aboard&&(paired||artSeated||!living&&gestureFrame==null)&&this.person67(profile,outfit,artDirection,artStep,artSeated,blink,contactSide);
+      const action476=paired?'idle':dailyPose476(actor,living,profile,now);
+      const original=!battle&&!actor.aboard&&this.person67(profile,outfit,artDirection,artStep,artSeated,blink,contactSide,action476);
       const custom=!original&&!battle&&profile?.appearance60?.active?this.appearanceTexture(profile.appearance60.config):null;
       const customFrame=walkingArt?frame:pairArt?43+frame:24+frame;
       const asset=custom||(walkingArt?walkSheet(costume):pairArt?'v51-pair-'+outfit:directionSheet(costume)),sourceFrame=custom?customFrame:frame;
@@ -1676,9 +1706,10 @@ export function createGame(readState, options = {}) {
     }
   }
 
-  return new Phaser.Game({type: rendererType, antialias: true, roundPixels: false, parent: 'world', transparent: true,
+  const game=new Phaser.Game({type: rendererType, antialias: true, roundPixels: false, parent: 'world', transparent: true,
     input: {keyboard: false, mouse: false, touch: false}, audio: {noAudio: true},
     scale: {mode: Phaser.Scale.NONE, width: Math.round((globalThis.document?.getElementById('world')?.clientWidth||window.innerWidth) * pixelRatio),
       height: Math.round((globalThis.document?.getElementById('world')?.clientHeight||window.innerHeight) * pixelRatio)},
     scene: [Isle], banner: false});
+  game.pixelRatio476=pixelRatio;return game;
 }

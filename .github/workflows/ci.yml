@@ -18,7 +18,7 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m unittest discover -s tests -p 'test_*.py'
       - run: node --check static/diorama.js && node --check static/engine.js
-      - run: node --test tests/audio_rc7.test.mjs tests/renderer40.test.mjs tests/preload60a8.test.mjs tests/motion60b3.test.mjs tests/person471.test.mjs tests/pair472.test.mjs tests/home473.test.mjs tests/landscape474.test.mjs tests/light475.test.mjs
+      - run: node --test tests/audio_rc7.test.mjs tests/renderer40.test.mjs tests/preload60a8.test.mjs tests/motion60b3.test.mjs tests/person471.test.mjs tests/pair472.test.mjs tests/home473.test.mjs tests/landscape474.test.mjs tests/light475.test.mjs tests/poem476.test.mjs
       - run: python tests/network60a8.py
       - run: python tests/network60b4.py
       - run: python tests/network6411.py
@@ -34,3 +34,22 @@ jobs:
           curl --fail http://127.0.0.1:8000/healthz
       - if: always()
         run: docker compose logs --tail 100 && docker compose down
+
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Actual Phaser Chromium visual regression
+        run: python tests/render64rebirth.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: beta476-visual-screenshots
+          path: screenshots/v64rebirth/
+          if-no-files-found: warn

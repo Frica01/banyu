@@ -511,3 +511,13 @@ body.quiet64 #world::before{background:radial-gradient(ellipse at 50% 45%,#68736
 body.quiet64 #moreToggle{display:block}body.quiet64 #moreActions{display:none}
 body.quiet64.more-open #moreActions{display:flex;position:absolute;right:0;top:100%;margin-top:6px;z-index:8;flex-wrap:wrap;max-width:min(420px,calc(100vw - 24px));justify-content:flex-end;padding:6px;gap:5px;background:#233a33f5;border:1px solid #b3b9a95c;border-radius:8px;pointer-events:auto}
 body.quiet64 .brand b,body.quiet64 .brand span,body.quiet64 .topbar button{white-space:nowrap}body.quiet64 .topbar{gap:7px}
+
+/* 4.7.6: manual scenic view, not a gameplay pause. Exit and movement stay available. */
+body.view476 #hud{background:none}
+body.view476 .topbar{background:transparent;box-shadow:none;justify-content:flex-end}
+body.view476 .topbar>*:not(#view476){display:none!important}
+body.view476 #view476{background:#263a34db;color:#f4e8cb;border-color:#d6c7a66b;min-height:36px;padding:6px 12px}
+body.view476 :is(#homeStatus,#interiorStatus,#yard60Status,#annex60Status,#townStatus,#parkStatus,#regionStatus,#expeditions,#ambientStatus,#guide,#companionPanel){display:none!important}
+body.view476 #keyboardHint{opacity:.55}
+body.view476 #controls{opacity:.82}
+body.view476 #controls:focus-within{opacity:1}

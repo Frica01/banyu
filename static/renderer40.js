@@ -1,7 +1,8 @@
 // Presentation only. Server snapshots, actions, collisions and HUD remain unchanged.
-const KEY='banyu-render-mode-v40', DETAIL='banyu-render-detail-v40';
+const KEY='banyu-render-mode-v40', DETAIL='banyu-render-detail-v40', QUALITY476='banyu-quality476';
 const load=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
 const save=(key,value)=>{try{localStorage.setItem(key,value);}catch{}};
+export const baseQuality476=()=>{const v=load(QUALITY476,'balanced');return ['economy','balanced','high'].includes(v)?v:'balanced';};
 export const baseRendererPreference=()=>load(KEY,'gpu')==='canvas'?'canvas':'gpu';
 export const canUseThree=({state,id,tapMode})=>!tapMode&&!!state?.players?.some(p=>p.id===id&&(p.scene||'home')==='home'&&!p.scenic)&&!state.combat&&!state.party&&!state.activity&&!state.race&&!state.bond&&!state.invite;
 async function loadHome(host,detail,onLost){const {createThreeHome}=await import('./three-home40.js?v=40.0');const T=await import('./vendor/three/three.module.js');return createThreeHome(T,host,detail,onLost);}
@@ -23,9 +24,9 @@ export function setupRenderModes(game,readState,loadPreview=loadHome){
     if(!use){leave();return;}
     if(!three){prepare();return;}
     try{if(!active){three.show();three.render(readState(),ms,.016,true);game.loop.sleep();game.canvas.style.display='none';world.dataset.renderer='three';active=true;last=ms;report();}else if(ms-last>= (detail==='high'?15:30)){three.render(readState(),ms,Math.min(.1,(ms-last)/1000),false);last=ms;}}catch(e){console.warn(e);fail('实验场景渲染失败，已返回兼容模式');}}
-  $('graphicsOpen').onclick=()=>{$('graphicsMode').value=mode;$('graphicsDetail').value=detail;report();$('graphicsDialog').showModal();};
-  $('graphicsApply').onclick=()=>{const next=$('graphicsMode').value,q=$('graphicsDetail').value;const {state}=readState();
-    if((next==='canvas')!==(mode==='canvas')){if(state?.combat||state?.party||state?.activity||state?.race||state?.bond||state?.invite||['sea','island'].includes(state?.players?.find(p=>p.id===readState().id)?.scene)){status.textContent='请先结束当前挑战、同行或出海，再切换基础渲染器。';return;}if(!confirm('切换基础渲染器需要刷新网页并重新进入房间。继续？'))return;save(KEY,next);save(DETAIL,q);location.reload();return;}
+  $('graphicsOpen').onclick=()=>{$('graphicsMode').value=mode;$('graphicsDetail').value=detail;$('graphicsQuality476').value=baseQuality476();report();$('graphicsDialog').showModal();};
+  $('graphicsApply').onclick=()=>{const next=$('graphicsMode').value,q=$('graphicsDetail').value,quality=$('graphicsQuality476').value;const {state}=readState();
+    if((next==='canvas')!==(mode==='canvas')||quality!==baseQuality476()){if(state?.combat||state?.party||state?.activity||state?.race||state?.bond||state?.invite||['sea','island'].includes(state?.players?.find(p=>p.id===readState().id)?.scene)){status.textContent='请先结束当前挑战、同行或出海，再切换基础渲染器。';return;}if(!confirm('切换基础渲染器或 2D 画质需要刷新网页并重新进入房间。继续？'))return;save(KEY,next);save(DETAIL,q);save(QUALITY476,quality);location.reload();return;}
     leave();if(three&&q!==detail){three.dispose();three=null;}mode=next;detail=q;error='';save(KEY,mode);save(DETAIL,detail);report();if(mode==='three')prepare();};
   game.events.once('destroy',()=>{dead=true;leave();three?.dispose();});requestAnimationFrame(tick);return {get active(){return active;}};
 }
