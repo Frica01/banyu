@@ -5,6 +5,7 @@ import exploration
 import house60
 import yard60
 import coastfarm
+import wildjourney
 
 NAMES={'home':'海岸家园','interior':'共同客厅','town':'海滨小镇','park':'欢乐游乐园','forest':'神秘森林','mountain':'冒险山脉','sea':'双人海域','island':'探索海岛','cave':'萤石洞窟'}
 # Each entry is an actual world-space gate and an arrival safely outside the return gate.
@@ -26,6 +27,9 @@ NAMES[yard60.SCENE]='四季小院'
 NAMES[coastfarm.SCENE]='海岸牧场'
 OBSTACLES[coastfarm.SCENE]=coastfarm.OBSTACLES
 SAFE[coastfarm.SCENE]=coastfarm.ARRIVAL
+NAMES.update(wildjourney.NAMES)
+OBSTACLES.update(wildjourney.OBSTACLES)
+SAFE.update(wildjourney.SAFE)
 
 def gates(w):
     out={k:dict(v) for k,v in GATES.items()}
@@ -33,6 +37,9 @@ def gates(w):
     out[yard60.SCENE]={'home':(yard60.ENTRY,(700,450))}
     out['home'][coastfarm.SCENE]=(coastfarm.GATE,coastfarm.ARRIVAL)
     out[coastfarm.SCENE]={'home':(coastfarm.ENTRY,coastfarm.RETURN)}
+    for src,dst,point,arrival,back,return_point in wildjourney.LINKS:
+        out.setdefault(src,{})[dst]=(point,arrival)
+        out.setdefault(dst,{})[src]=(back,return_point)
     for key,edge in house60.GATES.items():
         if house60.open_room(w,key):
             out['interior'][key]=edge
@@ -110,6 +117,7 @@ def change(r,p,dst,t,valid_home,automatic=False):
     if automatic and t<p.get('portal_at',0):return None
     # Separate travel ends a land-only bond rather than teleporting a partner.
     x,y=arrival
+    if dst in wildjourney.NAMES and not walkable(dst,x,y):return '出口暂不可通行'
     if dst=='home' and not valid_home(x,y,r['world']):return '出口暂不可通行'
     if dst=='interior' and not life.walkable(r['world'],x,y):
         x,y=600,470
@@ -131,7 +139,7 @@ def handle(r,p,m,t,valid_home):
     if a=='enter':return change(r,p,dst,t,valid_home) if isinstance(dst,str) else '未知区域'
     if life.busy(r):return '请先结束当前挑战或邀请'
     if a=='travel':
-        if src=='cave' or dst=='cave':return '洞窟需沿入口步行往返'
+        if src=='cave' or dst=='cave' or src in wildjourney.NAMES or isinstance(dst,str) and dst in wildjourney.NAMES:return '探索新区需沿入口步行往返'
         if src not in SAFE or not isinstance(dst,str) or dst not in SAFE:return '海上及岛屿需要共同返航，不能快速旅行'
         if dst not in visited(w,p) or not unlocked(w,dst):return '请先实际到访该区域'
         if dst==src:return '已经在这里'

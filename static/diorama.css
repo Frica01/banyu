@@ -1015,3 +1015,6 @@ body.hybrid-layout #farmDialog[open]{width:min(700px,calc(var(--r08-lw,100vw) - 
 #npcRegionStory{border-top:1px solid #a9ba9c;padding:8px 0 2px;margin-top:8px;font-size:12px;line-height:1.5}
 #npcRegionStory strong{color:#406653}#npcRegionStory p{margin:5px 0}#npcRegionStory button{min-height:40px}
 body.hybrid-layout #regionDialog[open]{width:min(720px,calc(var(--r08-lw,100vw) - 24px))!important}
+
+/* REBIRTH V: fourth tab and bounded journal cards. */
+#regionTabs{gap:4px}#regionTabs button{min-width:0;padding-inline:4px;font-size:12px}.region-card[data-secret][data-found=true]{border-color:#a5c49a8c}.region-card[data-secret][data-found=false]{border-style:dashed}

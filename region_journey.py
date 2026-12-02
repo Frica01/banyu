@@ -4,6 +4,7 @@ import navigation
 import life
 import coastfarm
 import story_rebirth
+import wildjourney
 
 RESIDENTS={
  'vendor':('小满的第一篮收成','小满记得岛上第一次丰收时，居民把最好的食物留给远行的人。她想重建那座交换收成的集市。','晨市的新鲜鸡蛋','交付2份牧场鸡蛋','farm','chicken',2,9),
@@ -20,7 +21,9 @@ REGIONS={
  'mountain':('冒险山脉',('visit','falls','bird','mountain_herb','guide_story','guide_order')),
  'cave':('萤石洞窟',('visit','cave_ore','cache')),
 }
+REGIONS.update({k:(name,('visit',)+tuple(id for id,q in wildjourney.TARGETS.items() if q[0]==k)) for k,name in wildjourney.NAMES.items()})
 NAMES={'visit':'抵达区域','arrival':'初见小屋','fish':'第一份鲜鱼','shell':'潮间贝壳','light':'旧灯塔','meadow':'香草草甸','forest_map':'森林古道地图','clue':'古树刻痕','rabbit':'林兔','forest_herb':'林间香草','falls':'山涧瀑布','bird':'山雀','mountain_herb':'山野香草','cave_ore':'洞窟矿晶','cache':'萤石宝藏'}
+NAMES.update({k:q[2] for k,q in wildjourney.TARGETS.items()})
 STEPS=(
  dict(id='lighthouse',title='归航的灯',desc='调查海岸牧场的旧灯塔，找到航海记号。',scene='coastfarm',point=[900,270],radius=55,label='旧灯塔',reward=5,fact='light'),
  dict(id='market',title='人间烟火',desc='听商人小满讲述第一次丰收的故事。',scene='town',point=[650,300],radius=55,label='商人小满',npc='vendor',reward=5,fact='vendor_story'),
@@ -40,7 +43,7 @@ def progress(w):
     return max(0,min(len(STEPS),n)) if type(n) is int else 0
 def facts(w):
     d=stored(w);eco=w.get('ecology48',{});out=set()
-    out.update(w.get('coastfarm',{}).get('found',[]));out.update(w.get('secrets41',{}).get('found',[]))
+    out.update(w.get('wildjourney',{}).get('found',[]));out.update(w.get('coastfarm',{}).get('found',[]));out.update(w.get('secrets41',{}).get('found',[]))
     out.update(eco.get('observed',{}));out.update(eco.get('gathered',{}))
     out.update(k+'_story' for k in d.get('stories',[]))
     out.update(k+'_order' for k,v in d.get('orders',{}).items() if v=='done')

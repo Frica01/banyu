@@ -652,7 +652,7 @@ export function rainPoint475(i,t,w,h){
 const furniture = ['flowers', 'bench', 'lamp'];
 // Scenic background textures are not needed on the coast or in the house.
 const remoteLand64=new Set(['rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon'].map(coastalArt));
-const land64=(mode,battle,party,island)=>coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home:'court39',coastfarm:'coastfarm-ground',yard60:'v60a3-yard-spring',interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior',town:'rc2-town',forest:'rc2-forest',mountain:'rc2-mountain',cave:'cave41',park:'party34-'+party,sea:'sea32',island:'island33-'+island,dungeon:'ruins',defense:'rampart'}[mode]);
+const land64=(mode,battle,party,island)=>coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home:'court39',coastfarm:'coastfarm-ground',bamboo:'wild-bamboo',lostruins:'wild-lostruins',hiddenbay:'wild-hiddenbay',yard60:'v60a3-yard-spring',interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior',town:'rc2-town',forest:'rc2-forest',mountain:'rc2-mountain',cave:'cave41',park:'party34-'+party,sea:'sea32',island:'island33-'+island,dungeon:'ruins',defense:'rampart'}[mode]);
 
 export function createGame(readState, options = {}) {
   const host=globalThis.document?.getElementById('world');
@@ -910,6 +910,7 @@ export function createGame(readState, options = {}) {
 
     ensureLand64(key,ms){
       if(key==='coastfarm-ground'&&!this.textures.exists(key))this.createCoastFarmArt();
+      if(['wild-bamboo','wild-lostruins','wild-hiddenbay'].includes(key)&&!this.textures.exists(key))this.createWildArt(key);
       if(!remoteLand64.has(key)||this.textures.exists(key)){options.onSceneLoading?.(false);return true;}
       this.loadingLandKey64=key;
       this.attemptLand64??={};
@@ -958,7 +959,7 @@ export function createGame(readState, options = {}) {
         this.land.setTexture(!battle?this.landscape474(mode,land):land);
         this.land.clearTint();
         if (battle) this.land.setPosition(500, 293 * pitch).setDisplaySize(1140, 937 * pitch);
-        else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60','coastfarm'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
+        else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60','coastfarm','bamboo','lostruins','hiddenbay'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
         else this.land.setPosition(600, 277 * pitch).setDisplaySize(1370, 1080 * pitch);
         this.drawGroundDetail(mode);this.breezeTickR04=null;this.breezeR04.clear();this.airR04.clear();
         this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;
@@ -987,7 +988,7 @@ export function createGame(readState, options = {}) {
       this.pairFocus=!battle&&actors.length===2&&(date||socialModes64.slice(1).includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<160;
       const width = camera.width / pixelRatio, height = camera.height / pixelRatio;
       const compact = width < 760;
-      const scenicRegion = !battle && ['forest','mountain','cave','coastfarm'].includes(mode);
+      const scenicRegion = !battle && ['forest','mountain','cave','coastfarm','bamboo','lostruins','hiddenbay'].includes(mode);
       // Larger, player-following camera in the scenic regions; no change to simulation coordinates.
       let zoom = scenicRegion ? (compact ? Phaser.Math.Clamp(width / 350, .95, 1.35) : Math.max(width / 1000,height / (600*pitch))) : compact ? Phaser.Math.Clamp(width / (battle?440:470), .76, battle?1.13:1.08) :
         mode==='yard60'?Math.min(width/1030,height/470):indoor60(mode) ? Math.min(width / 1010, height / 560) : mode==='town' ? Math.min(width / 1080, height / 600) :
@@ -1036,6 +1037,7 @@ export function createGame(readState, options = {}) {
       else if(['forest','mountain','cave'].includes(mode))this.drawRegion(state,mode,t);
       else if(mode==='yard60')this.drawYard60(state,now,t);
       else if(mode==='coastfarm')this.drawCoastFarm(state,now,t);
+      else if(['bamboo','lostruins','hiddenbay'].includes(mode))this.drawWildJourney(state,mode,t);
       else this.drawHome(state, now, t, guideGarden);
       if(!battle&&!state?.party&&state?.collections58)this.drawCollection58(state,mode);
       if(!battle&&!state?.party&&state?.navigation){this.drawGates(state,mode,t);if(nav?.point&&me)this.drawNavigation(me,nav,t);}
@@ -1586,6 +1588,45 @@ export function createGame(readState, options = {}) {
       }
       if(!this.reducedMotion&&weather==='clear'&&!night){for(let i=0;i<18;i++){const x=240+(i*137+t*10)%720,y=100+(i*31+t*5)%265;const color=yard.season==='winter'?0xf9f7ed:yard.season==='autumn'?0xd69e65:0xf4c1c9;this.effects.fillStyle(color,.48).fillEllipse(x,y,4,2.4);}}
       this.label('yard-name',({spring:'春日花信',summer:'夏日绿荫',autumn:'秋日暖阳',winter:'冬日静雪'})[yard.season]||'四季小院',600,94,'#fff3d9',15);
+    }
+    createWildArt(key){
+      // World-to-texture transform: x-100, y*0.72. Cached once per district.
+      const mode=key.slice(5),bay=mode==='hiddenbay',ruins=mode==='lostruins';
+      const tex=this.textures.createCanvas(key,1000,432),ctx=tex.context;
+      const path=(d,fill,stroke,width=1)=>{const p=new Path2D(d);if(fill){ctx.fillStyle=fill;ctx.fill(p);}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(p);}};
+      const oval=(x,y,rx,ry,fill)=>{ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
+      const grad=ctx.createLinearGradient(0,0,0,432);grad.addColorStop(0,bay?'#658f98':ruins?'#4c635d':'#456b58');grad.addColorStop(1,bay?'#3c7681':ruins?'#82917a':'#96ad7e');ctx.fillStyle=grad;ctx.fillRect(0,0,1000,432);
+      path('M32 52Q180 2 472 35Q775 0 964 54L985 333Q934 415 720 402Q463 439 227 410L20 370Z',bay?'#dfd0a9':'#a4ad8b',bay?'#f1dfb6':'#647967',5);
+      path('M50 62Q220 20 450 53Q730 26 940 67L955 318Q893 388 716 378Q465 420 230 390L43 355Z',bay?'#96af8c':ruins?'#8e9d87':'#829d75');
+      path('M145 364Q320 330 380 250Q475 205 600 260Q690 300 850 290M380 250Q360 175 440 165M600 260Q770 206 890 225M380 250Q420 340 650 341',null,ruins?'#b5b5a0':'#d8c8a5',18);
+      let seed=bay?217:ruins?391:93;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+      for(let i=0;i<320;i++){const x=60+rand()*890,y=60+rand()*315;oval(x,y,1+rand()*3,1,i%8===0?'#e0cf9e':'#718b71');}
+      const obstacles=bay?[[350,230,35],[680,330,62],[870,235,32]]:ruins?[[355,235,42],[620,325,48],[875,240,40]]:[[340,240,34],[690,350,42],[865,210,34]];
+      for(const [wx,wy,rad] of obstacles){
+       const x=wx-100,y=wy*.72;oval(x,y,rad+10,rad*.7+7,'#526f61');
+       if(bay&&rad>50){oval(x,y,rad+4,rad*.7,'#bac9b2');oval(x,y,rad,rad*.65,'#518d99');for(let i=0;i<6;i++)path('M'+(x-38+i*13)+' '+(y-12+i%2*18)+'q9 -4 18 0',null,'#adcebf',1);}
+       else if(ruins||bay){path('M'+(x-rad)+' '+y+'l12 -36 22 -12 28 10 15 39 -20 12Z','#a0a99a','#65786e',2);path('M'+(x-20)+' '+(y-15)+'l20 -10 13 13',null,'#d1c8ad',2);}
+       else{for(let i=0;i<7;i++){const px=x-rad*.65+i*rad*.22,py=y+Math.sin(i)*6;path('M'+px+' '+py+'q-4 -28 5 -58',null,'#3e6850',5);for(let b=0;b<3;b++)path('M'+(px+2)+' '+(py-16-b*13)+'l'+(i%2?16:-16)+' -7',null,'#a9c58c',3);}}
+      }
+      for(let i=0;i<18;i++){const x=75+i*50,y=55+Math.sin(i*1.3)*9;oval(x,y,18,8,'#66896b');}
+      tex.refresh();
+      // Tiny reusable sprites for wildlife and treasure, allocated only on first entry.
+      const make=(id,w,h,draw)=>{if(this.textures.exists(id))return;const v=this.textures.createCanvas(id,w,h);draw(v.context);v.refresh();};
+      make('wild-deer',84,72,g=>{g.fillStyle='#b6a28b';g.beginPath();g.ellipse(36,42,26,13,0,0,7);g.fill();g.beginPath();g.ellipse(65,24,9,13,-.4,0,7);g.fill();g.strokeStyle='#86795f';g.lineWidth=4;g.beginPath();g.moveTo(52,40);g.lineTo(63,25);for(const x of [23,42,53]){g.moveTo(x,48);g.lineTo(x-2,68);}g.stroke();g.fillStyle='#f3e8d0';for(const [x,y] of [[25,36],[36,42],[44,34]]){g.beginPath();g.arc(x,y,3,0,7);g.fill();}g.fillStyle='#3c4b43';g.fillRect(68,20,3,3);});
+      make('wild-moth',54,42,g=>{g.fillStyle='#b7cbd1';for(const x of [15,39]){g.beginPath();g.ellipse(x,17,13,11,x<27?-.6:.6,0,7);g.fill();}g.fillStyle='#e7ddae';g.fillRect(25,10,4,22);});
+      make('wild-bird',62,42,g=>{g.fillStyle='#548fa5';g.beginPath();g.ellipse(28,25,17,10,-.2,0,7);g.fill();g.beginPath();g.arc(44,17,9,0,7);g.fill();g.fillStyle='#d5ae75';g.beginPath();g.moveTo(51,17);g.lineTo(61,20);g.lineTo(51,24);g.fill();g.fillStyle='#e0c6a0';g.beginPath();g.ellipse(29,29,9,5,0,0,7);g.fill();});
+      make('wild-chest',68,48,g=>{g.fillStyle='#6b5c48';g.fillRect(5,19,58,25);g.fillStyle='#b79765';g.beginPath();g.roundRect(5,5,58,24,8);g.fill();g.fillStyle='#ded0a1';g.fillRect(29,22,10,12);g.strokeStyle='#806e52';g.lineWidth=3;g.strokeRect(5,19,58,25);});
+      make('wild-stone',72,74,g=>{g.fillStyle='#a0aaa0';g.beginPath();g.moveTo(12,67);g.lineTo(19,12);g.lineTo(52,5);g.lineTo(62,67);g.closePath();g.fill();g.strokeStyle='#d4cfaf';g.lineWidth=3;for(let i=0;i<4;i++){g.beginPath();g.moveTo(27,23+i*10);g.lineTo(46,23+i*10);g.stroke();}});
+    }
+    drawWildJourney(state,mode,t){
+      const f=state.wildjourney;if(!f)return;
+      const assets={bamboo_deer:'wild-deer',ruins_moth:'wild-moth',bay_kingfisher:'wild-bird'};
+      for(const q of f.targets){if(q.scene!==mode||!q.visible)continue;const [x,y]=q.point,phase=this.reducedMotion?0:Math.sin(t*.8);
+        if(q.kind==='animal')this.sprite(q.id,assets[q.id],x+phase*9,y+phase*3,q.id==='bamboo_deer'?54:29,{width:q.id==='bamboo_deer'?63:37});
+        else this.sprite(q.id,q.kind==='treasure'?'wild-chest':'wild-stone',x,y,q.kind==='treasure'?42:64,{width:q.kind==='treasure'?58:54,alpha:q.found?.65:1});
+        this.landmark(q.id,q.name+(q.found?' · 已发现':''),x,y,q.kind==='treasure'?'flag':q.kind==='animal'?'observe':'trail',{size:33,sign:true,muted:q.found});
+      }
+      const event=f.event;if(event?.scene===mode&&!event.claimed){const [x,y]=event.point;this.landmark('wild-event-'+event.id,event.name,x,y,'flag',{size:43,sign:true});if(event.id==='merchant')this.sprite('wild-merchant',dailyOutfit('mystic-alt'),x,y,64);}
     }
     createCoastFarmArt(){
       // Original, small cached canvases: no new first-screen requests and no per-frame texture generation.
