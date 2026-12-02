@@ -1,6 +1,6 @@
 """Shared world clock, ambient actors, and optional non-reward scenic moments."""
 import math, random
-import life, town, navigation, exploration
+import life, town, navigation, exploration, pets60
 
 DAY=300
 WEATHER=240
@@ -57,7 +57,7 @@ def step(r,t,home_valid):
     if previous is not None and t-previous<.24:return False
     r['ambient_at']=t
     ex=exploration.data(r['world']);profile=exploration.pet_data(r['world']);personality=profile['personality'];owner=next((p for p in r['players'].values() if p['id']==ex['pet_follow']),None)
-    scene=life.scene(owner) if owner and life.scene(owner) in {'home','town','interior','forest','mountain','island','cave'} else 'interior'
+    scene=life.scene(owner) if owner and life.scene(owner) in {'home','town','interior','forest','mountain','island','cave','bedroom','kitchen60','yard60'} else 'interior'
     following=owner is not None and scene==life.scene(owner) and not r.get('combat')
     if r.get('combat'):scene='interior';following=False
     pet=r.get('ambient_pet'); anchor=(owner['x'],owner['y']) if following else (480,475)
@@ -86,6 +86,7 @@ def step(r,t,home_valid):
         if valid(r,scene,nx,pet['y'],home_valid):pet['x']=nx
         if valid(r,scene,pet['x'],ny,home_valid):pet['y']=ny
     pet['mode']=mode
+    pets60.step(r,t,dt,lambda room,scene,x,y:valid(room,scene,x,y,home_valid),clock(t).get('phase','day'))
     for p in r['players'].values():
         life.clear_stale_pose(r,p,t)
         if p.get('umbrella') and (life.scene(p) not in RAIN_SCENES or clock(t)['weather']!='rain' or any(r.get(k) for k in ('combat','activity','race','invite','party'))):p.pop('umbrella',None)
@@ -94,7 +95,7 @@ def step(r,t,home_valid):
 
 def snapshot(r,t):
     npcs=npc_positions(t)
-    return {**clock(t),'npcs':npcs,'ecology':ecology_snapshot(r['world'],t,npcs),'pet':r.get('ambient_pet'),'scenic':{k:{'x':x,'y':y,'name':n} for k,(x,y,n) in SCENIC.items()}}
+    return {**clock(t),'npcs':npcs,'ecology':ecology_snapshot(r['world'],t,npcs),'pet':r.get('ambient_pet'),'pets60':pets60.snapshot(r),'scenic':{k:{'x':x,'y':y,'name':n} for k,(x,y,n) in SCENIC.items()}}
 
 def handle(r,p,m,t,home_valid):
     if m.get('action')=='umbrella':

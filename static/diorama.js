@@ -1,6 +1,6 @@
-import {createGame} from './engine.js?v=60.4';
+import {createGame} from './engine.js?v=60.5';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.4';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.5';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -137,6 +137,7 @@ function connect(reconnecting=false) {
     if(!message||typeof message!=='object')return;
     lastPacket=performance.now();
     if(message.type==='pong')return;
+    if(message.type==='pets60_result'){if(message.message)notice(message.message);return;}
     if(message.type==='appearance60_result'){if(!message.ok){wardrobeWaiting60=false;renderWardrobeCustom60();}if(message.message)notice(message.message);return;}
     if(message.type==='yard60_result'){if(message.message)notice(message.message);$('#yard60Feedback')?.replaceChildren(document.createTextNode(message.message||''));return;}
     if(message.type==='decor60_result'){if(message.message)notice(message.message);$('#decor60Feedback')?.replaceChildren(document.createTextNode(message.message||''));return;}
@@ -226,6 +227,7 @@ function nearby() {
   const collectible=state.collections58?.catalog?.find(q=>q.category==='nature'&&q.scene===own.scene&&q.point&&q.unlocked&&!state.world.collection58?.owned?.[q.id]&&Math.hypot(own.x-q.point[0],own.y-q.point[1])<=65);if(collectible&&!state.navigation?.busy)return {key:collectible.id,label:'收录'+collectible.name,type:'collection58',point:collectible.point};
   const nature=[...(eco?.resources||[]).filter(q=>q.readyAt<=state.now).map(q=>({...q,action:'gather',label:'采集'+q.name})),...(eco?.wildlife||[]).filter(q=>q.visible&&!q.seen).map(q=>({...q,action:'observe',label:'观察'+q.name}))].filter(q=>q.scene===own.scene&&Math.hypot(own.x-q.point[0],own.y-q.point[1])<=65).sort((a,b)=>Math.hypot(own.x-a.point[0],own.y-a.point[1])-Math.hypot(own.x-b.point[0],own.y-b.point[1]))[0];
   if(nature&&!state.navigation?.busy)return {key:nature.id,label:nature.label,type:'ecology',action:nature.action,point:nature.point};
+  const newPet=(state.atmosphere?.pets60||[]).find(v=>v.scene===own.scene&&nearLife(v.x,v.y,90));if(newPet&&!state.navigation?.busy)return {key:'pets60',label:'陪伴'+newPet.name,type:'pet60',point:[newPet.x,newPet.y],slot:newPet.id};
   if(petNear54()&&!state.navigation?.busy){const v=state.atmosphere.pet;return {key:'pet',label:'陪伴'+(state.world.life?.pet_name||'小伙伴'),type:'life',point:[v.x,v.y]};}
   if(own.scene==='yard60'){if(own.lifePose?.yardId)return {key:'yard-stand',label:'起身',type:'yard60',action:'stand',point:[own.x,own.y]};return tapTargets().filter(q=>q.type==='yard60'&&nearLife(...q.point,q.range)).sort((a,b)=>Math.hypot(own.x-a.point[0],own.y-a.point[1])-Math.hypot(own.x-b.point[0],own.y-b.point[1]))[0];}
   if(own.scene==='cave')return;
@@ -285,6 +287,7 @@ function interact(selected=null) {
   if(place?.type==='trail'){ $('#trailCheck').click();return;}
   if(place?.key==='fish'&&place.type==='action'&&me()?.fishUntil>now()){notice('等鱼儿咬钩后再收竿。');return;}
   if (place) {
+    if(place.type==='pet60'){petPick60=place.slot;openLife('pets60');return;}
     if(place.type==='yard60'){if(place.action==='stand')send({type:'yard60',action:'leave_seat'});else if(place.action==='seat')send({type:'yard60',action:'seat',id:place.slot,revision:state.world.yard60?.revision});else openLife('yard60',place.slot);return;}
     if(place.type==='house60'){send({type:'house60',action:'use',room:me()?.scene,slot:place.slot});return;}
     if(place.type==='collection58'){send({type:'collection58',action:'discover',item:place.key});return;}
@@ -521,7 +524,7 @@ function worldPoint(e){const scene=game.scene.getScenes(true)[0];if(!scene||!gam
 function mouseDirection(e){const pt=worldPoint(e),actor=state?.combat?.actors[String(id)];if(pt&&actor)mouseAim=[pt.x-actor.x,pt.y-actor.y];}
 // Tap-to-walk uses the same authoritative movement messages as keyboard controls.
 // No teleport or client-side reward decisions. Explicit targets are revalidated on arrival.
-const sameTarget=(a,b)=>a.type===b.type&&a.key===b.key&&(a.slot??-1)===(b.slot??-1)&&(a.type==='npc'||a.type==='companion'||Math.hypot(a.point[0]-b.point[0],a.point[1]-b.point[1])<3);
+const sameTarget=(a,b)=>a.type===b.type&&a.key===b.key&&(a.slot??-1)===(b.slot??-1)&&(a.type==='npc'||a.type==='companion'||a.type==='pet60'||Math.hypot(a.point[0]-b.point[0],a.point[1]-b.point[1])<3);
 function tapTargets(){
   const own=me();if(!own||!state||state.combat)return [];
   const scene=own.scene||'home',out=[],add=(key,label,type,point,range=65,extra={})=>out.push({key,label,type,point,range,...extra});
@@ -538,6 +541,7 @@ function tapTargets(){
   for(const q of eco?.wildlife||[])if(q.scene===scene&&q.visible&&!q.seen)add(q.id,'观察'+q.name,'ecology',q.point,65,{action:'observe'});
   for(const q of state.atmosphere?.npcs||[])if(q.scene===scene)add(q.id,'与'+q.name+'交谈','npc',[q.x,q.y],65);
   const scenic=state.atmosphere?.scenic?.[scene];if(scenic)add('scenic',scenic.name,'atmosphere',[scenic.x,scenic.y],65);
+  for(const pet of state.atmosphere?.pets60||[])if(pet.scene===scene)add('pet60-'+pet.id,'陪伴'+pet.name,'pet60',[pet.x,pet.y],90,{slot:pet.id});
   const pet=state.atmosphere?.pet;if(pet?.scene===scene)add('pet','陪伴宠物','life',[pet.x,pet.y],85);
   const partner=state.players.find(p=>p.id!==id&&(p.scene||'home')===scene);
   if(partner&&!state.bond&&['home','interior','bedroom','kitchen60','town','forest','mountain','island','cave','yard60'].includes(scene))add('partner','伙伴互动','companion',[partner.x,partner.y],85,{player:partner.id});
@@ -805,15 +809,39 @@ function fishUIClock(f,t){return !f?'idle':t>f.expires?'expired':f.phase==='wait
 const flower55Names={daisy:'雏菊',rose:'玫瑰',lavender:'薰衣草',tulip:'郁金香',sunflower:'向日葵',hydrangea:'绣球',blush:'蜜桃玫瑰',moon:'月光绣球'};
 const flower55Times={daisy:'2分钟',rose:'2分钟',lavender:'2分钟',tulip:'15分钟',sunflower:'2小时',hydrangea:'8小时',blush:'1天',moon:'2天'};
 const flower55Parents={blush:['rose','tulip'],moon:['lavender','hydrangea']};
+let petPick60=0,petAdopt60='dog',petNameDraft60='',petAdoptName60='';
+const petSpecies60={cat:'小猫',dog:'小狗',rabbit:'小兔',fox:'小狐狸'},petModes60={rest:'休息',sun:'晒太阳',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接',social:'一起玩'};
+function petNear60(v){return !!v&&v.scene===me()?.scene&&nearLife(v.x,v.y,95);}
 let flower55Choice='daisy',flower55Tab='plant',flower55Message='';
 function flower55Time(sec){sec=Math.max(0,Math.ceil(sec));return sec>=86400?`${Math.floor(sec/86400)}天 ${Math.floor(sec%86400/3600)}小时`:sec>=3600?`${Math.floor(sec/3600)}小时 ${Math.ceil(sec%3600/60)}分钟`:sec>=60?`${Math.floor(sec/60)}分 ${sec%60}秒`:`${sec}秒`;}
 function renderLife(){
- if(!state)return;const w=state.world,d=w.life||{},p=me();const td=w.town||{};if(lifeMode==='garden44'||lifeMode==='yard60')for(const el of document.querySelectorAll('[data-flower-ready]'))el.textContent='还需 '+flower55Time(Number(el.dataset.flowerReady)-now());const sig=JSON.stringify([lifeMode,lifeSlot,lifeMove,w.interior,w.home53,w.house60,w.decor60,lifeMode==='yard60'?[w.yard60,yardPick,yardType,yardFlower,p?.x,p?.y,p?.lifePose?.yardId,(w.yard60?.pieces||[]).map(f=>f.flower?.ready<=now())]:null,lifeMode==='house60'?[state.players.map(q=>[q.id,q.scene]),state.navigation?.busy,state.bond?.mode]:null,designDraft,lifeMode==='welcome53'?[state.homecoming,w.plants,w.mail42,(w.plants||[]).map(t=>t<=now()),Object.values(w.home44?.flowers||{}).map(f=>f.ready<=now()),p?.scene,nearLife(650,505,85)]:null,d,w.coins,w.materials,connected,p?.scene,td,w.exploration,state.exploration,w.home44,w.garden55,lifeMode==='garden44'?[flower55Tab,flower55Choice,p?.x,p?.y,Object.values(w.home44?.flowers||{}).map(f=>f.ready<=now())]:null,lifeMode==='journal'?w.memory47:null,lifeMode==='pet'?[petNear54(),petHome54(),(w.exploration?.pet54?.search?.ready||Infinity)<=now(),(d.pet_at||0)<=now()]:null,lifeMode==='ecology'?[state.atmosphere?.ecology,w.ecology48,Math.floor(state.now||0),p?.x,p?.y,(state.atmosphere?.npcs||[]).map(n=>[n.id,n.scene===p?.scene&&nearLife(n.x,n.y,85)])]:null,lifeMode==='fish'?fishUIClock(state.exploration?.fishing?.[String(id)],now()):(['farm','event'].includes(lifeMode)||lifeMode==='garden44'&&flower55Tab==='tree')?Math.floor(now()):0]);if(sig===lifeSignature)return;lifeSignature=sig;
- const body=$('#lifeBody');body.replaceChildren();$('#lifeTitle').textContent={ecology:'自然图鉴与居民委托',garden44:'花开有时 · 共同花园',furniture:'共同家园 · 家具工坊',layout53:'属于我们的家 · '+placeName(p?.scene)+'布置',house60:'我们的新家 · 住宅总览',yard60:'四季小院 · 共同布置',welcome53:'欢迎回家',kitchen:'小屋厨房',pet:'共同宠物',merchant:'海滨商人',farm:'共同农场',forge:'铁匠工坊',market:'海滨集市',journal:'双人旅行手账',fish:'双人海钓',event:'小镇世界事件'}[lifeMode];
+ if(!state)return;if(lifeMode==='pets60'&&document.activeElement?.classList.contains('pets60-name'))return;const w=state.world,d=w.life||{},p=me();const td=w.town||{};if(lifeMode==='garden44'||lifeMode==='yard60')for(const el of document.querySelectorAll('[data-flower-ready]'))el.textContent='还需 '+flower55Time(Number(el.dataset.flowerReady)-now());const sig=JSON.stringify([lifeMode,lifeMode==='pets60'?[w.pets60,petPick60,(state.atmosphere?.pets60||[]).map(v=>[v.id,v.scene,v.mode,v.follow,petNear60(v)]),(w.pets60?.pets||[]).map(f=>f.last+20<=now()),state.navigation?.busy,state.bond?.mode]:null,lifeSlot,lifeMove,w.interior,w.home53,w.house60,w.decor60,lifeMode==='yard60'?[w.yard60,yardPick,yardType,yardFlower,p?.x,p?.y,p?.lifePose?.yardId,(w.yard60?.pieces||[]).map(f=>f.flower?.ready<=now())]:null,lifeMode==='house60'?[state.players.map(q=>[q.id,q.scene]),state.navigation?.busy,state.bond?.mode]:null,designDraft,lifeMode==='welcome53'?[state.homecoming,w.plants,w.mail42,(w.plants||[]).map(t=>t<=now()),Object.values(w.home44?.flowers||{}).map(f=>f.ready<=now()),p?.scene,nearLife(650,505,85)]:null,d,w.coins,w.materials,connected,p?.scene,td,w.exploration,state.exploration,w.home44,w.garden55,lifeMode==='garden44'?[flower55Tab,flower55Choice,p?.x,p?.y,Object.values(w.home44?.flowers||{}).map(f=>f.ready<=now())]:null,lifeMode==='journal'?w.memory47:null,lifeMode==='pet'?[petNear54(),petHome54(),(w.exploration?.pet54?.search?.ready||Infinity)<=now(),(d.pet_at||0)<=now()]:null,lifeMode==='ecology'?[state.atmosphere?.ecology,w.ecology48,Math.floor(state.now||0),p?.x,p?.y,(state.atmosphere?.npcs||[]).map(n=>[n.id,n.scene===p?.scene&&nearLife(n.x,n.y,85)])]:null,lifeMode==='fish'?fishUIClock(state.exploration?.fishing?.[String(id)],now()):(['farm','event'].includes(lifeMode)||lifeMode==='garden44'&&flower55Tab==='tree')?Math.floor(now()):0]);if(sig===lifeSignature)return;lifeSignature=sig;
+ const body=$('#lifeBody');body.replaceChildren();$('#lifeTitle').textContent={ecology:'自然图鉴与居民委托',garden44:'花开有时 · 共同花园',furniture:'共同家园 · 家具工坊',layout53:'属于我们的家 · '+placeName(p?.scene)+'布置',house60:'我们的新家 · 住宅总览',yard60:'四季小院 · 共同布置',welcome53:'欢迎回家',kitchen:'小屋厨房',pet:'共同宠物',pets60:'家里的小伙伴',merchant:'海滨商人',farm:'共同农场',forge:'铁匠工坊',market:'海滨集市',journal:'双人旅行手账',fish:'双人海钓',event:'小镇世界事件'}[lifeMode];
  const hint=$('#lifeHint');hint.textContent=`共享金币 ${w.coins} · 材料 ${w.materials} · 鲜鱼 ${d.fish||0} · 香草 ${d.herbs||0}`;
  function text(str){const v=document.createElement('p');v.textContent=str;body.append(v);return v;}
  function button(label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled||!connected||!!state.invite;b.onclick=fn;return b;}
  function row(...children){const el=document.createElement('div');el.className='life-row';el.append(...children);body.append(el);}
+ if(lifeMode==='pets60'){
+  const store=w.pets60||{revision:0,pets:[]},pets=store.pets,live=state.atmosphere?.pets60||[],home=p?.scene==='interior',busy=!!state.navigation?.busy||!!state.bond,act=(action,extra={})=>send({type:'pets60',action,revision:store.revision,...extra});
+  hint.textContent='每只小伙伴都有自己的生活与回忆 · 无饥饿、无离线惩罚 · 最多三只。';
+  const cards=document.createElement('div');cards.className='pets60-cards';body.append(cards);
+  const list=[{id:0,name:d.pet_name||'小橘',species:w.exploration?.pet_species||'cat',affection:d.pet_affection||0},...pets];
+  for(const f of list){const b=button('',()=>{petPick60=f.id;petNameDraft60='';lifeSignature='';renderLife();});b.dataset.pet60=f.id;b.setAttribute('aria-pressed',String(petPick60===f.id));const im=document.createElement('img');im.src=f.accessory&&f.accessory!=='classic'?`/art/v25/v58-pet-${f.accessory}-${f.species}.webp`:`/art/v25/v54-pet-${f.species}.webp`;im.alt='';const v=f.id===0?state.atmosphere?.pet:live.find(v=>v.id===f.id);const label=document.createElement('span');label.textContent=f.name+' · '+petSpecies60[f.species];const small=document.createElement('small');small.textContent=(v?placeName(v.scene)+' · '+(petModes60[v.mode]||''):'在家休息')+(f.gift?' · ♡':'');b.append(im,label,small);cards.append(b);}
+  const panel=document.createElement('div');panel.className='pet54-panel pets60-detail';body.append(panel);const left=document.createElement('section'),right=document.createElement('section');panel.append(left,right);
+  const line=(root,s,tag='p')=>{const el=document.createElement(tag);el.textContent=s;root.append(el);return el;};
+  const group=(root,...els)=>{const el=document.createElement('div');el.className='life-row';el.append(...els);root.append(el);};
+  const select=(entries,val)=>{const el=document.createElement('select');for(const [k,n] of Object.entries(entries)){const o=document.createElement('option');o.value=k;o.textContent=n;el.append(o);}el.value=val;return el;};
+  const nameInput=(value,change)=>{const el=document.createElement('input');el.maxLength=12;el.className='pets60-name';el.placeholder='给它起个名字';el.value=value;el.oninput=()=>change(el.value);return el;};
+  const f=pets.find(q=>q.id===petPick60),v=live.find(q=>q.id===petPick60);
+  if(f){const near=petNear60(v),setting=home||near,call=(action,extra={})=>act(action,{id:f.id,...extra});line(left,f.name+' · '+petSpecies60[f.species],'h3');line(left,'共同陪伴 '+f.affection+' 次 · 玩耍 '+f.plays+' 次');const prog=document.createElement('progress');prog.max=f.affection<3?3:f.affection<10?10:30;prog.value=f.affection;left.append(prog);
+   group(left,button('摸摸',()=>call('touch'),busy||!near||f.last+20>now()),button('一起玩',()=>call('play'),busy||!near||f.last+20>now()),button(v?.follow===id?'自由活动':'跟随我',()=>call('follow'),busy||!near||v?.follow!=null&&v.follow!==id));
+   if(v&&!near)group(left,button('去看看它',()=>{$('#lifeDialog').close();setNavigation(v.scene===p.scene?{scene:v.scene,point:[v.x,v.y],radius:70,label:f.name}:v.scene);},busy));
+   if(f.gift)group(left,button('打开小心意',()=>call('gift'),busy||!near));line(left,'陪伴纪念：'+(f.milestones.map(m=>m.count+'次').join(' · ')||'慢慢积累'));line(left,'小收藏：'+(Object.entries(f.finds).map(([k,n])=>({shell:'贝壳',flower:'野花',leaf:'四叶草',stone:'圆石'}[k]+' ×'+n)).join(' · ')||'还没有'));
+   line(right,'专属装扮与小窝','h3');const name=nameInput(petNameDraft60||f.name,x=>petNameDraft60=x);group(right,name,button('改名',()=>{call('name',{value:name.value});petNameDraft60='';},busy||!setting));
+   for(const [field,label,choices] of [['personality','性格',{gentle:'温柔',playful:'活泼',curious:'好奇',quiet:'安静'}],['nest','小窝',{mint:'薄荷',rose:'蔷薇',sand:'暖阳'}],['accessory','领巾',{classic:'不佩戴',lavender:'紫藤',honey:'暖杏',...(w.collection58?.owned?.pet_rose?{rose:'莓果'}:{}),...(w.collection58?.owned?.pet_ocean?{ocean:'海盐'}:{})}]]){const tag=document.createElement('span');tag.textContent=label;const el=select(choices,f[field]);el.disabled=busy||!setting;el.onchange=()=>call(field,{value:el.value});group(right,tag,el);}
+  }else{line(left,'最早的小伙伴','h3');line(left,'原有名字、成长、寻宝与收藏都完整保留。');group(left,button('查看原有宠物档案',()=>{lifeMode='pet';lifeSignature='';renderLife();}));}
+  if(!f||pets.length<2)line(right,'欢迎新的小伙伴','h3');line(right,'小家已有 '+(pets.length+1)+' / 3 位伙伴。');if(pets.length<2){const species=select(Object.fromEntries(Object.entries(petSpecies60).filter(([k])=>k!=='fox'||Object.keys(w.exploration?.islands||{}).length)),petAdopt60);species.onchange=()=>petAdopt60=species.value;const name=nameInput(petAdoptName60,x=>petAdoptName60=x);group(right,species);group(right,name,button('领养',()=>{act('adopt',{species:species.value,name:name.value});petAdoptName60='';},busy||!home));if(!home)group(right,button('回客厅领养',()=>{$('#lifeDialog').close();setNavigation('interior');}));}else if(!f)line(right,'小家已经很热闹啦。');if(!f||pets.length<2)line(right,'新伙伴会在已建好的房间和小院自由活动，夜间回屋休息，偶尔带回一份心意。');return;
+ }
  if(lifeMode==='yard60'){
   const yard=w.yard60||{revision:0,pieces:[],season:'spring'},pieces=yard.pieces,here=p?.scene==='yard60',busy=!!state.navigation?.busy||!!state.bond;
   const act=(action,extra={})=>send({type:'yard60',action,revision:yard.revision,...extra});
@@ -956,6 +984,7 @@ function renderLife(){
   text('新食谱：1番茄 + 1香草 → 攻击餐盒；2小麦 → 生命餐盒。');row(button('制作田园炖菜',()=>lifeSend('cook',{recipe:'garden_stew'}),!td.tomatoes||!d.herbs),button('制作麦香面包',()=>lifeSend('cook',{recipe:'wheat_bread'}),(td.wheat||0)<2));
   text(`餐盒：生命餐盒 ${d.meals?.hearty||0} · 攻击餐盒 ${d.meals?.fresh||0} · ${d.next_meal?'已准备':'未准备'}`);row(button('准备生命餐盒',()=>lifeSend('meal',{meal:'hearty'}),!d.meals?.hearty||!!d.next_meal),button('准备攻击餐盒',()=>lifeSend('meal',{meal:'fresh'}),!d.meals?.fresh||!!d.next_meal));
  }else if(lifeMode==='pet'){
+  row(button('查看全家小伙伴',()=>{lifeMode='pets60';lifeSignature='';renderLife();}));
   const px=w.exploration||{},pet=px.pet54||{},home=petHome54(),near=petNear54()||(home&&!state.atmosphere?.pet),aff=d.pet_affection||0,stage=aff>=30?3:aff>=10?2:aff>=3?1:0;
   const species={cat:'小猫',dog:'小狗',rabbit:'小兔',fox:'小狐狸'},personalities={gentle:'温柔',playful:'活泼',curious:'好奇',quiet:'安静'},nests={mint:'薄荷',rose:'蔷薇',sand:'暖阳'},finds={shell:'海风贝壳',flower:'小野花',leaf:'四叶草',stone:'圆圆石'};
   hint.textContent='随时来看看，不用签到，不会挨饿，也不会因为离线而失去陪伴进度。';
@@ -985,6 +1014,7 @@ function renderLife(){
   text('海滨商人 · 出售鲜鱼，补充烹饪食材。');row(button('购买香草 · 3金币',()=>lifeSend('buy_ingredients'),w.coins<3),button('出售鲜鱼 · +3金币',()=>lifeSend('sell_fish'),!d.fish));
  }
 }
+$('#pets60Open').onclick=()=>openLife('pets60');
 $('#yard60Go').onclick=()=>setNavigation('yard60');$('#yard60Back').onclick=()=>setNavigation('home');$('#yard60Open').onclick=()=>openLife('yard60');$('#yard60Stand').onclick=()=>send({type:'yard60',action:'leave_seat'});
 $('#house60Open').onclick=$('#house60Home').onclick=$('#annex60House').onclick=()=>openLife('house60');$('#annex60Decor').onclick=()=>openLife('layout53');$('#annex60Cook').onclick=()=>openLife('kitchen');$('#annex60Back').onclick=()=>setNavigation('interior');
 $('#indoorFlowers').onclick=()=>{flower55Tab='bouquet';openLife('garden44');};$('#homeChanges').onclick=$('#indoorChanges').onclick=()=>openLife('welcome53');$('#garden44Open').onclick=()=>openLife('garden44');$('#homeDoor').onclick=()=>lifeSend('enter');$('#leaveHome').onclick=()=>lifeSend('exit');$('#merchantOpen').onclick=()=>openLife('merchant');$('#decorateRoom').onclick=()=>openLife('layout53');$('#kitchenOpen').onclick=()=>openLife('kitchen');$('#petOpen').onclick=()=>openLife('pet');$('#lifeDialog').addEventListener('close',()=>{lifeSignature='';});

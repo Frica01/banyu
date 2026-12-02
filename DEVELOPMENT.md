@@ -1,6 +1,6 @@
 # 伴屿 · 开发与维护文档
 
-> 当前版本：6.0 Alpha 4 · 独一无二的你。基线：6.0 Alpha 3。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+> 当前版本：6.0 Alpha 5 · 家里的小伙伴。基线：6.0 Alpha 4。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
 
 ## 1. 产品与实现约束
 
@@ -348,3 +348,30 @@ Windows：启动 Docker Desktop，双击 `deploy.bat`。Linux/macOS：`python3 d
 ### 13.4 维护与测试
 
 单测 `python -m unittest discover -s tests -p 'test_*.py'`，真实联机 `python tests/network60a4.py`，浏览器 `python tests/render60a4.py`（桌面1440×900、横屏844×390，实际Phaser、离线fixture）；旧庭院 `python tests/render60a3.py`，`node tests/renderer40.test.mjs` 和 JS语法检查。发布前检查26个图集尺寸、57有效帧（配饰背面无眼镜是合理空帧）和4高清视图。开发文档、README、产品路线及测试报告必须同步。暂不支持骨骼换装、衣服物理、自定义身体、独立鞋袜或多套保存，旧版页面和Three.js实验只支持经典造型。真实手机/Windows Docker/完整浏览器端到端联机及全战斗回归仍需验收。
+
+
+## 14. 6.0 Alpha 5：家里的小伙伴
+
+### 架构与存档
+
+`pets60.py` 只负责新增宠物档案、行为、校验和状态投影；原宠物仍由 `life.py`、`exploration.py`、`atmosphere.py` 管理，避免旧档案迁移造成数据丢失。`main.room()` 初始化 `world.pets60`，旧存档默认零只新增宠物。新增字段：
+
+```json
+{"revision":0,"next_id":1,"pets":[]}
+```
+
+每个新增宠物包含 `id`（单调整数）、`species`、`name`、`personality`、`nest`、`accessory`、`affection`、`plays`、`adopted`、`last`（上次互动秒）、`finds`、`gift`（待拆的固定收藏种类或null）、`milestones`（3/10/30次的时间与玩家槽位）。最多两只新增宠物；原有宠物计入三只上限，原有名字/成长/寻宝数据不复制也不清空。`revision` 对新增档案操作做共享乐观锁，防止并行覆盖。室内领养不收费，不提供遗弃或替换操作。
+
+### 联机协议与安全边界
+
+客户端发送 `{"type":"pets60","action":"adopt","revision":0,"species":"dog","name":"豆豆"}`，其他动作均需附 `id` 与当前 `revision`。`touch/play/follow/gift` 需同场景95单位内，`name/personality/nest/accessory` 需在客厅或附近，修改字段用 `value`。服务端检查白名单、名字长度、挑战/同行状态、容量、狐狸探索门槛、经典领巾解锁、独立20秒冷却；拒绝旧修订。返回 `pets60_result {ok,message}`，成功后保存并广播（包括跟随指令的修订号）。所有WebSocket处理仍在现有房间锁内。
+
+实际场景坐标只存在 `r.pets60_runtime[id]`，包括场景、坐标、行为、跟随槽位、下次切场景时间、玩耍截止时间。`atmosphere.step` 以现有约0.24秒节奏调用 `pets60.step`，单次dt上限0.5秒，使用现有场景碰撞检查，X/Y分量分步验证。每约35–43秒根据已扩建房间、在线玩家和世界时间选择目的场景；同场景以锚点附近漫步/迎接/休息，夜间倾向室内；新宠物靠近另一只新宠物时共同玩耍仅为表现，不产生奖励。跟随者可经过海岸家园，进入其他区域或断线会解除。跨场景是离散迁移，不模拟过门路径；不保证宠物在复杂家具布局中总能绕开障碍，阻挡时停下或按规则切场景。无玩家在线不运行宠物模拟；重启不恢复运行时位置或跟随，但所有档案及待拆礼物保留。
+
+`atmosphere.pets60` 是新增宠物运行时状态列表，与旧 `atmosphere.pet` 并存。`engine.js` 使用独立实体键 `pet60-<id>`，复用现有四种宠物造型及闭眼素材、独立小窝、星星玩具；新增紫藤/暖杏领巾共16张WebP，由 `tools/art60a5.py`（Pillow、NumPy，仅开发生成时）生成。色彩为原素材领巾色域重映射，不是新物种、衣服版型或逐帧动物动作。前端 `diorama.js` 的 `pets60` 生活面板支持列表、导航、互动、领养及个别设置；旧宠物可进入旧面板。手机通过更多按钮进入。`static/index.html`/`diorama.js` 缓存版本60.5。
+
+### 系统联动与扩展
+
+第3次和每10次陪伴可生成一个待拆小礼物（固定循环，已有待拆时不覆盖，无离线过期）；`gift` 领取后同步单只宠物 `finds`、原共享 `exploration.pet54.finds` 与收藏图鉴，不能重复领取。新增宠物摸摸/玩耍调用 `together59.complete`，领养、里程碑、收到心意记录旅行手账和伙伴回家回顾。原有宠物成长解锁保持原逻辑，新增宠物不会替代其计数。将来扩展物种时同步 Python物种白名单、JS文案、预载清单、休息图和各领巾配色资源；扩展宠物活动场景须增加已解锁校验、有效锚点和碰撞测试。不采用复杂AI寻路或后台离线奖励。
+
+测试命令：`python -m unittest discover -s tests -p 'test_*.py'`、`python tests/network60a5.py`、`python tests/render60a5.py`。后两项分别验证真实双WS写入/重启及离线fixture的真实Phaser渲染；截图生成在 `screenshots/v60a5/`，不打入发布包。完整边界见 `TEST-REPORT.md`。
