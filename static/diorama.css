@@ -791,3 +791,7 @@ body.hybrid-layout.more-open #moreActions{display:flex;flex-wrap:wrap;max-width:
 body.hybrid-layout #moreActions button{min-height:40px}
 body.hybrid-layout.view476 #moreActions{display:none!important}
 html.virtual-landscape body.hybrid-layout :is(.dialog-scroll-r11,#mapScrollR09,#menuBody,#moreActions,.hud-panel) :is(input:not([type=range]):not([type=color]):not([type=file]):not([type=date]):not([type=time]),textarea,select){touch-action:none}
+/* MOBILE FINAL: stable zoom hit areas regardless of follow/percentage label. */
+body.hybrid-layout #zoomControlsR08{box-sizing:border-box;flex-wrap:nowrap;gap:2px}
+body.hybrid-layout #zoomControlsR08 :is(#zoomMinusR08,#zoomPlusR08){box-sizing:border-box;flex:0 0 36px;width:36px;min-width:36px}
+body.hybrid-layout #zoomControlsR08 #zoomResetR07{box-sizing:border-box;flex:0 0 82px;width:82px;min-width:82px;padding-inline:3px}

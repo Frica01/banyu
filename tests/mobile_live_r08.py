@@ -71,12 +71,60 @@ def find_world_hit(page,key=None,kind=None,ground=False):
     settle_camera(page)
     page.wait_for_function("document.querySelector('#arrivalBanner').hidden",timeout=6000)
     settle_camera(page)
-    # Pick an interior point of a visible target, not a fragile hitbox edge.
-    return page.evaluate("""({key,kind,ground})=>{const matches=h=>h&&(ground?!h.target&&h.walkable&&h.distance>65&&h.distance<160:h.target?.key===key&&(!kind||h.target.type===kind)),hits=[];for(let y=24;y<innerHeight-24;y+=8)for(let x=24;x<innerWidth-24;x+=8){const bar=document.querySelector('.topbar').getBoundingClientRect();if(x>=bar.left-12&&x<=bar.right+12&&y>=bar.top-12&&y<=bar.bottom+12)continue;const h=banyuMobileHit(x,y);if(!matches(h))continue;const score=[[4,0],[-4,0],[0,4],[0,-4],[8,0],[-8,0],[0,8],[0,-8]].filter(([dx,dy])=>matches(banyuMobileHit(x+dx,y+dy))).length;hits.push([x,y,h,score]);}hits.sort((a,b)=>b[3]-a[3]||(ground?Math.abs(a[2].distance-100)-Math.abs(b[2].distance-100):a[2].distance-b[2].distance));return hits[0]||null;}""",{'key':key,'kind':kind,'ground':ground})
+    # Real canvas point with clearance from visible HUD, not just a hitbox edge.
+    return page.evaluate("""({key,kind,ground})=>{
+      const matches=h=>h&&(ground?!h.target&&h.walkable&&h.distance>65&&h.distance<160:h.target?.key===key&&(!kind||h.target.type===kind));
+      const obstacles=[...document.querySelectorAll('#hud button,#hud input,#hud select,#hud a,#zoomControlsR08,.hud-panel,#ambientStatus,#menuBody,#moreActions,.topbar,#arrivalBanner,#navigationStrip')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible').map(e=>e.getBoundingClientRect());
+      const clear=(x,y)=>!!document.elementFromPoint(x,y)?.closest('#world')&&!obstacles.some(b=>x>=b.left-10&&x<=b.right+10&&y>=b.top-10&&y<=b.bottom+10);
+      const hits=[];
+      for(let y=24;y<innerHeight-24;y+=6)for(let x=24;x<innerWidth-24;x+=6){
+        if(!clear(x,y))continue;const h=banyuMobileHit(x,y);if(!matches(h))continue;
+        const score=[[4,0],[-4,0],[0,4],[0,-4],[8,0],[-8,0],[0,8],[0,-8]].filter(([dx,dy])=>clear(x+dx,y+dy)&&matches(banyuMobileHit(x+dx,y+dy))).length;
+        hits.push([x,y,h,score]);
+      }
+      hits.sort((a,b)=>b[3]-a[3]||(ground?Math.abs(a[2].distance-100)-Math.abs(b[2].distance-100):a[2].distance-b[2].distance));return hits[0]||null;
+    }""",{'key':key,'kind':kind,'ground':ground})
+
+def expose_world_target(page,key,kind):
+    # Use real camera controls to reveal obscured landmarks, never inject state.
+    if find_world_hit(page,key,kind):return
+    if page.locator('#areaToggle').is_visible() and page.locator('#areaToggle').get_attribute('aria-expanded')=='true':
+        page.locator('#areaToggle').click()
+        if find_world_hit(page,key,kind):return
+    for _ in range(3):
+        minus=page.locator('#zoomMinusR08')
+        if not minus.is_enabled():break
+        minus.click()
+        if find_world_hit(page,key,kind):return
+    for zoom_in in (False,True):
+        if zoom_in:
+            page.locator('#zoomResetR07').click()
+            page.locator('#zoomPlusR08').click()
+            if find_world_hit(page,key,kind):return
+        for vx,vy in [(1,0),(-1,0),(0,1),(0,-1),(1,1),(-1,-1),(1,-1),(-1,1)]:
+            corridor=page.evaluate("""([vx,vy])=>{
+              const d=Math.min(95,Math.min(innerWidth,innerHeight)*.32),dx=vx*d,dy=vy*d;
+              for(let y=18;y<innerHeight-18;y+=10)for(let x=18;x<innerWidth-18;x+=10)
+                if([0,.25,.5,.75,1].every(k=>!!document.elementFromPoint(x+dx*k,y+dy*k)?.closest('#world')))return [x,y,dx,dy];
+              return null;
+            }""",[vx,vy])
+            if not corridor:continue
+            x,y,dx,dy=corridor
+            cdp=page.context.new_cdp_session(page)
+            try:
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':51}]})
+                for i in range(1,7):
+                    cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx*i/6,'y':y+dy*i/6,'id':51}]})
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+            finally:cdp.detach()
+            if find_world_hit(page,key,kind):return
+    raise AssertionError(('target not exposed by actual camera controls',key,kind,page.evaluate('banyuDiagnostics()')))
 
 def tap_world(page,key=None,kind=None,ground=False):
+    if not ground:expose_world_target(page,key,kind)
     hit=find_world_hit(page,key,kind,ground)
     assert hit,('no visible world target',key,kind,ground,page.evaluate('banyuDiagnostics().player'))
+    assert page.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('#world')",hit[:2]),('HUD changed before touch',hit)
     print('WORLD TOUCH',key,kind,ground,hit,flush=True)
     seq=page.evaluate('banyuDiagnostics().input.lastTap?.sequence||0')
     page.touchscreen.tap(hit[0],hit[1])
@@ -319,8 +367,6 @@ def run(browser,label,w,h,touch):
             page.wait_for_function("!document.body.classList.contains('battle-mobile')&&banyuDiagnostics().zoomAllowed",timeout=30000)
             assert page.locator('#worldMap').is_visible(),(label,'life HUD not restored')
             print('PASS mobile scroll probes, handbook, real expedition joystick:',label,scroll_probes,flush=True)
-            if not find_world_hit(page,'garden44','life'):
-                page.locator('#zoomMinusR08').click();page.wait_for_timeout(350)
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
             page.screenshot(path=str(OUT/f'mobile-object-{label}.png'))
@@ -331,10 +377,6 @@ def run(browser,label,w,h,touch):
             page.locator('#atlasStart').click()
             page.locator('#navWalk').click()
             page.wait_for_function("banyuDiagnostics().player?.scene==='forest'&&banyuDiagnostics().zoomAllowed",timeout=30000)
-            # Zoom out through the actual control until the resident is safely outside HUD.
-            for _ in range(4):
-                if find_world_hit(page,'walker','npc'):break
-                page.locator('#zoomMinusR08').click();page.wait_for_timeout(350)
             tap_world(page,'walker','npc')
             page.wait_for_function("document.querySelector('#npcDialog').open&&document.querySelector('#npcOptions').children.length>0",timeout=30000)
             assert '小岚' in page.locator('#npcName').inner_text()
