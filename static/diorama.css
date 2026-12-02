@@ -873,3 +873,43 @@ body.hybrid-layout #npcDialog #npcQuest:empty{display:none}
 body.hybrid-layout #lifeBody .life-row{gap:6px;margin:7px 0}
 body.hybrid-layout #lifeBody .life-grid{gap:6px;margin:8px 0}
 body.hybrid-layout #lifeBody button[aria-pressed=true]{border-color:#d9bb7c;background:#506e59;color:#fff5d8}
+
+/* FINAL PATCH: mobile handbook, terminal combat and compact home controls. */
+.expedition-choice-trigger{display:none}
+body.hybrid-layout #menuBody :is(#soloRole,#difficulty,#expeditionRoute){display:none}
+body.hybrid-layout #menuBody .expedition-choice-trigger{display:inline-block;width:100%;min-height:40px;text-align:left;white-space:normal;margin:2px 0 6px;padding:6px 10px;background:#203b35;border-color:#a5b8a56b}
+body.hybrid-layout #menuBody :is(label[for=soloRole],label[for=difficulty],label[for=expeditionRoute]){display:block;width:auto;margin:3px 0;font-size:11px}
+body.hybrid-layout #expeditionChoiceDialog[open]{width:min(560px,calc(var(--r08-lw,100vw) - 24px));max-width:calc(var(--r08-lw,100vw) - 24px)}
+#expeditionChoiceOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+#expeditionChoiceOptions button{min-height:44px;white-space:normal;padding:8px}
+#expeditionChoiceOptions button[aria-pressed=true]{background:#e2c994;border-color:#f0dfba;color:#253c31}
+body.hybrid-layout #menuBody .expedition{display:flex;align-items:center;gap:8px;min-height:54px;text-align:left}
+body.hybrid-layout #menuBody .expedition img{display:block;flex:0 0 64px;width:64px;min-width:64px;height:40px;object-fit:cover;border-radius:6px;background:#314e42;border:1px solid #9bb6a35c}
+body.hybrid-layout #menuBody .expedition span{flex:1;min-width:0;white-space:normal}
+body.hybrid-layout.battle-mobile.battle-finished :is(#controls,#battleMap){display:none!important}
+body.hybrid-layout.battle-mobile.battle-finished #battle{left:0;right:0;top:calc(var(--mobile-top-edge,55px) + 4px);margin-inline:auto;width:min(480px,calc(var(--r08-lw,100vw) - 36px));max-width:calc(var(--r08-lw,100vw) - 36px);max-height:calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 14px);padding:10px 14px;border-color:#c7b88b;z-index:6;overflow-y:auto}
+body.hybrid-layout.battle-mobile.battle-finished #battle .battle-heading{position:static}
+body.hybrid-layout.battle-mobile.battle-finished #battle h2{font-size:15px}
+body.hybrid-layout.battle-mobile.battle-finished #battleDetails{display:none}
+body.hybrid-layout.battle-mobile.battle-finished #battle p{font-size:12px;line-height:1.4;white-space:pre-line}
+body.hybrid-layout.battle-mobile.battle-finished #battle #leave{position:sticky;bottom:0;width:100%;background:#e1c995;color:#253a30;border-color:#e1c995}
+body.hybrid-layout:not(.battle-mobile) #homeStatus:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-content:start;width:min(224px,34%);max-width:34%}
+body.hybrid-layout #homeStatus>:is(h2,p,#trailPanel){grid-column:1/-1}
+body.hybrid-layout #homeStatus>button{min-width:0;margin:0;padding:5px 3px;white-space:normal;font-size:11px;border-radius:7px}
+body.hybrid-layout #homeStatus #trailPanel{flex-wrap:wrap;gap:4px}
+body.hybrid-layout #homeStatus #homeTogether59{background:#e2c994;color:#263c31;border-color:#ead8af}
+body.hybrid-layout #lobby #join{font-weight:700;min-height:38px}
+
+/* FINAL PATCH: floating joystick captures only the lower-left play area. */
+#joystickZone{display:none;pointer-events:none}
+body.hybrid-layout.battle-mobile:not(.battle-finished) #joystickZone{display:block;position:absolute;left:0;bottom:0;width:46%;height:clamp(160px,calc(var(--r08-lh,100dvh)*.58),280px);touch-action:none;pointer-events:auto;z-index:2;user-select:none;-webkit-user-select:none}
+body.hybrid-layout.battle-mobile #joystickZone #joystick{position:absolute;left:0;top:auto;bottom:0;opacity:0;pointer-events:none;transition:none}
+body.hybrid-layout.battle-mobile #joystickZone.active #joystick{opacity:1;bottom:auto}
+body.hybrid-layout.battle-mobile #autoGate:not([hidden]){display:block;width:100%;min-height:40px;margin:4px 0;background:#d7e4c4;color:#29443a;border-color:#a5c49b;white-space:normal}
+body.hybrid-layout.battle-mobile #autoGate[aria-pressed=true]{background:#e4c993;color:#304337}
+body.hybrid-layout.battle-mobile #autoGate[hidden]{display:none!important}
+body.hybrid-layout.battle-mobile #tapStop{display:none!important}
+
+/* Fix confirmed virtual-landscape journey regression: the old ID width used the physical viewport. */
+body.hybrid-layout #journeyDialog[open]{width:min(560px,calc(var(--r08-lw,100vw) - 24px));max-width:calc(var(--r08-lw,100vw) - 24px);max-height:calc(var(--r08-lh,100dvh) - 18px)}
+body.hybrid-layout #menuBody .expedition[data-mode="defense"] img{object-fit:contain;background:linear-gradient(145deg,#385e65,#203c37)}

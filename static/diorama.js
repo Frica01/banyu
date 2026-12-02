@@ -75,7 +75,7 @@ function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
   resetInput();closeDialogs();clearArrival();notice('');setView476(false);setZoomR07(1);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
-  retryCount=0;document.body.classList.remove('solo-play','more-open','battle-mobile');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
+  retryCount=0;document.body.classList.remove('solo-play','more-open','battle-mobile','battle-finished');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
 let viewZoomR07=1,viewAnchorR09=null,pinchAnchorR09=null;const pinchR07=createPinchR07();let touchSceneR07=null,gestureBaseR07=1,sceneDragMobile=null,scenePressMobile=null,lastTapMobile=null;
@@ -445,7 +445,13 @@ function renderStatus() {
   const current=me()?.scene||'home',inside=current==='interior',inTown=current==='town',atSea=current==='sea',onIsland=current==='island';
   document.body.dataset.scene = combat?.mode || current;
   document.body.classList.toggle('battle-mobile',!!combat);
-  if(!combat&&pointer!==null)stopStick();
+  const terminal=!!combat&&['won','lost'].includes(combat.phase);
+  const wasTerminal=document.body.classList.contains('battle-finished');
+  document.body.classList.toggle('battle-finished',terminal);
+  if(terminal&&!wasTerminal)resetInput();
+  if((!combat||terminal||combat.pausedAt||!(combat.actors[String(id)]?.hp>0))&&pointer!==null)stopStick();
+  if(tapGoal?.autoGate&&(!combat||terminal||combat.pausedAt||tapGoal.scene!==tapScene()))clearTap();
+  syncAutoGate();
   if(combat&&hybridControls()&&$('#expeditions').classList.contains('open')){$('#expeditions').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}
   renderAmbient();
   renderCompanion();
@@ -599,11 +605,11 @@ function playEffects(combat) {
   heard = active;
 }
 
-const pad = $('#joystick'), stick = $('#stick');
-let pointer = null, stickX = 0, stickY = 0;
+const pad = $('#joystick'), stick = $('#stick'), padZone=$('#joystickZone');
+let pointer = null, stickX = 0, stickY = 0, stickOrigin=null;
 function moveStick(event) {
   const rect = pad.getBoundingClientRect(), radius = Math.max(12,(Math.min(rect.width,rect.height)-stick.offsetWidth)/2-4);
-  const [dx,dy]=logicalDelta((event.clientX-rect.x-rect.width/2)/radius,(event.clientY-rect.y-rect.height/2)/radius);
+  const [dx,dy]=logicalDelta((event.clientX-stickOrigin.x)/radius,(event.clientY-stickOrigin.y)/radius);
   const length = Math.hypot(dx, dy), scale = Math.max(1, length);
   stickX = length < .14 ? 0 : dx / scale;
   stickY = length < .14 ? 0 : dy / scale;
@@ -612,7 +618,8 @@ function moveStick(event) {
 function stopStick() {
   const old = pointer;
   pointer = null;
-  if (old !== null && pad.hasPointerCapture(old)) pad.releasePointerCapture(old);
+  if (old !== null && padZone.hasPointerCapture(old)) padZone.releasePointerCapture(old);
+  stickOrigin=null;padZone.classList.remove('active');
   stickX = stickY = 0;
   stick.style.transform = '';
 }
@@ -708,7 +715,7 @@ function tapHit(pt){
     if(Math.abs(pt.x-q.point[0])<=w&&py>=q.point[1]*.72-height&&py<=q.point[1]*.72+12)hits.push([q,Math.hypot(pt.x-q.point[0],py-(q.point[1]*.72-height/2))+9]);}
   return hits.sort((a,b)=>a[1]-b[1])[0]?.[0];
 }
-function clearTap(){tapGoal=null;tapFlash=null;$('#tapStop').hidden=true;}
+function clearTap(){tapGoal=null;tapFlash=null;$('#tapStop').hidden=true;syncAutoGate();}
 function chooseTapPath(g,start,point,target,boat){
   if(!g)return null;const candidates=[];const put=p=>{if(terrainValid(g,...p,boat))candidates.push(p);};
   if(!target)put(point);
@@ -730,6 +737,7 @@ function startTap(pt,target=null){
 function tapMovement(){
   if(!tapGoal)return [0,0];let goal=tapGoal;const a=tapActor(),t=performance.now();
   if(!a||goal.scene!==tapScene()||state.combat&&a.hp<=0||pinchR07.gesture){clearTap();return [0,0];}
+  if(goal.autoGate){const fight=state.combat,gate=fight?.adventure?.gate;if(fight?.phase!=='playing'||fight.pausedAt||!fight.adventure?.gateOpen||!gate||(fight.enemies||[]).some(e=>e.hp>0)||Math.hypot(a.x-gate.x,a.y-gate.y)<=gate.radius-5){clearTap();return [0,0];}}
   if(t-goal.created>25000){clearTap();notice('行走超时，请重新选择目的地');return [0,0];}
   if(goal.target){const target=tapTargets().find(q=>sameTarget(q,goal.target)||(q.type==='companion'&&q.player===goal.target.player));if(!target){clearTap();notice('交互目标已变化');return [0,0];}
     if(Math.hypot(a.x-target.point[0],a.y-target.point[1])<=target.range-4){clearTap();interact(target);return [0,0];}
@@ -815,7 +823,7 @@ const pointerTouchR10=typeof window.PointerEvent==='function';
 const inputTraceR10={down:0,move:0,up:0,cancel:0,accepted:0,zoom:0,layoutReset:0};
 const inputEventsR11=[];
 function traceDownR11(e,reason){if(e.pointerType!=='touch')return;inputEventsR11.push({reason,button:e.button,primary:e.isPrimary,target:e.target?.id||e.target?.tagName||'',x:Math.round(e.clientX),y:Math.round(e.clientY)});if(inputEventsR11.length>12)inputEventsR11.shift();}
-function sceneEventR08(e){const target=e.target;return !!(target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#ambientStatus,#menuBody,#moreActions')&&(target.closest('#world')||target.closest('#hud')));}
+function sceneEventR08(e){const target=e.target;return !!(target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#joystickZone,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#ambientStatus,#menuBody,#moreActions')&&(target.closest('#world')||target.closest('#hud')));}
 function worldInputR07(){return connected&&!orientationBlocked&&!document.hidden&&!sceneLoading64&&!all('dialog[open]').length;}
 document.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch')inputTraceR10.down++;
@@ -828,7 +836,7 @@ document.addEventListener('pointerdown',e=>{
   // Once a scene gesture has started, accept a second touch over the canvas
   // even if the browser retargets it to a noninteractive overlay. Never steal
   // a joystick, explicit button, input or modal.
-  const additional=e.pointerType==='touch'&&pinchR07.active&&inside&&target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#menuBody,#moreActions');
+  const additional=e.pointerType==='touch'&&pinchR07.active&&inside&&target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#joystickZone,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#menuBody,#moreActions');
   if(!sceneHit&&!additional){traceDownR11(e,'hit-rejected');return;}
   if(e.pointerType==='touch'){inputTraceR10.accepted++;traceDownR11(e,sceneHit?'scene':'additional');}
   if(e.pointerType==='mouse'&&!hybridControls()){if(state?.combat){mouseHeld=true;mouseDirection(e);send({type:'combat_attack',...aimMessage()});}return;}
@@ -912,19 +920,21 @@ function releaseAttack(e){if(e.pointerType==='mouse')mouseHeld=false;if(e.pointe
 addEventListener('pointerup',releaseAttack);
 addEventListener('pointercancel',releaseAttack);
 
-pad.addEventListener('pointerdown', event => {
-  if(hybridControls()&&!state?.combat)return;
-  if (!connected || orientationBlocked || document.hidden || sceneLoading64 || pointer !== null || all('dialog[open]').length) return;
-  if(!hybridControls())return;
-  clearTap();if(state?.combat){pinchR07.reset();activeTouchesR08.clear();scenePressMobile=null;sceneDragMobile=null;touchSceneR07=null;}
-  pointer = event.pointerId;
-  pad.setPointerCapture(pointer);
-  moveStick(event);
+padZone.addEventListener('pointerdown', event => {
+  const fight=state?.combat,actor=fight?.actors[String(id)];
+  if(!hybridControls()||fight?.phase!=='playing'||fight.pausedAt||!(actor?.hp>0))return;
+  if(!connected||orientationBlocked||document.hidden||sceneLoading64||pointer!==null||all('dialog[open]').length||(event.pointerType!=='touch'&&event.button!==0))return;
+  event.preventDefault();
+  clearTap();pinchR07.reset();activeTouchesR08.clear();scenePressMobile=null;sceneDragMobile=null;touchSceneR07=null;
+  const [u,v]=logicalPoint(event,padZone.getBoundingClientRect()),r=pad.offsetWidth/2;
+  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+  pad.style.left=clamp(u*padZone.clientWidth-r,0,Math.max(0,padZone.clientWidth-2*r))+'px';
+  pad.style.top=clamp(v*padZone.clientHeight-r,0,Math.max(0,padZone.clientHeight-2*r))+'px';
+  stickOrigin={x:event.clientX,y:event.clientY};
+  pointer=event.pointerId;padZone.classList.add('active');padZone.setPointerCapture(pointer);moveStick(event);
 });
-pad.addEventListener('pointermove', event => { if (event.pointerId === pointer) moveStick(event); });
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-  pad.addEventListener(type, event => { if (event.pointerId === pointer) stopStick(); });
-}
+padZone.addEventListener('pointermove',event=>{if(event.pointerId===pointer)moveStick(event);});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])padZone.addEventListener(type,event=>{if(event.pointerId===pointer)stopStick();});
 addEventListener('blur', resetInput);
 addEventListener('pagehide', resetInput);
 document.addEventListener('focusin',e=>{if(e.target.matches?.('input,select,textarea')||e.target.closest?.('dialog'))resetInput();});
@@ -964,7 +974,7 @@ setInterval(() => {
   }
   const wasTap=!!tapGoal;
   const blocked=orientationBlocked||pinchR07.gesture||blockingDialogR10();
-  if(blocked||state.combat?.pausedAt){clearTap();}
+  if(blocked||state.combat?.pausedAt||sceneLoading64&&tapGoal?.autoGate){clearTap();}
   const [x,y]=blocked||state.combat?.pausedAt?[0,0]:wasTap?tapMovement():movementInput();
   if(tapGoal)tapGoal.input=[x,y];
   send({type:state.combat ? 'combat_move' : 'move', dx:x, dy:y, autoPortal:!state.combat&&!wasTap&&!blocked});
@@ -1076,10 +1086,56 @@ $('#build').onclick = () => send({type:'combat_build',kind:$('#towerKind').value
 $('#sellTower').onclick=()=>send({type:'combat_sell_tower'});
 $('#upgradeTower').onclick = () => send({type:'combat_upgrade_tower'});
 $('#upgradeGear').onclick = () => send({type:'combat_upgrade_gear'});
-function renderRoutePreview(){const classic=$('#difficulty').value==='classic',random=$('#expeditionRoute').value==='random';$('#expeditionRoute').disabled=classic;$('#routeClassic').hidden=!classic;$('#routeRooms').hidden=classic;$('#routeVariant').hidden=classic||!random;}
+// Keep the original select values and change events as the single source of truth.
+const expeditionChoices=['soloRole','difficulty','expeditionRoute'];
+const expeditionTriggers=new Map();
+function syncExpeditionChoices(){
+ for(const [select,button] of expeditionTriggers){
+  button.textContent=select.selectedOptions[0]?.textContent||'请选择';
+  button.disabled=select.disabled;
+ }
+}
+for(const key of expeditionChoices){
+ const select=$('#'+key),button=document.createElement('button');
+ button.type='button';button.className='expedition-choice-trigger';button.id=key+'Choice';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','expeditionChoiceDialog');button.setAttribute('aria-label',select.labels[0]?.textContent||key);
+ select.after(button);expeditionTriggers.set(select,button);
+ select.addEventListener('change',syncExpeditionChoices);
+ button.onclick=()=>{
+  if(select.disabled||all('dialog[open]').length)return;
+  resetInput();
+  $('#expeditionChoiceTitle').textContent=select.labels[0]?.textContent||'远征选项';
+  const options=$('#expeditionChoiceOptions');options.replaceChildren();
+  for(const opt of select.options){
+   const choice=document.createElement('button');choice.type='button';choice.textContent=opt.textContent;choice.dataset.value=opt.value;choice.disabled=opt.disabled;choice.setAttribute('aria-pressed',String(opt.selected));
+   choice.onclick=()=>{select.value=opt.value;select.dispatchEvent(new Event('change',{bubbles:true}));$('#expeditionChoiceDialog').close();};
+   options.append(choice);
+  }
+  $('#expeditionChoiceDialog').showModal();
+ };
+}
+function renderRoutePreview(){const classic=$('#difficulty').value==='classic',random=$('#expeditionRoute').value==='random';$('#expeditionRoute').disabled=classic;$('#routeClassic').hidden=!classic;$('#routeRooms').hidden=classic;$('#routeVariant').hidden=classic||!random;syncExpeditionChoices();}
 $('#difficulty').addEventListener('change',renderRoutePreview);$('#expeditionRoute').addEventListener('change',renderRoutePreview);renderRoutePreview();
 for (const button of modeButtons) button.onclick = () => {if(hybridControls()){$('#expeditions').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}const difficulty=$('#difficulty').value;send({type:'combat_start', mode:button.dataset.mode,...(soloPlay()?{role:$('#soloRole').value}:{}),...(button.dataset.mode==='dungeon'&&difficulty!=='classic'?{difficulty,route:$('#expeditionRoute').value}:{})});};
 $('#roomGate').onclick=()=>{if(state?.combat?.adventure)send({type:'combat_gate',room:state.combat.adventure.index});};
+function autoGateAvailable(){
+ const f=state?.combat,a=f?.adventure,own=f?.actors?.[String(id)];
+ return !!(connected&&hybridControls()&&f?.phase==='playing'&&!f.pausedAt&&a?.gateOpen&&a.gate&&a.index<3&&own?.hp>0&&!(f.enemies||[]).some(e=>e.hp>0));
+}
+function syncAutoGate(){
+ const b=$('#autoGate'),available=autoGateAvailable(),active=!!tapGoal?.autoGate;
+ b.hidden=!available;b.disabled=!available;b.textContent=active?'取消前往':'自动前往出口';b.setAttribute('aria-pressed',String(active));
+}
+$('#autoGate').onclick=()=>{
+ if(tapGoal?.autoGate){clearTap();send({type:'combat_move',dx:0,dy:0});return;}
+ if(!autoGateAvailable()||sceneLoading64||blockingDialogR10())return;
+ const gate=state.combat.adventure.gate,a=tapActor();
+ if(Math.hypot(a.x-gate.x,a.y-gate.y)<=gate.radius-5)return;
+ // Plan against authoritative obstacle geometry. Existing movement ticks and
+ // server collision / dual-player gate checks remain the only way to advance.
+ startTap({x:gate.x,y:gate.y});
+ if(tapGoal){tapGoal.autoGate=true;$('#tapStop').hidden=true;}
+ syncAutoGate();
+};
 for (const button of skillButtons) button.onclick = e => {if(button.dataset.act==='attack'&&e.detail>0)return;send({type:`combat_${button.dataset.act}`,...aimMessage()});};
 const attackButton=$('[data-act="attack"]');attackButton.addEventListener('pointerdown',e=>{if(!connected||attackPointer!==null||attackButton.disabled)return;attackPointer=e.pointerId;buttonHeld=true;attackButton.setPointerCapture(e.pointerId);send({type:'combat_attack',...aimMessage()});});attackButton.addEventListener('lostpointercapture',releaseAttack);
 let shownInvite=null;

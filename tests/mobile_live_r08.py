@@ -283,7 +283,7 @@ def run(browser,label,w,h,touch):
                 bar=d.locator('.dialog-header-r11');button=bar.locator('button');scroll=d.locator('.dialog-scroll-r11')
                 assert button.is_visible() and scroll.is_visible(),(label,dialog_id)
                 if touch:
-                    assert d.evaluate('el=>el.offsetWidth>el.offsetHeight'),(label,dialog_id,'not a logical landscape')
+                    assert d.evaluate('el=>el.offsetWidth>el.offsetHeight'),(label,dialog_id,'not a logical landscape',d.evaluate('el=>({w:el.offsetWidth,h:el.offsetHeight,logical:getComputedStyle(document.documentElement).getPropertyValue("--r08-lw")})'))
                     box=d.bounding_box();rotated=page.evaluate('banyuDiagnostics().rotated')
                     assert (box['height']>box['width'] if rotated else box['width']>box['height']),(label,dialog_id,box)
                 bounds=button.bounding_box()
@@ -335,7 +335,32 @@ def run(browser,label,w,h,touch):
             menu=page.locator('#menuBody')
             assert menu.evaluate('el=>el.scrollHeight>el.clientHeight+20')
             swipe_scroll(page,menu)
-
+            # The three handbook selectors use the same landscape dialog and preserve native values.
+            for key,choice,original in [('soloRole','ranger','vanguard'),('difficulty','casual','normal'),('expeditionRoute','random','standard')]:
+                trigger=page.locator('#'+key+'Choice')
+                assert trigger.is_visible() and not page.locator('#'+key).is_visible(),(label,key)
+                trigger.click()
+                dialog=page.locator('#expeditionChoiceDialog')
+                assert dialog.is_visible()
+                box=dialog.bounding_box()
+                assert box['x']>=-1 and box['y']>=-1 and box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1,(label,key,box)
+                page.locator('#expeditionChoiceOptions [data-value="'+choice+'"]').click()
+                assert page.locator('#'+key).input_value()==choice
+                if key=='expeditionRoute':
+                    assert page.locator('#routeVariant').is_visible()
+                    trigger.click()
+                    page.screenshot(path=str(OUT/f'final-patch-route-{label}.png'))
+                    page.locator('#expeditionChoiceOptions [data-value="'+original+'"]').click()
+                else:
+                    trigger.click()
+                    page.locator('#expeditionChoiceOptions [data-value="'+original+'"]').click()
+            for mode in ['dungeon','defense']:
+                thumb=page.locator('[data-mode="'+mode+'"] img')
+                page.wait_for_function("mode=>{const i=document.querySelector('[data-mode='+mode+'] img');return i.complete&&i.naturalWidth>0&&i.getBoundingClientRect().width>=38}",arg=mode)
+                thumb.scroll_into_view_if_needed()
+                expected='v51-thumb-ruins.webp' if mode=='dungeon' else 'crystal.webp'
+                assert thumb.get_attribute('src').endswith(expected),(label,mode,'wrong preview asset')
+                page.screenshot(path=str(OUT/f'final-patch-thumb-{mode}-{label}.png'))
             page.locator('[data-mode="dungeon"]').click()
             page.wait_for_function("document.body.classList.contains('battle-mobile')&&!document.querySelector('[data-act=attack]').disabled&&document.querySelector('#sceneLoading64').hidden&&banyuPerformance()?.battleSheets===10",timeout=90000)
             if menu.is_visible():page.locator('#menu').click()
@@ -345,16 +370,21 @@ def run(browser,label,w,h,touch):
             assert page.locator('.battle-heading').evaluate("el=>{const h=el.querySelector('h2'),b=el.querySelector('button');return b.offsetTop>=0&&b.offsetTop+b.offsetHeight<=el.clientHeight+1&&h.offsetTop+h.offsetHeight<=el.clientHeight+1}"),(label,'battle heading row overflow')
             assert page.locator('#partyBars .member-hp').first.inner_text(),(label,'HP not visible')
             assert page.locator('#battle').evaluate("el=>!el.querySelector('.member-hp').matches('[hidden]')"),(label,'HP hidden')
-            pad=page.locator('#joystick');r=pad.bounding_box()
+            pad=page.locator('#joystick');zone=page.locator('#joystickZone');z=zone.bounding_box();r=pad.bounding_box()
             assert min(r['width'],r['height'])>=119,(label,r)
-            assert r['x']>=0 and r['y']>=0 and r['x']+r['width']<=w+1 and r['y']+r['height']<=h+1,(label,r)
-            assert pad.evaluate("""el=>{const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}"""),(label,'joystick covered')
+            assert pad.evaluate("el=>getComputedStyle(el).opacity==='0'")
+            assert not page.locator('#autoGate').is_visible(),(label,'auto route during battle')
+            assert zone.evaluate("""el=>{const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}"""),(label,'joystick zone covered')
             attack=page.locator('[data-act="attack"]')
             assert attack.evaluate("""el=>{const b=el.getBoundingClientRect();return b.width>=50&&b.height>=50&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}"""),(label,'attack covered or too small')
             rotated=page.evaluate('banyuDiagnostics().rotated')
-            cdp=page.context.new_cdp_session(page);x=r['x']+r['width']/2;y=r['y']+r['height']/2
+            cdp=page.context.new_cdp_session(page);x=z['x']+z['width']/2;y=z['y']+z['height']/2
             dx,dy=(0,r['height']*.28) if rotated else (r['width']*.28,0)
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':41}]})
+            page.wait_for_function("document.querySelector('#joystickZone').classList.contains('active')")
+            active=pad.bounding_box()
+            assert abs(active['x']-r['x'])+abs(active['y']-r['y'])>5,(label,'wheel did not float')
+            page.screenshot(path=str(OUT/f'final-patch-floating-{label}.png'))
             cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx,'y':y+dy,'id':41}]})
             page.wait_for_function("Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('#stick')).transform).m41)>12")
             ar=attack.bounding_box();ax=ar['x']+ar['width']/2;ay=ar['y']+ar['height']/2
@@ -364,14 +394,14 @@ def run(browser,label,w,h,touch):
             dual=[json.loads(f) for f in frames[dual_start:] if isinstance(f,str)]
             assert any(m.get('type')=='combat_move' and m.get('dx',0)>.3 for m in dual),(label,'second finger stopped movement')
             assert any(m.get('type')=='combat_aim' and m.get('hold') for m in dual),(label,'attack hold lost')
-            assert all(abs(pad.bounding_box()[k]-r[k])<=1 for k in ('x','y','width','height')),(label,'joystick moved')
+            assert all(abs(pad.bounding_box()[k]-active[k])<=1 for k in ('x','y','width','height')),(label,'second finger moved joystick origin')
             cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});cdp.detach()
             assert any(isinstance(f,str) and 'combat_attack' in f for f in frames),(label,'no simultaneous attack')
             page.wait_for_timeout(300)
             moves=[json.loads(f) for f in frames if isinstance(f,str) and 'combat_move' in f]
             assert any(m.get('dx',0)>.3 for m in moves),(label,'no combat movement sent')
             assert moves and abs(moves[-1].get('dx',1))<.01 and abs(moves[-1].get('dy',1))<.01,(label,'movement did not release')
-            page.wait_for_function("getComputedStyle(document.querySelector('#stick')).transform==='none'")
+            page.wait_for_function("getComputedStyle(document.querySelector('#stick')).transform==='none'&&!document.querySelector('#joystickZone').classList.contains('active')")
             cdp=page.context.new_cdp_session(page)
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':43}]})
             cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x-dx,'y':y-dy,'id':43}]})
