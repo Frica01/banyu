@@ -102,6 +102,7 @@ def tick(r,t,home_valid):
 GIFTS={'flower':'一束花','shell':'海边贝壳','star':'一颗星星'}
 
 def mail(r,p,m,t):
+    if life.solo(r):return '个人小岛请使用时光信箱'
     import secrets
     if life.busy(r):return '请先结束当前挑战或邀请'
     w=r['world'];a=m.get('action');slot=p['id'];box=w.setdefault('mail42',[])

@@ -22,7 +22,7 @@ def note(w,slots,kind,title,t):
 
 
 def partner_note(w,p,kind,title,t):
-    note(w,[1-p['id']],kind,title,t)
+    if w.get('mode')!='solo':note(w,[1-p['id']],kind,title,t)
 
 
 def sync(w,t):
@@ -50,7 +50,7 @@ def sync(w,t):
     for key,ready,kind,title in active:
         if ready<=t:
             seen.add(key)
-            if key not in old:note(w,[0,1],kind,title,ready)
+            if key not in old:note(w,[0] if w.get('mode')=='solo' else [0,1],kind,title,ready)
     if seen!=old:d['seen']=sorted(seen);return True
     return False
 
@@ -72,6 +72,7 @@ def handle(r,p,m,t):
         if not isinstance(ids,list) or len(ids)>LIMIT or any(not isinstance(i,str) or len(i)!=16 for i in ids):return False,'无效回顾记录'
         wanted=set(ids);old=d['pending'][key];d['pending'][key]=[v for v in old if v['id'] not in wanted]
         return len(old)!=len(d['pending'][key]),''
+    if life.solo(r):return False,'个人小岛没有伙伴心意角，可使用时光信箱'
     if life.busy(r) or r.get('bond'):return False,'请先结束当前互动或挑战'
     if life.scene(p)!='interior' or not life.close(p,POINT,85):return False,'请回到小屋入口附近的心意角'
     if action=='leave':

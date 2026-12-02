@@ -56,9 +56,18 @@ def sync(w,t=None,p=None):
 
 def look_allowed(w,i):return type(i) is int and (0<=i<6 or i in OUTFITS and 'look_'+str(i) in data(w)['owned'])
 
+def catalog_item(w,v):
+    if w.get('mode')!='solo':return v
+    q=dict(v);key=q['id']
+    if key.startswith('date_'):
+        spot=key[5:];q.update(name=dates57.spot_for(w,spot)['name']+'纪念',source='在该地点收藏个人旅行纪念卡',art='v57-base-'+spot,outing=spot)
+    elif key.startswith('island_'):q['source']=q['source'].replace('共同登陆','登陆')
+    elif key.startswith('flower_'):q['source']=q['source'].replace('共同花园','花园')
+    return q
+
 def snapshot(r,t):
     w=r['world'];npcs={n['id']:n for n in atmosphere.npc_positions(t)}
-    return {'catalog':[dict({k:x for k,x in v.items() if k!='story' or v['id'] in data(w)['owned']},**({'point':[npcs[v['npc']]['x'],npcs[v['npc']]['y']]} if v.get('npc') in npcs else {}),unlocked=navigation.unlocked(w,v.get('scene','home'))) for v in CATALOG.values()]}
+    return {'catalog':[dict({k:x for k,x in v.items() if k!='story' or v['id'] in data(w)['owned']},**({'point':[npcs[v['npc']]['x'],npcs[v['npc']]['y']]} if v.get('npc') in npcs else {}),unlocked=navigation.unlocked(w,v.get('scene','home'))) for v in (catalog_item(w,q) for q in CATALOG.values())]}
 
 def handle(r,p,m,t):
     w=r['world'];d=data(w);a=m.get('action');key=m.get('item')
@@ -78,7 +87,7 @@ def handle(r,p,m,t):
         if key in d['owned']:return False,STORIES[key[6:]] if a=='story' else '已经收录，可以随时回来看看'
         grant(w,key,t,p)
         from together59 import complete
-        complete(w,p,'discover',t)
+        if not life.solo(r):complete(w,p,'discover',t)
         exploration.record(w,'collection','收藏了'+CATALOG[key]['name'],t,player=p['id']);sync(w,t,p)
         return True,STORIES[key[6:]] if a=='story' else '收录了'+CATALOG[key]['name']
     if life.scene(p)!='interior':return False,'请进入共同小屋'
@@ -89,7 +98,7 @@ def handle(r,p,m,t):
         if key is not None and (not isinstance(key,str) or key not in d['owned'] or CATALOG[key]['category'] not in ('nature','travel')):return False,'只能展示已获得的自然或旅行收藏'
         if key is not None and key in d['display'] and d['display'][slot]!=key:return False,'此收藏已在另一个格子陈列'
         if d['display'][slot]==key:return False,'陈列没有变化'
-        d['display'][slot]=key;title='更新共同收藏柜'
+        d['display'][slot]=key;title='更新个人收藏柜' if life.solo(r) else '更新共同收藏柜'
     elif a in ('style','pet'):
         if not isinstance(key,str) or key not in ('classic','rose','ocean') or key!='classic' and a+'_'+key not in d['owned']:return False,'尚未解锁该装饰'
         if d[a]==key:return False,'已使用该装饰'
@@ -105,6 +114,6 @@ def handle(r,p,m,t):
             photo=next((e for e in w.get('dates57',{}).get('album',[]) if e['id']==key),None)
             if not photo:return False,'找不到这张纪念卡'
         if d['photo']==photo:return False,'照片墙没有变化'
-        d['photo']=copy.deepcopy(photo);title='更新共同纪念墙'
+        d['photo']=copy.deepcopy(photo);title='更新个人纪念墙' if life.solo(r) else '更新共同纪念墙'
     else:return False,'未知收藏操作'
     d['revision']+=1;homecoming.partner_note(w,p,'collection',title,t);return True,title

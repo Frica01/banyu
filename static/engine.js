@@ -271,7 +271,7 @@ export function createGame(readState, options = {}) {
       if(indoor60(mode))this.drawFinishes60(state,mode);
       const actors = battle ? Object.values(battle.actors) : (state?.players || []).filter(p=>(p.scene||'home')===mode);
       const me = actors.find(actor => actor.id === id);
-      const date=!battle&&state?.dates57?.active?.scene===mode&&actors.length===2?state.dates57.active:null;
+      const date=!battle&&state?.dates57?.active?.scene===mode&&actors.length===(state.dates57.active.solo?1:2)?state.dates57.active:null;
       const sharedSeat=!battle&&sharedActivity63(actors,mode,now);
       const sharedUmbrella=!battle&&state?.atmosphere?.weather==='rain'&&actors.length===2&&actors.every(a=>a.umbrella)&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<=62&&['home','town','forest','mountain','island','park','yard60'].includes(mode);
       this.bedPieces63=indoor60(mode)?(annex60(mode)?state?.world?.house60?.rooms?.[mode]?.furniture:state?.world?.interior)||[]:[];
@@ -458,7 +458,7 @@ export function createGame(readState, options = {}) {
     }
 
     drawDates(state,mode,t,actors,date){
-      for(const spot of state.dates57.spots||[]){if(spot.scene!==mode||!spot.unlocked)continue;const [x,y]=spot.point;this.floor.lineStyle(1.5,0xf3d5a4,.65).strokeEllipse(x,y*pitch,84,27);if(!date||date.key!==spot.id)this.label('date-spot-'+spot.id,'♡ '+spot.name,x,y*pitch+23,'#fce6bb',12);}
+      for(const spot of state.dates57.spots||[]){if(spot.scene!==mode||!spot.unlocked)continue;const [x,y]=spot.point;this.floor.lineStyle(1.5,0xf3d5a4,.65).strokeEllipse(x,y*pitch,84,27);if(!date||date.key!==spot.id)this.label('date-spot-'+spot.id,(state.world?.mode==='solo'?'✧ ':'♡ ')+spot.name,x,y*pitch+23,'#fce6bb',12);}
       if(!date)return;const spot=state.dates57.spots.find(s=>s.id===date.key);if(!spot)return;const [x,y]=date.point,g=this.floor,e=this.effects,cy=y*pitch;
       if(date.key==='picnic'){g.fillStyle(0xc99898,.95).fillRoundedRect(x-53,cy-24,106,49,7);g.lineStyle(1,0xf7e4c8,.8);for(let j=-40;j<=40;j+=13)g.lineBetween(x+j,cy-22,x+j,cy+22);for(let j=-17;j<=17;j+=11)g.lineBetween(x-50,cy+j,x+50,cy+j);g.fillStyle(0xf7e2c2,1).fillEllipse(x,cy+13,22,10);g.fillStyle(0xd7ad76,1).fillEllipse(x,cy+12,12,6);}
       if(date.key==='garden'){const ripe=Object.values(state.world.home44?.flowers||{}).filter(f=>f.ready<=state.now);if(ripe.length&&!this.reducedMotion)for(let j=0;j<5;j++){const a=(t*.24+j*.2)%1;e.fillStyle(0xf1b5c0,(1-a)*.7).fillEllipse(x-45+j*20+Math.sin(t+j)*7,cy-60+a*80,5,3);}}
@@ -545,7 +545,7 @@ export function createGame(readState, options = {}) {
       this.sprite('collection58-shelf','v58-shelf',532,245,64,{width:146,depth:205,lift:12});
       for(const [i,key] of (d.display||[]).entries()){const q=entries.find(v=>v.id===key);if(q&&this.textures.exists(q.art))this.sprite('collection58-display-'+i,q.art,484+i*48,245,35,{width:35,depth:206,lift:25});}
       if(d.photo){const photo=d.photo;this.floor.fillStyle(0x78563f,1).fillRoundedRect(645,112,118,70,4);this.floor.fillStyle(0xf7e1bb,1).fillRoundedRect(649,116,110,62,3);this.sprite('collection58-photo','v57-base-'+photo.spot,704,245,55,{width:102,depth:207,lift:3});for(const [i,p] of photo.players.entries()){const custom=p.appearance60?.active?this.appearanceTexture(p.appearance60.config):null;this.sprite('collection58-photo-'+i,custom||'v57-look-'+p.look,690+i*28,245,34,{width:custom?34:23,depth:208,lift:7,...(custom?{frame:24}:{})});}}
-      const cards=state.world.together59?.cards;if(cards){const g=this.floor;g.fillStyle(0x896647,1).fillRoundedRect(270,118,72,54,5);g.fillStyle(0xe3c99f,1).fillRoundedRect(274,122,64,46,3);for(const [i,c] of Object.values(cards).entries()){if(!c.note&&!c.plan)continue;g.fillStyle(i?0xe8bdc7:0xc6dec0,1).fillRoundedRect(280+i*29,129,25,32,2);g.fillStyle(0x987854,1).fillCircle(292+i*29,131,2);g.lineStyle(1,0x8d7867,.7).lineBetween(284+i*29,141,301+i*29,141).lineBetween(284+i*29,148,298+i*29,148);}}
+      const cards=state.world.together59?.cards;if(cards&&state.world.mode!=='solo'){const g=this.floor;g.fillStyle(0x896647,1).fillRoundedRect(270,118,72,54,5);g.fillStyle(0xe3c99f,1).fillRoundedRect(274,122,64,46,3);for(const [i,c] of Object.values(cards).entries()){if(!c.note&&!c.plan)continue;g.fillStyle(i?0xe8bdc7:0xc6dec0,1).fillRoundedRect(280+i*29,129,25,32,2);g.fillStyle(0x987854,1).fillCircle(292+i*29,131,2);g.lineStyle(1,0x8d7867,.7).lineBetween(284+i*29,141,301+i*29,141).lineBetween(284+i*29,148,298+i*29,148);}}
       if(d.toy)this.sprite('collection58-toy','v58-toy',515,480,22,{width:22,depth:480});
     }
     finishes60(state,mode){return (annex60(mode)?state.world.house60?.rooms?.[mode]:state.world.home53)?.finishes||{};}
@@ -631,8 +631,8 @@ export function createGame(readState, options = {}) {
       const world = state?.world;
       const h=world?.home44||{},tree=h.tree||{contributors:[],planted_at:null};
       const tx=570,ty=200;const planted=tree.planted_at!=null,progress=planted?Math.max(0,Math.min(1,(now-tree.planted_at+60*(tree.watered_by?.length||0))/600)):0;
-      this.shadow(tx,ty,planted?32+progress*48:22);this.sprite('home44-tree',planted?(progress<.18?'sprout':'grove'):'empty-plot',tx,ty,planted?23+progress*96:18,{width:planted?25+progress*68:32});this.landmark('memory-tree',planted?(progress>=1?'共同纪念树':'纪念树生长中'):`共同纪念树 · ${tree.contributors.length}/2`,tx,ty,'plant',{size:34,dx:32,sign:true});
-      for(let i=0;i<3;i++){const x=530+i*40,y=270,f=h.flowers?.[i],ripe=f&&f.ready<=now;this.sprite('home44-bed-'+i,f?(ripe&&this.textures.exists('v55-flower-'+f.kind)?'v55-flower-'+f.kind:ripe?'bloom':'sprout'):'empty-plot',x,y,ripe?28:18,{width:33,depth:-640});if(this.interaction?.key==='garden44'&&this.interaction?.point?.[0]===x&&this.interaction?.point?.[1]===y)this.landmark('memory-bed-'+i,'共同纪念花园',x,y,'plant',{size:29,dx:19,badge:true});}
+      this.shadow(tx,ty,planted?32+progress*48:22);this.sprite('home44-tree',planted?(progress<.18?'sprout':'grove'):'empty-plot',tx,ty,planted?23+progress*96:18,{width:planted?25+progress*68:32});this.landmark('memory-tree',planted?(progress>=1?'共同纪念树':'纪念树生长中'):`${world?.mode==='solo'?'我的纪念树':'共同纪念树'} · ${tree.contributors.length}/${world?.mode==='solo'?1:2}`,tx,ty,'plant',{size:34,dx:32,sign:true});
+      for(let i=0;i<3;i++){const x=530+i*40,y=270,f=h.flowers?.[i],ripe=f&&f.ready<=now;this.sprite('home44-bed-'+i,f?(ripe&&this.textures.exists('v55-flower-'+f.kind)?'v55-flower-'+f.kind:ripe?'bloom':'sprout'):'empty-plot',x,y,ripe?28:18,{width:33,depth:-640});if(this.interaction?.key==='garden44'&&this.interaction?.point?.[0]===x&&this.interaction?.point?.[1]===y)this.landmark('memory-bed-'+i,world?.mode==='solo'?'我的花园':'共同纪念花园',x,y,'plant',{size:29,dx:19,badge:true});}
 
       if(!state?.navigation){this.landmark('party-entry','欢乐游乐园',850,200,'park',{size:75,sign:true});this.landmark('town-entry','海滨小镇',910,335,'town',{size:56,sign:true});}
       this.shadow(360, 230, 133);

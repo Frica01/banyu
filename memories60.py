@@ -124,7 +124,7 @@ def handle(r,p,m,t):
         if not v or (v['by']==slot and w.get('mode')!='solo') or (w.get('mode')=='solo' and v['by']!=slot) or t<v['open_at'] or v['opened']:return False,'信件未到开启时间、已打开或不属于你'
         v['opened']=True
     else:return False,'未知纪念操作'
-    d['revision']+=1;return True,{'pin':'已收藏到共同纪念册','unpin':'已移出纪念册，时间轴仍保留','remove':'已删除自己的日常','cover':'已换上新的封面','letter':'已封存，等未来的那一天','open':'打开了来自过去的心意'}[a]
+    d['revision']+=1;return True,{'pin':'已收藏到个人纪念册' if life.solo(r) else '已收藏到共同纪念册','unpin':'已移出纪念册，时间轴仍保留','remove':'已删除自己的日常','cover':'已换上新的封面','letter':'已封存，等未来的那一天','open':'打开了来自过去的心意'}[a]
 
 
 def export_shared(w,t):
