@@ -319,6 +319,25 @@ def restore_position(r,p,t):
     valid=walkable(x,y,w) if scene=='home' else life.walkable(w,x,y) if scene=='interior' else house60.walkable(w,scene,x,y) if scene in house60.ROOMS else yard60.walkable(w,x,y) if scene==yard60.SCENE else town.walkable(x,y) if scene=='town' else navigation.walkable(scene,x,y) if scene in navigation.OBSTACLES else False
     if valid:p.update(scene=scene,x=x,y=y,portal_at=t+1.2)
 
+def detach_player_r13(r,token,ws,t):
+    """Room lock must be held. A stale socket cannot detach a replacement."""
+    if r['sockets'].get(token) is not ws:return False
+    p=r['players'].get(token)
+    if p is None:
+        r['sockets'].pop(token,None);return True
+    slot=p['id']
+    if r.get('party'):party.cancel(r,t);save(r)
+    if life.scene(p) in ('sea','island'):town.land(r);exploration.clear(r)
+    dates57.stop(r);remember_position(r,p)
+    r['sockets'].pop(token,None);r['players'].pop(token,None)
+    r['bond']=None;r['activity']=None;r['invite']=None
+    g=r.get('combat')
+    if g and g['phase']=='playing':
+        g.setdefault('pausedAt',t)
+        a=g['actors'].get(str(slot))
+        if a:a['online']=False;a['hold']=False;a['dx']=a['dy']=0
+    return True
+
 def origin_allowed(origin,configured=None):
     """Optional exact browser origin allowlist. Not an authentication mechanism."""
     if configured is None:configured=os.getenv('GAME_ALLOWED_ORIGINS','')
@@ -352,10 +371,9 @@ async def play(ws:WebSocket,code:str):
             r['world']['mode']=mode
             slot=owners.setdefault(token,len(owners))
             if token in r['sockets']:
-                if r.get('party'):party.cancel(r,time.time());save(r)
-                if life.scene(r['players'][token]) in ('sea','island'):town.land(r);exploration.clear(r)
-                dates57.stop(r);remember_position(r,r['players'][token]);r['bond']=None;r['invite']=None
-                try:await asyncio.wait_for(r['sockets'][token].close(code=4001),.35)
+                old=r['sockets'][token]
+                detach_player_r13(r,token,old,time.time())
+                try:await asyncio.wait_for(old.close(code=4001),.35)
                 except Exception:pass
             name=str(hello.get('name') or ('旅人'+str(slot+1)))[:12]
             p={'id':slot,'name':name,'x':330+slot*65,'y':310,'look':r['world']['profiles'].get(str(slot),slot) if collections58.look_allowed(r['world'],r['world']['profiles'].get(str(slot),slot)) else slot,'emote':'','emoteUntil':0,'last':time.monotonic(),'fishUntil':0,'cool':0,'scene':'home'}
@@ -597,14 +615,7 @@ async def play(ws:WebSocket,code:str):
     finally:
         if r and token and r['sockets'].get(token)==ws:
             async with r['lock']:
-                if r['sockets'].get(token)==ws:
-                    slot=r['players'][token]['id'];
-                    if r.get('party'):party.cancel(r,time.time());save(r)
-                    if life.scene(r['players'][token]) in ('sea','island'):town.land(r);exploration.clear(r)
-                    dates57.stop(r);remember_position(r,r['players'][token]);r['sockets'].pop(token,None);r['players'].pop(token,None);r['bond']=None;r['activity']=None;r['invite']=None
-                    g=r.get('combat')
-                    if g and g['phase']=='playing':
-                        g.setdefault('pausedAt',time.time());a=g['actors'][str(slot)];a['online']=False;a['hold']=False;a['dx']=a['dy']=0
+                if detach_player_r13(r,token,ws,time.time()):
                     await broadcast(r)
         try: await ws.close()
         except Exception: pass

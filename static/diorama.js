@@ -1,6 +1,6 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix03';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix03';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix03';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix04';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix04';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix04';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -67,6 +67,7 @@ let connected = false;
 let home56Draft='',home56Kind='note';
 let immersiveFallback=false, orientationBlocked=false, immersivePending=false;
 let retryCount=0, lastPacket=0, attemptTimer, joining=false;
+const netTraceR13={attempts:0,reconnects:0,closeCode:null};
 const connectionPanel=()=>$('#connectionPanel');
 function connectionStatus(text, visible=true){$('#connectionText').textContent=text;connectionPanel().hidden=!visible;}
 function closeDialogs(){for(const d of all('dialog[open]'))d.close();}
@@ -175,17 +176,22 @@ function connect(reconnecting=false) {
   }
   if (socket && socket.readyState < WebSocket.CLOSING) return;
   clearTimeout(retry);clearTimeout(attemptTimer);
+  // Persist the proposed owner token before sending hello. A lost welcome
+  // cannot turn a retry into a second owner in a two-seat room.
+  const tokenKey=`banyu:${requested}`;let helloToken=localStorage.getItem(tokenKey);
+  if(!/^[a-f0-9]{32}$/.test(helloToken||'')){helloToken=randomHex();localStorage.setItem(tokenKey,helloToken);}
   if(!reconnecting){retryCount=0;state=null;id=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;navGoal=null;}
   joining=true;connected=false;room = requested;roomMode=mode;
   $('#error').textContent = '';
   $('#join').disabled = true;
-  let rejected = false;
+  let rejected = false, welcomed=false, rejectionText='';
+  netTraceR13.attempts++;if(reconnecting)netTraceR13.reconnects++;
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
   const connection = socket = new WebSocket(`${protocol}://${location.host}/ws/${room}`);
   lastPacket=performance.now();
   connectionStatus(reconnecting?'正在恢复与伙伴的连接…':'正在连接家园…');
   attemptTimer=setTimeout(()=>{if(socket===connection&&!connected)retireConnection(connection);},10000);
-  connection.onopen = () => {if(socket===connection)connection.send(JSON.stringify({token:localStorage.getItem(`banyu:${room}`)||'',name:$('#name').value,mode:roomMode}));};
+  connection.onopen = () => {if(socket===connection)connection.send(JSON.stringify({token:helloToken,name:$('#name').value,mode}));};
   connection.onmessage = event => {
     if(socket!==connection)return;
     let message;try{message=JSON.parse(event.data);}catch{return;}
@@ -204,10 +210,11 @@ function connect(reconnecting=false) {
     if(message.type==='home56_result'){if(message.ok&&message.action==='leave'){home56Draft='';home56Kind='note';lifeSignature='';}if(message.message)notice(message.message);return;}
     if(message.type==='npc_dialogue'){receiveConversation(message);return;}
     if (message.type === 'error') {
-      rejected = true;
-      $('#error').textContent = message.message;
+      rejected = true;rejectionText=String(message.message||'登录被拒绝');
+      $('#error').textContent = rejectionText;
     } else if (message.type === 'welcome') {
-      id = message.id;
+      if(welcomed||![0,1].includes(message.id)||!(/^[a-f0-9]{32}$/.test(message.token||'')))return;
+      welcomed=true;id = message.id;
       localStorage.setItem(`banyu:${room}`, message.token);
       localStorage.setItem('banyu-name', $('#name').value);
       roomMode=message.mode||roomMode;localStorage.setItem('banyu-last-mode',roomMode);
@@ -217,7 +224,7 @@ function connect(reconnecting=false) {
       $('#hud').hidden = false;
       $('#lobby').hidden = true;
       // No gameplay input until the first authoritative snapshot arrives.
-    } else if (message.type === 'state' && id!=null) {
+    } else if (message.type === 'state' && welcomed && Array.isArray(message.players) && message.players.some(p=>p.id===id) && message.world) {
       const fresh=!connected;
       if(fresh){connected=true;joining=false;retryCount=0;clearTimeout(attemptTimer);connectionStatus('',false);$('#error').textContent='';resetInput();}
       const previous = state?.combat;
@@ -245,29 +252,30 @@ function connect(reconnecting=false) {
   };
   connection.onclose = event => {
     if (socket !== connection) return;
-    clearTimeout(attemptTimer);joining=false;
+    socket=null;clearTimeout(attemptTimer);joining=false;netTraceR13.closeCode=event.code;
     $('#join').disabled = false;
     connected = false;
     resetInput();closeDialogs();syncOrientationGate();renderGuide();updateAmbientAudio();
-    if (event.code === 4001 || rejected) {
-      if (event.code === 4001) $('#error').textContent = '此角色已在另一个窗口登录。';
-      $('#world').hidden=true;$('#assetLoading64').hidden=true;$('#lobby').hidden = false;
-      $('#hud').hidden = true;connectionStatus('',false);state=null;id=null;
+    if (event.code === 4001 || event.code === 1008 || rejected) {
+      const reason=event.code===4001?'此角色已在另一个窗口登录。':rejectionText||'服务器拒绝连接，请检查房间或访问地址。';
+      returnToLobby();$('#error').textContent=reason;
     } else {
       const delay=Math.min(8000,1000*2**Math.min(retryCount++,3));
-      const text=navigator.onLine===false?'网络不可用，等待恢复…':`连接中断，${delay/1000} 秒后重连`;
+      const offline=navigator.onLine===false;
+      const text=offline?'网络不可用，等待恢复…':`连接中断，${delay/1000} 秒后重连`;
       $('#error').textContent=text;connectionStatus(text);
-      retry=setTimeout(()=>connect(true),delay);
+      if(!offline)retry=setTimeout(()=>{if(!connected&&!joining&&!connectionPanel().hidden)connect(true);},delay);
     }
     renderStatus();
   };
 }
 
 // Retire a stalled socket immediately, without waiting for its closing handshake.
-function retireConnection(connection){if(socket!==connection)return;connection.onclose?.({code:1006});socket=null;try{connection.close();}catch{}}
-$('#connectionRetry').onclick=()=>{if(joining)return;clearTimeout(retry);connect(true);};
+function retireConnection(connection){if(socket!==connection)return;connection.onclose?.({code:1006});try{connection.close();}catch{}}
+$('#connectionRetry').onclick=()=>{if(joining||connected||!room)return;if(navigator.onLine===false){connectionStatus('网络不可用，等待恢复…');return;}clearTimeout(retry);connect(true);};
 $('#connectionExit').onclick=returnToLobby;
 addEventListener('online',()=>{if(room&&!connected&&!joining&&!connectionPanel().hidden){clearTimeout(retry);connect(true);}});
+addEventListener('offline',()=>{if(socket&&(connected||joining))retireConnection(socket);else if(room&&!connectionPanel().hidden){clearTimeout(retry);connectionStatus('网络不可用，等待恢复…');}});
 setInterval(()=>{if(!connected||document.hidden)return;if(performance.now()-lastPacket>15000){if(socket)retireConnection(socket);return;}send({type:'ping'});},5000);
 
 function petNear54(){const p=me(),v=state?.atmosphere?.pet;return !!(p&&v&&v.scene===(p.scene||'home')&&nearLife(v.x,v.y,90));}
@@ -737,7 +745,7 @@ $('#zoomResetR07').onclick=()=>setZoomR07(1);
 $('#zoomMinusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07-.15);};
 $('#zoomPlusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07+.15);};
 // Read-only build and camera status, without room code, user identity or token.
-window.banyuDiagnostics=()=>({build:'bugfix12',ready:gameReady64,zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
+window.banyuDiagnostics=()=>({build:'bugfix13',ready:gameReady64,connection:{connected,joining,attempts:netTraceR13.attempts,reconnects:netTraceR13.reconnects,closeCode:netTraceR13.closeCode},zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
 function touchTapR07(e){
   const pt=worldPoint(e);if(!pt)return;e.preventDefault();
   if(state?.combat){const actor=tapActor();if(!actor||actor.hp<=0||state.combat.pausedAt||state.combat.phase!=='playing')return;const enemy=state.combat.enemies.filter(v=>v.hp>0&&Math.abs(v.x-pt.x)<42&&pt.y<=v.y+15&&pt.y>=v.y-112).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y-35)-Math.hypot(b.x-pt.x,b.y-pt.y-35))[0];if(enemy){clearTap();send({type:'combat_lock',target:enemy.id});send({type:'combat_attack'});return;}startTap(pt);return;}
@@ -851,7 +859,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 addEventListener('blur', resetInput);
 addEventListener('pagehide', resetInput);
 document.addEventListener('focusin',e=>{if(e.target.matches?.('input,select,textarea')||e.target.closest?.('dialog'))resetInput();});
-document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) {resetInput();return;}if(connected){lastPacket=performance.now();send({type:'ping'});}else if(room&&!joining&&!connectionPanel().hidden&&navigator.onLine!==false){clearTimeout(retry);connect(true);} });
 addEventListener('keydown', event => {
   if(event.key==='Escape'&&view476&&!all('dialog[open]').length){setView476(false);return;}
   if(connected && event.key.toLowerCase()==='m'&&!event.repeat&&!event.target.matches('input,select,textarea')){event.preventDefault();if(all('dialog[open]').some(d=>d.id!=='mapDialog'))return;if($('#mapDialog').open)$('#mapDialog').close();else openMap();return;}
