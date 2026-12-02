@@ -1,4 +1,4 @@
-import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=60.1';
+import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=60.2';
 
 const Phaser = globalThis.Phaser;
 const pitch = .72;
@@ -30,7 +30,7 @@ export function createGame(readState, options = {}) {
   const rendererType = options.renderer === 'canvas' ? Phaser.CANVAS : options.renderer === 'gpu' ? Phaser.AUTO : Phaser.CANVAS;
   class Isle extends Phaser.Scene {
     preload() {
-      for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v60-kitchen-counter','v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].flatMap(k=>['v57-date-'+k,'v57-base-'+k]),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) this.load.image(key, `/art/v25/${key}.webp`);
+      for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v60-kitchen-counter',...['doublebed','nightstand','dresser','sideboard'].map(k=>'rc1-'+k),...['classic','rose','ocean','oak'].flatMap(c=>['rug','bed','sofa','table','doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k+'-side')), ...['classic','rose','ocean','oak'].flatMap(c=>['doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k)),...['rug','bed','sofa','table','plant','lamp','hearth','bookshelf'].map(k=>'v60-oak-'+k),...Object.entries({wall:['cream','sage','rose'],floor:['oak','white','walnut'],curtain:['linen','ocean','rose']}).flatMap(([part,values])=>values.map(v=>'v60-finish-'+part+'-'+v)),'v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].flatMap(k=>['v57-date-'+k,'v57-base-'+k]),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) this.load.image(key, `/art/v25/${key}.webp`);
       for (const key of [...outfits.map(dailyOutfit),...[...baseOutfits,'ranger30'].map(battleOutfit)]) {
         this.load.spritesheet(walkSheet(key), `/art/v25/${walkSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
         this.load.spritesheet(directionSheet(key), `/art/v25/${directionSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
@@ -188,6 +188,7 @@ export function createGame(readState, options = {}) {
       this.markerLabels.clear();
       this.atmosphereLayer.clear();
       for (const item of [...this.entities.values(), ...this.labels.values()]) item.setVisible(false);
+      if(indoor60(mode))this.drawFinishes60(state,mode);
       const actors = battle ? Object.values(battle.actors) : (state?.players || []).filter(p=>(p.scene||'home')===mode);
       const me = actors.find(actor => actor.id === id);
       const date=!battle&&state?.dates57?.active?.scene===mode&&actors.length===2?state.dates57.active:null;
@@ -347,7 +348,7 @@ export function createGame(readState, options = {}) {
         if(['sea','home','island'].includes(mode)){layer.lineStyle(1,0xe0f4ed,.45);for(let i=0;i<4;i++){const px=250+((t*25+i*180)%710),py=100+i*28+Math.sin(t*2+i)*3;layer.lineBetween(px-7,py,px,py-3).lineBetween(px,py-3,px+7,py);}}
         if(['forest','mountain','home','town'].includes(mode))for(let i=0;i<12;i++){const px=220+(i*173+t*13)%760,py=140+(i*91+t*7)%230;layer.fillStyle(0xf2e7b1,.45).fillEllipse(px,py,3,2);}
       }
-      if(indoor60(mode)){for(const f of (annex60(mode)?state.world.house60?.rooms?.[mode]?.furniture:state.world.interior)||[]){if(!['lamp','hearth'].includes(f.item)||!interiorSlots[f.slot])continue;const [lx,ly]=furniturePos(f);this.warmPool(lx,ly,48,(f.item==='hearth'?.7:.45)*(reduce?1:.96+.04*Math.sin(t*2+lx)));}}
+      if(indoor60(mode)){const light=this.finishes60(state,mode).light;if(light==='warm'||light==='soft')this.warmPool(600,320,light==='warm'?190:150,light==='warm'?1.25:.65);for(const f of (annex60(mode)?state.world.house60?.rooms?.[mode]?.furniture:state.world.interior)||[]){if(!['lamp','hearth'].includes(f.item)||!interiorSlots[f.slot]||light==='off')continue;const [lx,ly]=furniturePos(f);this.warmPool(lx,ly,48,(f.item==='hearth'?.7:.45)*(light==='warm'?1.35:light==='soft'?.65:1)*(reduce?1:.96+.04*Math.sin(t*2+lx)));}}
       const eco=a.ecology;
       for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
       for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen)this.landmark('eco-wild-'+v.id,v.name,x,y,'observe',{size:25,dx:15,lift:31,badge:true});}
@@ -447,9 +448,27 @@ export function createGame(readState, options = {}) {
       const cards=state.world.together59?.cards;if(cards){const g=this.floor;g.fillStyle(0x896647,1).fillRoundedRect(270,118,72,54,5);g.fillStyle(0xe3c99f,1).fillRoundedRect(274,122,64,46,3);for(const [i,c] of Object.values(cards).entries()){if(!c.note&&!c.plan)continue;g.fillStyle(i?0xe8bdc7:0xc6dec0,1).fillRoundedRect(280+i*29,129,25,32,2);g.fillStyle(0x987854,1).fillCircle(292+i*29,131,2);g.lineStyle(1,0x8d7867,.7).lineBetween(284+i*29,141,301+i*29,141).lineBetween(284+i*29,148,298+i*29,148);}}
       if(d.toy)this.sprite('collection58-toy','v58-toy',515,480,22,{width:22,depth:480});
     }
+    finishes60(state,mode){return (annex60(mode)?state.world.house60?.rooms?.[mode]:state.world.home53)?.finishes||{};}
+    drawFinishes60(state,mode){
+      const f=this.finishes60(state,mode);
+      for(const [i,part] of ['wall','floor','curtain'].entries()){const key='v60-finish-'+part+'-'+f[part];if(this.textures.exists(key))this.sprite('finish60-'+part,key,600,588,432,{width:1000,depth:-1999+i});}
+    }
+    drawFurniture60(state,mode,f){
+      const [x,y]=furniturePos(f),finish=this.finishes60(state,mode),style=finish.style&&finish.style!=='inherit'?finish.style:(state.world.collection58?.style||'classic');
+      const side=f.rotation===90,styled='v60-'+style+'-'+f.item+(side?'-side':''),variant='v58-'+style+'-'+f.item,base='rc1-'+f.item;
+      const key=this.textures.exists(styled)?styled:this.textures.exists(variant)?variant:this.textures.exists(base)?base:'life-'+f.item;
+      const wide=['sofa','doublebed','sideboard'].includes(f.item),rug=f.item==='rug';
+      if(!rug)this.shadow(x,y,70);
+      let height=rug?60:wide?100:85,width=rug?100:wide?108:82;
+      if(key.startsWith('v60-')){ // New directional props must keep their native aspect ratio.
+        width=({rug:side?86:100,bed:side?105:80,doublebed:side?125:110,sofa:108,table:95,nightstand:58,dresser:77,sideboard:108,plant:82,lamp:82,hearth:82,bookshelf:82})[f.item]||82;
+        const frame=this.textures.getFrame(key);height=width*frame.height/frame.width;
+      }
+      this.sprite('interior-'+f.slot,key,x,y,height,{width,depth:rug?-800:y});
+    }
     drawAnnex60(state,mode){
       const q=state.world.house60?.rooms?.[mode];if(!q)return;
-      for(const f of q.furniture||[]){const [x,y]=furniturePos(f);const variant='v58-'+state.world.collection58?.style+'-'+f.item;const key=this.textures.exists(variant)?variant:'rc1-'+f.item;if(f.item!=='rug')this.shadow(x,y,70);this.sprite('interior-'+f.slot,key,x,y,f.item==='rug'?60:f.item==='sofa'?100:85,{width:f.item==='rug'?100:f.item==='sofa'?108:82,depth:f.item==='rug'?-800:y});}
+      for(const f of q.furniture||[])this.drawFurniture60(state,mode,f);
       if(mode==='kitchen60'){this.sprite('kitchen60-counter','v60-kitchen-counter',805,240,72,{width:150,depth:205,lift:10});this.landmark('kitchen60-cook','共同厨房',805,240,'kitchen',{size:34,dx:75,sign:true});}
       else{this.floor.fillStyle(0x9b745f,1).fillRoundedRect(553,82,94,58,6);this.floor.fillStyle(0xf8e4c8,1).fillRoundedRect(558,87,84,48,3);this.floor.fillStyle(0xd29199,1).fillCircle(591,104,9).fillCircle(605,104,9);this.floor.fillTriangle(583,108,613,108,598,124);}
     }
@@ -458,7 +477,7 @@ export function createGame(readState, options = {}) {
       for(let i=0;i<interiorSlots.length;i++){
         const f=(w.interior||[]).find(v=>v.slot===i);
         const [x,y]=f?furniturePos(f):interiorSlots[i];
-        if(f&&this.textures.exists('life-'+f.item)){if(f.item!=='rug')this.shadow(x,y,70);const classicAsset=({sofa:'rc1-sofa',bookshelf:'rc1-bookshelf',bed:'rc1-bed',table:'rc1-table',hearth:'rc1-hearth',lamp:'rc1-lamp',rug:'rc1-rug',plant:'rc1-plant'})[f.item]||'life-'+f.item;const variant='v58-'+w.collection58?.style+'-'+f.item;const asset=this.textures.exists(variant)?variant:classicAsset;this.sprite('interior-'+i,asset,x,y,f.item==='rug'?60:f.item==='sofa'?100:85,{width:f.item==='rug'?100:f.item==='sofa'?108:82,depth:f.item==='rug'?-800:y});}
+        if(f)this.drawFurniture60(state,'interior',f);
         else if(!(w.interior||[]).some(v=>v.pos)&&this.viewer&&Math.hypot(this.viewer.x-x,this.viewer.y-y)<65){this.floor.lineStyle(1,0xe3dfc8,.24).strokeRoundedRect(x-30,y*pitch-12,60,24,7);this.label('slot-'+i,String(i+1),x,y*pitch,'#e3dfc8',10);}
       }
       if(state.homecoming?.gift){this.sprite('v56-surprise','v56-envelope',650,505,32,{width:46,depth:506});this.label('v56-surprise','给你的心意',650,505*pitch-44,'#f8e6be',11);}
@@ -592,7 +611,7 @@ export function createGame(readState, options = {}) {
       const pairFrame=seated?12:actor.scenic?(this.mode==='forest'?13:12):social?.mode==='hug'?10:social?.mode==='dance'?11:(v.direction==='back'?5:0)+(handWalk&&!reduce?1+Math.floor(sharedStride/18)%4:0);
       const walkingArt=moving&&!reduce&&(!pairArt||handWalk)&&gestureFrame==null&&!activePose;
       const frame=walkingArt?walkFrame(v.direction,handWalk?sharedStride:v.stride):pairArt?pairFrame:gestureFrame??directionFrame(v.direction,false,0);
-      const seatLift=seated&&living.item==='sofa'?28:seated&&living.item==='bed'?16:0;
+      const seatLift=seated&&living.item==='sofa'?28:seated&&['bed','doublebed'].includes(living.item)?16:0;
       const artHeight=seated&&living.item==='sofa'?78:height,artWidth=artHeight;
       const footX=0,footY=artHeight*.035;
       const costume=battle?battleOutfit(outfit):dailyOutfit(outfit);

@@ -27,7 +27,7 @@ async def action(ws,a,ok=True,**kw):
 async def first():
     async with websockets.connect(URI,max_queue=None) as a,websockets.connect(URI,max_queue=None) as b:
         assert await login(a,'a')==0;assert await login(b,'b')==1
-        s=await wait(a,lambda s:len(s['players'])==2);assert len(s['collections58']['catalog'])==50
+        s=await wait(a,lambda s:len(s['players'])==2);assert len(s['collections58']['catalog'])==len(__import__('collections58').CATALOG)
         assert data(s)['owned']['pet_rose']['at'] is None
         await action(a,'discover',False,item='shell');await send(a,'look',index=6);s=await wait(a,lambda v:actor(v,0)['look']==0)
         s=await drive(a,0,s,530,270);await send(a,'life',action='flower_harvest',bed=0);s=await wait(a,lambda v:'look_6' in data(v)['owned']);sb=await wait(b,lambda v:'look_7' in data(v)['owned']);assert data(s)==data(sb);assert any('收藏了' in x['title'] for x in sb['homecoming']['pending']);print('PASS harvest unlocks shared pair/style, locked look rejected, partner recap',flush=True)

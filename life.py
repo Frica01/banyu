@@ -110,6 +110,8 @@ def design_valid(r,pieces,candidate):
     # Fixed kitchen, pet corner and doorway remain reachable. Validate the full
     # prospective layout before mutating anything, including both players.
     solid=[furniture_position(f) for f in pieces if f['item']!='rug']
+    import house60
+    if candidate['item']!='rug' and any(math.dist(furniture_position(candidate),house60.GATES[k][0])<55 for k in house60.ROOMS if house60.open_room(r['world'],k)):return False
     if any(math.dist(a,b)<65 for i,a in enumerate(solid) for b in solid[i+1:]):return False
     if candidate['item']!='rug' and any(math.dist(furniture_position(candidate),q)<55 for q in ((600,505),(575,505),(625,505),(600,470),(600,445),(805,240),(480,475))):return False
     players=[(q['x'],q['y']) for q in r['players'].values() if scene(q)=='interior']
@@ -134,7 +136,7 @@ def store_piece(w,pieces,f):
     name,coins,materials=FURNITURE[f['item']];pieces.remove(f)
     if f.get('starter'):
         d=design_data(w)
-        if f['item'] not in d['starter']:d['starter'].append(f['item'])
+        d['starter'].append(f['item'])
     else:w['coins']+=coins;w['materials']+=materials
     return name
 
@@ -232,7 +234,7 @@ def home_action(r,p,m,t):
         d['display']=item;return '已更新共同收藏展示'
     return '未知家园操作'
 
-FURNITURE={'rug':('地毯',3,1),'sofa':('沙发',3,1),'plant':('绿植',3,1),'bed':('床铺',3,1),'table':('餐桌',3,1),'lamp':('台灯',3,1),'hearth':('遗迹壁炉',12,3),'bookshelf':('藏书柜',8,2)}
+FURNITURE={'rug':('地毯',3,1),'sofa':('沙发',3,1),'plant':('绿植',3,1),'bed':('床铺',3,1),'table':('餐桌',3,1),'lamp':('台灯',3,1),'hearth':('遗迹壁炉',12,3),'bookshelf':('藏书柜',8,2),'doublebed':('双人床',8,3),'nightstand':('床头柜',3,1),'dresser':('梳妆台',6,2),'sideboard':('餐边柜',6,2)}
 RECIPES={'fish_stew':('海鲜汤',{'fish':1,'herbs':1},'hearty'),'herb_salad':('香草沙拉',{'herbs':2},'fresh'),'garden_stew':('田园炖菜',{'tomatoes':1,'herbs':1},'fresh'),'wheat_bread':('麦香面包',{'wheat':2},'hearty')}
 
 def data(w):
@@ -263,20 +265,20 @@ def furniture_pose(r,p,f,t):
     if r.get('bond'):return '请先结束同行'
     slot,item=f['slot'],f['item'];old=p.get('lifePose') or {}
     if old.get('slot')==slot and old.get('item')==item:p.pop('lifePose',None);return '结束家具互动'
-    if item in ('sofa','table','hearth','bed'):
+    if item in ('sofa','table','hearth','bed','doublebed'):
         import house60
         src=scene(p);x,y=furniture_position(f);people=[q for q in r['players'].values() if q is not p and scene(q)==src];origin=(p['x'],p['y'])
         valid=(lambda x,y:house60.walkable(r['world'],src,x,y)) if src in house60.ROOMS else (lambda x,y:walkable(r['world'],x,y))
         # Feet stay on the walkable front edge, and each player has their own seat.
-        candidates=[(x-22,y+32),(x+22,y+32)]
+        candidates=[(x-32,y-22),(x-32,y+22)] if f.get('rotation')==90 else [(x-22,y+32),(x+22,y+32)]
         candidates.sort(key=lambda pt:math.dist(origin,pt))
         def safe(pt):
             n=max(1,math.ceil(math.dist(origin,pt)/5))
             return all(valid(origin[0]+(pt[0]-origin[0])*i/n,origin[1]+(pt[1]-origin[1])*i/n) for i in range(1,n+1)) and all(not close(q,pt,24) for q in people)
         pos=next((pt for pt in candidates if safe(pt)),None)
         if pos is None:return '座位暂时不可到达，请从家具前方靠近'
-        p.update(x=pos[0],y=pos[1]);mark_pose(p,{'sofa':'sit','table':'eat','hearth':'warm','bed':'sit'}[item],t,slot=slot,item=item)
-        return '坐下休息' if item in ('sofa','bed') else '共享晚餐' if item=='table' else '围炉休息'
+        p.update(x=pos[0],y=pos[1]);mark_pose(p,{'sofa':'sit','table':'eat','hearth':'warm','bed':'sit','doublebed':'sit'}[item],t,slot=slot,item=item)
+        return '坐下休息' if item in ('sofa','bed','doublebed') else '共享晚餐' if item=='table' else '围炉休息'
     mark_pose(p,'read' if item=='bookshelf' else 'tend',t,4,slot,item);return '阅读' if item=='bookshelf' else '照料家具'
 
 def handle(r,p,m,t):

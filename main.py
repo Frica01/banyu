@@ -16,6 +16,7 @@ import dates57
 import collections58
 import together59
 import house60
+import decor60
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -80,7 +81,7 @@ def room(code):
     fresh=code not in rooms
     if fresh: rooms[code]={'code':code,'world':migrate(load(code)),'players':{},'sockets':{},'lock':asyncio.Lock(),'race':None,'activity':None,'bond':None}
     life.data(rooms[code]['world']);life.home_data(rooms[code]['world']);life.flower_data(rooms[code]['world']);life.design_data(rooms[code]['world']);town.data(rooms[code]['world']);exploration.data(rooms[code]['world']);exploration.pet_data(rooms[code]['world']);party.data(rooms[code]['world'])
-    if fresh:collections58.sync(rooms[code]['world']);together59.data(rooms[code]['world']);house60.data(rooms[code]['world'])
+    if fresh:collections58.sync(rooms[code]['world']);together59.data(rooms[code]['world']);house60.data(rooms[code]['world']);decor60.data(rooms[code]['world'])
     return rooms[code]
 
 def state(r, viewer=None, timestamp=None):
@@ -330,6 +331,12 @@ async def play(ws:WebSocket,code:str):
                     result=combat.input_action(r,p,m,t)
                     if result and kind in ('combat_upgrade_gear','combat_equip','combat_unequip','combat_salvage','combat_talent'):
                         changed=True;msg={'combat_upgrade_gear':'装备强化成功','combat_equip':'已穿戴装备','combat_unequip':'已卸下装备','combat_salvage':'已分解装备','combat_talent':'已选择职业流派'}[kind]
+                elif kind=='decor60':
+                    updated,result=decor60.handle(r,p,m,t)
+                    if updated:collections58.sync(w,t,p);save(r)
+                    await asyncio.wait_for(ws.send_json({'type':'decor60_result','ok':updated,'message':result}),.35)
+                    if updated:await broadcast(r)
+                    continue
                 elif kind=='house60':
                     updated,result=house60.handle(r,p,m,t)
                     if updated and m.get('action')!='use':

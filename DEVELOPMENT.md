@@ -1,6 +1,6 @@
 # 伴屿 · 开发与维护文档
 
-> 当前版本：6.0 Alpha 1 · 我们的新家。基线：5.9 Alpha。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+> 当前版本：6.0 Alpha 2 · 家的模样。基线：6.0 Alpha 1。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
 
 ## 1. 产品与实现约束
 
@@ -13,6 +13,8 @@
 
 | 路径 | 职责 |
 | --- | --- |
+| `decor60.py` | 房间独立外观、0/90朝向、共享实体储物箱、双修订号写入校验 |
+| `tools/art60a2.py` | Pillow/NumPy 生成独立外观层和方向家具图 |
 | `house60.py` | 独立住宅扩建、房间数据、布局/通道校验、主题、家具交互 |
 | `tools/art60.py` | 新厨房工作台透明 WebP 素材生成 |
 | `main.py` | FastAPI、WebSocket 房间、身份槽位、模拟循环、锁、状态广播、SQLite 加载/保存/健康检查 |
@@ -223,3 +225,35 @@ Windows：启动 Docker Desktop，双击 `deploy.bat`。Linux/macOS：`python3 d
 运行 `python -m unittest discover -s tests -p 'test_*.py'`、`python tests/network60.py`、`python tests/render60.py`、`python tests/render59.py`、`node --check static/diorama.js`、`node --check static/engine.js`。浏览器 fixture 只验证实际渲染和发包，独立双 WebSocket 测试验证真实服务端。日志 `test-results/v60a1-*.log`；报告列出实测状态。Dockerfile 显式 COPY `house60.py`，既有 deploy.bat 和数据卷不变。
 
 新房间 ID 必须稳定；增加房间时维护门、落点、碰撞、背景、HUD、房间目录、场景权限及重连测试。Alpha 2 将优先扩展装修的材质、朝向和家具，而非增加更多同质房间。暂未做跨房间家具转移、全新大尺寸物理碰撞、真实睡眠、多宠物、连续建筑场景、真实手机和 Windows Docker 全量验收。旧版历史文档位于 `docs/history/DEVELOPMENT-v5.9.md`。
+
+
+## 11. 6.0 Alpha 2：家的模样
+
+### 数据结构与兼容性
+
+`world.home53.finishes` 或 `world.house60.rooms[room].finishes` 为可选对象，字段 `wall/floor/curtain/light/style`；不存在时分别继承旧主题、旧灯光及 `collection58.style`。枚举定义见 `decor60.FINISHES`，蔷薇和海盐家具仍受原图鉴解锁约束。原 `theme` 独立保留，设置单项外观不会覆盖它。所有装修房间独立计数 `revision`。
+
+`world.decor60 = {revision: 0, next_id: 1, storage: []}`，首次载入补默认值，使用原 SQLite JSON，不增加表。储物项 `{id, item, rotation?, starter?}`，保存原件的额外字段但去除原房间 `slot/pos`；id 单调递增，不能由客户端指定。取出分配目标房间空槽，位置重新校验，删除原储物条目。最多45件；普通回收与跨房间搬运完全分离，搬运不改变金币/材料，且免费标记不丢失。跨房间配色以目标房间为准（不是独立家具染色）。`rotation` 缺省0，支持0和90；旧家具不修改，旧版主题/柜子/宠物/留言仍有效。
+
+### 协议
+
+新增 `type: decor60`；服务端统一在 `main.py` 房间锁内调用 `decor60.handle`，成功后收录收藏、保存和广播。响应 `decor60_result` 包含 `ok/message`。失败不消费原件或资源，不发送成功状态。消息字段：
+
+| action | 额外参数 | 校验 |
+|---|---|---|
+| finish | part, value | 房间revision、枚举、既有套装解锁 |
+| rotate | slot | 房间revision、支持类型、布局可达、清理占用坐姿 |
+| pack | slot, storageRevision | 双revision、容量、家具存在 |
+| unpack | id, x, y, storageRevision | 双revision、储物ID、目标槽、网格、碰撞、可达 |
+
+所有消息需 `room`、整数 `revision`；必须在对应已建房间内、非挑战/同行。操作间隔0.2秒。旧版 `life/layout_*`、`house60` 指令及房间容量15不变。现有碰撞半径30和家具中心间距65保留，旧客厅布局另保护已扩建的两个门锚点。旋转不会改变近似圆形碰撞；侧向座位由 `life.furniture_pose` 使用相应偏移，动画继续使用5.9坐姿素材，未重做侧向身体姿势。
+
+### 客户端、美术和扩展
+
+`diorama.js` 的 `layout53` 模式新增装修下拉框、旋转与实体储物箱。房间和储物修订变化会清除失效选位；服务端仍是最终权威。`engine.js` 的 `drawFinishes60` 以和原房间背景相同的1000×432尺寸叠加透明层；`drawFurniture60` 根据房间风格、0/90方向及纹理存在性选择资产，保持新增方向图原始宽高比。灯光模式影响局部光晕，不改变昼夜或全局照明。墙纸/地板/窗帘不是新3D网格。
+
+新增家具请同时维护 `life.FURNITURE`、客户端 `lifeFurniture`、对应 `rc1-<item>.webp` 图鉴/编辑器素材与引擎预加载；方向资产 `v60-<style>-<item>-side.webp`，支持旋转时同步 `decor60.ROTATABLE` 及客户端允许列表，必要时更新座位规则；房间样式资源 `v60-finish-<part>-<value>.webp`。素材由 `python tools/art60a2.py` 生成，Pillow/NumPy 仅开发时使用。收藏目录自动读取 `life.FURNITURE`，旧解锁不受影响。每次变更缓存入口版本（本次60.2）。不要直接在多个模块重复扣款或修改储物列表。
+
+### 本轮测试与部署
+
+`python -m unittest discover -s tests -p 'test_*.py'`、`python tests/network60a2.py`、`python tests/render60a2.py`、`node --check static/diorama.js`、`node --check static/engine.js`、`node tests/renderer40.test.mjs`。前者包含原有功能及8项A2单元测试；真实双WebSocket验证同步、冲突及SQLite重启；Chromium实际Phaser使用离线状态模拟及发包捕捉。具体结果见 `TEST-REPORT.md`。Dockerfile COPY `decor60.py`，原一键部署及数据卷不变。开发文档与测试报告的A1版本已归档。真机/Windows Docker、完整浏览器端到端、长期经济及全战斗回归尚未验收。

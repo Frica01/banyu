@@ -1,0 +1,3 @@
+PASS room-local finish, stale revision, directional furniture and shared storage
+PASS independent rooms, cross-room transfer, duplicate withdrawal blocked, no currency change
+PASS SQLite restart and offline recap
