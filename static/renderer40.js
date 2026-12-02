@@ -31,7 +31,7 @@ export function setupRenderModes(game,readState,loadPreview=loadHome){
     if(active){el.textContent='Three.js 实验模式：2D 性能采样暂停';return;}
     if(!p){el.textContent='进入场景后开始采样';return;}
     const timing=p.samples>=15?`FPS ${p.fps.toFixed(1)} · P95 帧间隔 ${p.p95Ms.toFixed(1)} ms · 场景更新 ${p.updateMs.toFixed(1)} ms · >50ms ${p.slowFrames}/${p.samples} 帧`:'采样中…';
-    el.textContent=`${timing}｜目标 ${p.target} FPS${p.limit?' · 限制 '+p.limit:' · 跟随刷新率'} · ${p.width}×${p.height} · 生成纹理 ${p.generated} · 缓存命中/未命中 ${p.hits||0}/${p.misses||0} · 驱逐 ${p.evictions||0} · 首次预载至就绪 ${Math.round(p.startupMs)} ms`;
+    el.textContent=`${timing}｜目标 ${p.target} FPS${p.limit?' · 限制 '+p.limit:' · 跟随刷新率'} · ${p.width}×${p.height} · 生成纹理 ${p.generated} · 纹理源 ${p.textureSources} · RGBA估算 ${(p.textureRGBABytes/1048576).toFixed(1)} MiB · 闲置回收 ${p.idleReclaimed||0} · 缓存命中/未命中 ${p.hits||0}/${p.misses||0} · 驱逐 ${p.evictions||0} · 首次预载至就绪 ${Math.round(p.startupMs)} ms`;
   }
   function stopStats(){if(statsTimer!==null){clearInterval(statsTimer);statsTimer=null;}}
   $('graphicsDialog').addEventListener?.('close',stopStats);

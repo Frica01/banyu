@@ -1,6 +1,6 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix04';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix04';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix04';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix05';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix05';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix05';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -75,7 +75,7 @@ function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
   resetInput();closeDialogs();setView476(false);setZoomR07(1);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
-  retryCount=0;document.body.classList.remove('solo-play','more-open');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
+  retryCount=0;document.body.classList.remove('solo-play','more-open');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
 let viewZoomR07=1,viewAnchorR09=null,pinchAnchorR09=null;const pinchR07=createPinchR07();let touchSceneR07=null,gestureBaseR07=1;
@@ -98,15 +98,15 @@ $('#quiet64').onclick=()=>{quiet64=!quiet64;localStorage.setItem('banyu-quiet64'
 // Keep the lobby independent of the full texture atlas. A valid state starts the engine once.
 function ensureGame64(){
  const host=$('#world'),loading=$('#assetLoading64'),wasHidden=host.hidden;host.hidden=false;
- if(game){loading.hidden=gameReady64;if(wasHidden&&gameReady64&&host.clientWidth&&host.clientHeight){const scene=game.scene.getScenes(true)[0];scene?.scale?.refresh();window.dispatchEvent(new Event('resize'));}return game;}
+ if(game){if(gameReady64&&wasHidden&&game.loop&&!game.loop.running&&host.dataset.renderer!=='three')game.loop.wake();loading.hidden=gameReady64;if(wasHidden&&gameReady64&&host.clientWidth&&host.clientHeight){const scene=game.scene.getScenes(true)[0];scene?.scale?.refresh();window.dispatchEvent(new Event('resize'));}return game;}
  loading.hidden=false;
- game=createGame(readRenderState,{quality:typeof baseQuality476==='function'?baseQuality476():'balanced',renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;},onSceneLoading:(value,failed=false)=>{if(sceneLoading64===value&&sceneLoadingFailed64===failed)return;const changed=sceneLoading64!==value;sceneLoading64=value;sceneLoadingFailed64=failed;$('#sceneLoading64').hidden=!value;$('#sceneLoading64 p').textContent=failed?'暂时无法加载地图，请重试或返回首页。':'正在准备下一处风景…';$('#sceneLoadingRetry64').hidden=!failed;if(value&&changed)resetInput();}});
+ game=createGame(readRenderState,{quality:typeof baseQuality476==='function'?baseQuality476():'balanced',renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;if(host.hidden)game?.loop?.sleep();},onSceneLoading:(value,failed=false)=>{if(sceneLoading64===value&&sceneLoadingFailed64===failed)return;const changed=sceneLoading64!==value;sceneLoading64=value;sceneLoadingFailed64=failed;$('#sceneLoading64').hidden=!value;$('#sceneLoading64 p').textContent=failed?'暂时无法加载地图，请重试或返回首页。':'正在准备下一处风景…';$('#sceneLoadingRetry64').hidden=!failed;if(value&&changed)resetInput();}});
  if(typeof setupRenderModes==='function')setupRenderModes(game,readRenderState);return game;
 }
 
 function send(message) {
   if (!connected || socket?.readyState !== WebSocket.OPEN) return false;
-  if(sceneLoading64&&message.type==='move'&&(message.dx||message.dy))return false;
+  if(sceneLoading64&&((['move','combat_move'].includes(message.type)&&(message.dx||message.dy))||(message.type==='combat_aim'&&message.hold)||['combat_attack','combat_skill','combat_dash'].includes(message.type)))return false;
   if(orientationBlocked && !(message.type==='ping'||(['move','combat_move'].includes(message.type)&&!message.dx&&!message.dy)||(message.type==='combat_aim'&&!message.hold)))return false;
   if (['move','combat_move','combat_aim'].includes(message.type) && socket.bufferedAmount>16384) return false;
   try{socket.send(JSON.stringify(message));return true;}catch{return false;}
@@ -745,7 +745,7 @@ $('#zoomResetR07').onclick=()=>setZoomR07(1);
 $('#zoomMinusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07-.15);};
 $('#zoomPlusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07+.15);};
 // Read-only build and camera status, without room code, user identity or token.
-window.banyuDiagnostics=()=>({build:'bugfix13',ready:gameReady64,connection:{connected,joining,attempts:netTraceR13.attempts,reconnects:netTraceR13.reconnects,closeCode:netTraceR13.closeCode},zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
+window.banyuDiagnostics=()=>({build:'bugfix14',ready:gameReady64,renderRunning:game?.loop?.running??false,connection:{connected,joining,attempts:netTraceR13.attempts,reconnects:netTraceR13.reconnects,closeCode:netTraceR13.closeCode},zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
 function touchTapR07(e){
   const pt=worldPoint(e);if(!pt)return;e.preventDefault();
   if(state?.combat){const actor=tapActor();if(!actor||actor.hp<=0||state.combat.pausedAt||state.combat.phase!=='playing')return;const enemy=state.combat.enemies.filter(v=>v.hp>0&&Math.abs(v.x-pt.x)<42&&pt.y<=v.y+15&&pt.y>=v.y-112).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y-35)-Math.hypot(b.x-pt.x,b.y-pt.y-35))[0];if(enemy){clearTap();send({type:'combat_lock',target:enemy.id});send({type:'combat_attack'});return;}startTap(pt);return;}

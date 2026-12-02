@@ -1,4 +1,4 @@
-import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear, indoorFrameR02} from './world25.js?v=60.8-release02';
+import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear, indoorFrameR02} from './world25.js?v=60.8-bugfix05';
 
 const Phaser = globalThis.Phaser;
 const pitch = .72;
@@ -170,6 +170,24 @@ const socialModes64=['hand','hug','dance','pat','cuddle','goodnight'];
 const embrace64=mode=>['hug','cuddle','goodnight'].includes(mode);
 const socialBlend64=(phase,duration)=>Math.max(0,Math.min(1,phase/Math.min(.88,duration*.22),(duration-phase)/Math.min(.88,duration*.22)));
 const walkSheet=key=>'v59-walk-'+key.slice(4);
+export const battleSheetsR14=()=>[...baseOutfits,'ranger30'].flatMap(k=>[walkSheet(battleOutfit(k)),directionSheet(battleOutfit(k))]);
+export function sweepIdleR14(map,ms,grace=15000,onRemove=()=>{}){
+  let removed=0;
+  for(const [key,item] of map){
+    if(item.visible){item.idleSinceR14=null;continue;}
+    if(item.idleSinceR14==null){item.idleSinceR14=ms;continue;}
+    if(ms-item.idleSinceR14>=grace){item.destroy();map.delete(key);onRemove(key);removed++;}
+  }
+  return removed;
+}
+export function textureBytesR14(textures){
+  let bytes=0,count=0;
+  for(const key of textures.getTextureKeys()){
+    const t=textures.get(key);
+    for(const src of t.source||[]){if(src.width>0&&src.height>0){bytes+=src.width*src.height*4;count++;}}
+  }
+  return {textureSources:count,textureRGBABytes:bytes};
+}
 const walkFrame=(direction,stride)=>({front:0,side:8,back:16}[direction]??0)+Math.floor((stride%96)/12);
 const directionFrame=(direction,walking,stride)=>({front:0,side:5,back:10}[direction]??0)+(walking?1+Math.floor(stride/18)%4:0);
 const graded=['court39','rc2-interior','rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon','party34-park','cottage','lodge','grove','pond','bridge-fixed','bridge-broken','empty-plot','sprout','bloom','waystone'];
@@ -633,7 +651,7 @@ export function createGame(readState, options = {}) {
     preload() {
       this.preloadStartR05=performance.now();this.load.on?.('progress',value=>options.onProgress?.(value));
       for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v60-kitchen-counter',...['fish_stew','herb_salad','garden_stew','wheat_bread','tea','toast','coffee','cookie'].map(k=>'v60a6-'+k),'v60a3-swing-frame','v60a3-swing-seat',...['spring','summer','autumn','winter'].map(k=>'v60a3-yard-'+k),...['bed','path','fence','bench','swing','lamp','shell','stone'].map(k=>'v60a3-'+k),...['doublebed','nightstand','dresser','sideboard'].map(k=>'rc1-'+k),...['classic','rose','ocean','oak'].flatMap(c=>['rug','bed','sofa','table','doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k+'-side')), ...['classic','rose','ocean','oak'].flatMap(c=>['doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k)),...['rug','bed','sofa','table','plant','lamp','hearth','bookshelf'].map(k=>'v60-oak-'+k),...Object.entries({wall:['cream','sage','rose'],floor:['oak','white','walnut'],curtain:['linen','ocean','rose']}).flatMap(([part,values])=>values.map(v=>'v60-finish-'+part+'-'+v)),'v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean','lavender','honey'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].map(k=>'v57-base-'+k),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) if(!remoteLand64.has(key))this.load.image(key, `/art/v25/${key}.webp`);
-      for (const key of [...outfits.map(dailyOutfit),...[...baseOutfits,'ranger30'].map(battleOutfit)]) {
+      for (const key of outfits.map(dailyOutfit)) {
         this.load.spritesheet(walkSheet(key), `/art/v25/${walkSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
         this.load.spritesheet(directionSheet(key), `/art/v25/${directionSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
       }
@@ -643,7 +661,7 @@ export function createGame(readState, options = {}) {
     }
 
     create() {
-      this.perfR05=createPerfR05();this.perfCountsR05={hits:0,misses:0,evictions:0,sceneChanges:0};this.startupMsR05=Math.max(0,performance.now()-this.preloadStartR05);
+      this.perfR05=createPerfR05();this.perfCountsR05={hits:0,misses:0,evictions:0,sceneChanges:0,idleReclaimed:0};this.reduceQueryR14=window.matchMedia('(prefers-reduced-motion: reduce)');this.lastSweepR14=0;this.startupMsR05=Math.max(0,performance.now()-this.preloadStartR05);
       this.land = this.add.image(0, 0, 'court').setDepth(-2000);
       this.groundDetail = this.add.graphics().setDepth(-1100);
       this.breezeR04=this.add.graphics().setDepth(-619);this.airR04=this.add.graphics().setDepth(980);this.breezeTickR04=null;
@@ -671,7 +689,7 @@ export function createGame(readState, options = {}) {
     performanceR05(){
       const stats=this.perfR05?.snapshot()||{samples:0,fps:0,p95Ms:0,updateMs:0,slowFrames:0};
       let generated=0;for(const cache of this.studio66?.values()||[])generated+=cache.size;
-      return {...stats,...this.perfCountsR05,generated,entities:this.entities?.size||0,labels:this.labels?.size||0,startupMs:this.startupMsR05||0,scene:this.mode||'',quality:options.quality||'balanced',target:frameLimitR05(options.quality),limit:options.quality==='economy'?30:0,width:this.game.canvas.width,height:this.game.canvas.height};
+      return {...stats,...this.perfCountsR05,...textureBytesR14(this.textures),battleSheets:battleSheetsR14().filter(k=>this.textures.exists(k)).length,generated,entities:this.entities?.size||0,labels:this.labels?.size||0,startupMs:this.startupMsR05||0,scene:this.mode||'',quality:options.quality||'balanced',target:frameLimitR05(options.quality),limit:options.quality==='economy'?30:0,width:this.game.canvas.width,height:this.game.canvas.height};
     }
     appearanceCanvas(config,frame=null){
       if(!appearanceValid60(config))return null;
@@ -890,6 +908,19 @@ export function createGame(readState, options = {}) {
       this.load.image(key, `/art/v25/${key}.webp`);this.load.start();return false;
     }
 
+    ensureBattleR14(ms){
+      const keys=battleSheetsR14().filter(key=>!this.textures.exists(key));
+      if(!keys.length)return true;
+      const key='battle-r14';this.loadingLandKey64=key;this.attemptLand64??={};
+      const attempts=this.attemptLand64[key]||0,failed=attempts>=3&&!this.pendingLand64;
+      options.onSceneLoading?.(true,failed);
+      if(failed||this.pendingLand64||ms<(this.retryLand64?.[key]||0))return false;
+      this.pendingLand64=key;this.attemptLand64[key]=attempts+1;
+      this.load.once('complete',()=>{this.pendingLand64=null;if(battleSheetsR14().some(k=>!this.textures.exists(k))){this.retryLand64??={};this.retryLand64[key]=ms+3000;}});
+      for(const asset of keys)this.load.spritesheet(asset,`/art/v25/${asset}.webp`,{frameWidth:224,frameHeight:224});
+      this.load.start();return false;
+    }
+
     retryScenic64(){const key=this.loadingLandKey64;if(!key||this.pendingLand64)return;if(this.attemptLand64)this.attemptLand64[key]=0;if(this.retryLand64)this.retryLand64[key]=0;}
 
     update(ms, elapsed) {
@@ -899,10 +930,10 @@ export function createGame(readState, options = {}) {
       const battle = state?.combat, mode = battle?.mode || (state?.players.find(p=>p.id===id)?.scene || 'home');
       const t = ms / 1000, dt = Math.min(elapsed / 1000, .05);
       const island=state?.exploration?.voyage?.island||'fern';const partyMode=state?.party?.mode||'park';const sceneKey=mode+':'+(mode==='park'?partyMode:'')+':' +(battle?.adventure?.index??(mode==='island'?island:'classic'));
-      const startedR05=performance.now();const land=land64(mode,battle,partyMode,island);if(!this.ensureLand64(land,ms)){this.perfR05?.reset();return;}
+      const startedR05=performance.now();const land=land64(mode,battle,partyMode,island);if(battle&&!this.ensureBattleR14(ms)){this.perfR05?.reset();return;}if(!this.ensureLand64(land,ms)){this.perfR05?.reset();return;}
       if (sceneKey !== this.sceneKey) {
         switched=true;if(this.perfCountsR05)this.perfCountsR05.sceneChanges++;
-        if(this.sceneKey&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){const transition={interior:[520,105,77,51],forest:[580,36,63,44],mountain:[540,72,85,87],cave:[720,19,29,43],sea:[650,38,91,104],island:[620,46,92,91],town:[510,92,85,62],park:[480,74,102,79]}[mode]||[340,23,40,38];this.cameras.main.resetFX();this.cameras.main.fadeIn(...transition);}
+        if(this.sceneKey&&!(this.reduceQueryR14?.matches??false)){const transition={interior:[520,105,77,51],forest:[580,36,63,44],mountain:[540,72,85,87],cave:[720,19,29,43],sea:[650,38,91,104],island:[620,46,92,91],town:[510,92,85,62],park:[480,74,102,79]}[mode]||[340,23,40,38];this.cameras.main.resetFX();this.cameras.main.fadeIn(...transition);}
         this.sceneKey=sceneKey;
         this.mode = mode;
         for(const item of this.entities.values())item.destroy();for(const item of this.labels.values())item.destroy();
@@ -938,7 +969,7 @@ export function createGame(readState, options = {}) {
       const sharedSeat=!battle&&sharedActivity63(actors,mode,now);
       const sharedUmbrella=!battle&&state?.atmosphere?.weather==='rain'&&actors.length===2&&actors.every(a=>a.umbrella)&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<=62&&['home','town','forest','mountain','island','park','yard60'].includes(mode);
       this.bedPieces63=indoor60(mode)?(annex60(mode)?state?.world?.house60?.rooms?.[mode]?.furniture:state?.world?.interior)||[]:[];
-      this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.light475=daylight475(this.worldHour,mode);this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;this.motionR04=motionBudgetR04(options.quality,this.reducedMotion);this.weatherR04=state?.atmosphere?.weather||'clear';
+      this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.light475=daylight475(this.worldHour,mode);this.interaction=interaction;this.markerTime=t;this.reducedMotion=this.reduceQueryR14?.matches??false;this.motionR04=motionBudgetR04(options.quality,this.reducedMotion);this.weatherR04=state?.atmosphere?.weather||'clear';
       const camera = this.cameras.main;
       this.pairFocus=!battle&&actors.length===2&&(date||socialModes64.slice(1).includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<160;
       const width = camera.width / pixelRatio, height = camera.height / pixelRatio;
@@ -1029,7 +1060,7 @@ export function createGame(readState, options = {}) {
       const social=state?.bond;
       if(!battle&&social&&socialModes64.includes(social.mode)&&actors.length===2&&social.scene===mode){
         const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
-        const phase=Math.max(0,now-social.started),reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const phase=Math.max(0,now-social.started),reduce=this.reduceQueryR14?.matches??false;
         this.floor.fillStyle(0xf1d3a2,.13).fillEllipse(cx,cy*pitch,Math.abs(a.x-b.x)+37,Math.abs(a.y-b.y)*pitch+14);
         this.drawPairContact(actors,a,b,social,phase);
         const label={hand:'牵手同行',hug:phase<.88?'靠近彼此':phase>3.12?'轻轻分开':'拥抱',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱'}[social.mode];
@@ -1037,6 +1068,11 @@ export function createGame(readState, options = {}) {
         if(!this.quiet64)this.label('social-names',actors.map(q=>q.name||'旅人').join(' · '),cx,cy*pitch-97,'#f3e7c7',12);
         if(!this.quiet64&&!reduce&&(embrace64(social.mode)||social.mode==='pat')){const u=(phase*.7)%1,yy=cy*pitch-86-u*13,alpha=Math.sin(Math.PI*u)*.8;this.effects.fillStyle(0xffbcae,alpha).fillCircle(cx-3,yy,4).fillCircle(cx+3,yy,4).fillTriangle(cx-7,yy+1,cx+7,yy+1,cx,yy+9);}
         if(!this.quiet64&&!reduce&&social.mode!=='hand')for(let j=0;j<5;j++){const angle=j*Math.PI*2/5+phase*.8,r=23+Math.sin(phase*2+j)*7;this.effects.fillStyle(0xffd8a0,.35+.25*Math.sin(phase*3+j)).fillCircle(cx+Math.cos(angle)*r,cy*pitch-54+Math.sin(angle)*15,1.5);}
+      }
+      if(ms-this.lastSweepR14>=2000){
+        this.lastSweepR14=ms;
+        this.perfCountsR05.idleReclaimed+=sweepIdleR14(this.entities,ms,15000,key=>{this.motion.delete(key);this.steps.delete(key);this.occlusion.delete(key);});
+        this.perfCountsR05.idleReclaimed+=sweepIdleR14(this.labels,ms);
       }
       this.perfR05?.record(ms,performance.now()-startedR05);
     }
@@ -1142,7 +1178,7 @@ export function createGame(readState, options = {}) {
     }
 
     drawAtmosphere(state,mode,t,dt){
-      const a=state.atmosphere,layer=this.atmosphereLayer,indoor=indoor60(mode)||mode==='cave',reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const a=state.atmosphere,layer=this.atmosphereLayer,indoor=indoor60(mode)||mode==='cave',reduce=this.reduceQueryR14?.matches??false;
       const light=this.light475||daylight475(a.hour,mode),night=light.night;
       this.weather475=weatherBlend475(this.weather475,a.weather,dt,reduce);
       const {rain,mist}=this.weather475,cloud=Math.max(rain,mist);
@@ -1553,7 +1589,7 @@ export function createGame(readState, options = {}) {
       const [fx, fy] = spots.fish;
       this.sprite('pond', 'pond', fx + 52, fy + 57, 90, {width:164, depth:-641});
       // Compatibility renderer: subtle animated glints inside the existing painted pond.
-      if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      if(!(this.reduceQueryR14?.matches??false)){
         const px=fx+65,py=(fy+57)*pitch-43,g=this.waterSurface;
         for(let i=0;i<3;i++){const phase=(t*.30+i/3)%1;g.lineStyle(.7,0xc1eddd,.28*Math.sin(phase*Math.PI));g.strokeEllipse(px,py,7+phase*41,3+phase*19,32);}
         for(let i=0;i<4;i++){const u=t*.7+i*1.7,x=px-18+i*10+Math.sin(u)*3,y=py+Math.cos(u*1.3)*7;g.lineStyle(.8,0xcde7d1,.12+.10*Math.sin(u));g.lineBetween(x-3,y,x+3,y-.6);}
@@ -1663,7 +1699,7 @@ export function createGame(readState, options = {}) {
       const phase=paired?Math.max(0,now-social.started):0;
       if(facePartner&&Math.abs(actor.partnerX-v.x)>3)v.flip=actor.partnerX<v.x;
       else if(!v.moving&&actor.facing&&Math.abs(actor.facing[0])>.15)v.flip=actor.facing[0]<0;
-      const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduce=this.reduceQueryR14?.matches??false;
       const gesture=paired&&embrace64(social.mode)?(reduce?.55:Math.sin(Math.PI*Math.min(1,phase/Math.max(.1,(social.until??social.started+4)-social.started)))):0;
       const dance=paired&&social.mode==='dance'&&!reduce?Math.sin(phase*Math.PI*2/1.4):0;
       const dash = actor.dashUntil > now;
