@@ -1,6 +1,6 @@
-import {createGame} from './engine.js?v=60.8-poem476';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-poem476';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
+import {createGame} from './engine.js?v=60.8-release02';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-release02';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-release02';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -109,7 +109,7 @@ function notice(text) {
 
 function setGuide(mode) {
   guideMode = mode;
-  if (!mode || mode === 'partner') localStorage.setItem(guidePreference, '1');
+  if (!mode || mode === 'partner' || mode === 'leisure') localStorage.setItem(guidePreference, '1');
   renderGuide();
 }
 
@@ -127,7 +127,8 @@ function renderGuide() {
   const fighting = mobile ? '点敌人锁定并攻击，点地面移动，技能与闪避仍在右下角' : '长按 J 自动攻击，鼠标左键瞄准，Tab 切换锁定，K/E/Q/R 放技能，空格闪避';
   const roleHelp = role ? `你的${role.skill}可${role.skillHint}。` : '';
   const steps = {
-    move: ['第 1 步 · 试着移动', `${movement}。你操控的是金色脚环标记的旅人。`],
+    move: ['初来小岛 · 随心走走', `${movement}。你操控的是带浅色脚环的旅人。没有必做任务。`],
+    leisure: ['今天想做什么？','去海边走走、回小屋休息，或者打开「今天」挑一个喜欢的活动。也可以直接收起提示。'],
     garden: ['第 2 步 · 播下第一朵花', `走到发光的共育花圃旁，${interaction}播种。`],
     partner: ['第 3 步 · 邀请伙伴', '花成熟后可以收获。点上方「邀请伙伴」分享房间链接，两人上线后从手册开启远征。'],
     help: combat ? ['远征操作', `${movement}，${fighting}。${roleHelp}${combat.mode === 'defense' ? '在场内建塔，靠近防御塔可以升级。' : '看到首领红圈时，及时离开或闪避。'}`] :
@@ -143,7 +144,7 @@ function advanceGuide() {
   if (!own || state.combat || (own.scene||'home')!=='home') return;
   if (guideMode === 'move') {
     guideOrigin ??= {x: own.x, y: own.y};
-    if (Math.hypot(own.x - guideOrigin.x, own.y - guideOrigin.y) >= 32) setGuide('garden');
+    if (Math.hypot(own.x - guideOrigin.x, own.y - guideOrigin.y) >= 32) setGuide('leisure');
   } else if (guideMode === 'garden' && gardenAttempt && now() <= gardenAttempt.expires &&
       state.world.plants.join() !== gardenAttempt.plants) {
     gardenAttempt = null;
@@ -226,7 +227,7 @@ function connect(reconnecting=false) {
       if (sceneChanged || fresh) renderGuide();
       renderStatus();
       playEffects(message.combat);
-      if(fresh&&!reconnecting&&message.homecoming?.pending?.length&&!orientationBlocked&&!message.combat&&!message.party&&!message.invite&&!all('dialog[open]').length&&['home','interior'].includes(me()?.scene||'home'))openLife('welcome53');
+      // Return to the world first; homecoming messages stay available from 今天 / 回家看看.
     }
   };
   connection.onclose = event => {
@@ -411,7 +412,7 @@ function renderStatus() {
   renderAreaPanel(current);
   $('#interiorStatus').hidden=!!combat||!inside;
   const annex=['bedroom','kitchen60'].includes(current);$('#annex60Status').hidden=!!combat||!annex;$('#annex60Title').textContent=placeName(current);$('#annex60Info').textContent=`${world.house60?.rooms?.[current]?.furniture?.length||0}/15 件家具 · ${players.find(q=>q.id!==id)?.scene===current?'伙伴在身边':'属于我们的房间'}`;$('#annex60Cook').hidden=current!=='kitchen60';$('#annex60Cook').disabled=!connected||!nearLife(805,240,95);$('#annex60Back').disabled=!connected;$('#annex60Decor').disabled=!connected;
-  const newHome=state.homecoming?.pending?.length||0;for(const el of [$('#homeChanges'),$('#indoorChanges')]){el.textContent='回家看看'+(newHome?' · '+newHome:'');el.disabled=!connected||!!combat||!!state.invite;}
+  const newHome=state.homecoming?.pending?.length||0;const today=$('#todayR02');today.textContent=newHome?'今天 · '+newHome:'今天';today.disabled=memoryBusy();for(const el of [$('#homeChanges'),$('#indoorChanges')]){el.textContent='回家看看'+(newHome?' · '+newHome:'');el.disabled=!connected||!!combat||!!state.invite;}
   const d=world.life||{};const partner=players.find(p=>p.id!==id);const partnerPlace=solo?'独自生活':partner?('伙伴在'+placeName(partner.scene||'home')):'伙伴离线';
   $('#lifeResources').textContent=`鲜鱼 ${d.fish||0} · 香草 ${d.herbs||0} · ${partnerPlace}`;
   $('#indoorHug').disabled=$('#indoorHand').disabled=!connected||partner?.scene!=='interior';$('#indoorStop').hidden=!bond?.mode;
@@ -1260,20 +1261,30 @@ const journeyPlaces=[
  {group:'together',title:'双人远航',scene:'town',point:[870,460],radius:60,desc:'两人到码头后邀请出海。',pair:true},
  {group:'together',title:'欢乐游乐园',scene:'park',desc:'餐厅、竞速、竞技、默契遗迹。',pair:true},
  {group:'together',title:'地下遗迹',scene:'home',desc:'回到海岸，在手册中选择难度并发起远征。',pair:true},
- {group:'together',title:'今天去哪里约会',action:'date',desc:'五个约会地点、双人休闲与共同纪念卡。'},
+ {group:'together',title:'今天去哪里约会',action:'date',desc:'九处约会地点、双人休闲与共同纪念卡。'},
  {group:'together',title:'共同纪念册',action:'memory',desc:'记录回忆、纪念日与愿望，可错峰上线。'},
  {group:'together',title:'给伙伴写信',action:'mail',desc:'离线也能留下心意，不消耗金币。'},
 ];
-let journeyGroup='life',journeySignature='';
+let journeyGroup='today',journeySignature='';
+$('#todayR02').onclick=()=>{journeyGroup='today';openJourney();};
 function openJourney(){if(memoryBusy()){notice('请先结束当前挑战或邀请，再查看旅程指南。');return;}if(all('dialog[open]').length)return;resetInput();journeySignature='';$('#journeyDialog').showModal();renderJourney();}
 function renderJourney(){
  const own=me();if(!own)return;const w=state.world,d=w.life||{},partner=state.players.find(p=>p.id!==id);
  $('#journeyResources').textContent=`金币 ${w.coins||0} · 材料 ${w.materials||0} · 鲜鱼 ${d.fish||0} · 香草 ${d.herbs||0} · ${soloPlay()?'独自生活':partner?'伙伴在线':'伙伴离线'}`;
  const solo=soloPlay();if(solo&&journeyGroup==='together')journeyGroup='explore';
- const signature=JSON.stringify([solo,journeyGroup,own.scene,!!partner,w.unlocked,state.navigation?.names?.cave,!!state.navigation?.busy]);
+ const ideas=todayIdeasR02(state,id);$('#journeyTitle').textContent=solo?'今天想做什么？':'今天想一起做什么？';
+ const signature=JSON.stringify([solo,journeyGroup,own.scene,!!partner,w.unlocked,state.navigation?.names?.cave,!!state.navigation?.busy,journeyGroup==='today'?ideas:null]);
  if(signature===journeySignature)return;journeySignature=signature;
- for(const button of all('[data-journey]'))button.setAttribute('aria-pressed',String(button.dataset.journey===journeyGroup));
+ for(const button of all('[data-journey]')){button.hidden=solo&&button.dataset.journey==='together';button.setAttribute('aria-pressed',String(button.dataset.journey===journeyGroup));}
  const list=$('#journeyList');list.replaceChildren();
+ if(journeyGroup==='today'){
+  const actions={date:()=>{dateTab='places';openDates();},welcome:()=>openLife('welcome53'),hearth:()=>openLife('hearth60'),garden:()=>openLife('garden44'),memory:()=>openMemory60(),journey:()=>{journeyGroup='explore';openJourney();}};
+  for(const item of ideas){const row=document.createElement('article'),copy=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p'),go=document.createElement('button');
+   row.className='journey-row today-r02';row.dataset.idea=item.key;title.textContent=item.title;desc.textContent=item.desc;go.type='button';go.textContent='看看';go.disabled=memoryBusy();
+   copy.append(title,desc);row.append(copy,go);go.onclick=()=>{if(memoryBusy())return;$('#journeyDialog').close();actions[item.key]?.();};list.append(row);}
+  if(!ideas.length){const p=document.createElement('p');p.textContent='先结束当前活动，再随心选择。';list.append(p);}
+  return;
+ }
  const choices=solo?[...journeyPlaces.filter(v=>v.group!=='together'),{group:'explore',title:'一个人的诗与远方',action:'date',desc:'九处休闲地点，烟花、风筝、影院、晚餐与纪念卡。'},{group:'explore',title:'独自远航',scene:'town',point:[870,460],radius:60,desc:'靠近码头后独自出海。'},{group:'explore',title:'欢乐游乐园',scene:'park',desc:'个人餐厅、环岛计时、宝石收集与机关遗迹。'},{group:'explore',title:'个人远征',scene:'home',desc:'回到海岸，在手册中选择职业与难度。'},{group:'life',title:'个人手账',action:'memory',desc:'保存小岛生活与未来来信。'}]:journeyPlaces;
  for(const item of choices.filter(v=>v.group===journeyGroup&&(v.scene!=='cave'||state.navigation?.names?.cave))){
   const row=document.createElement('article'),copy=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('p'),go=document.createElement('button');

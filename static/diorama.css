@@ -521,3 +521,8 @@ body.view476 :is(#homeStatus,#interiorStatus,#yard60Status,#annex60Status,#townS
 body.view476 #keyboardHint{opacity:.55}
 body.view476 #controls{opacity:.82}
 body.view476 #controls:focus-within{opacity:1}
+/* RELEASE 02: visible optional activity entry, consistent with the existing HUD. */
+#todayR02{color:#f0dfb7;border-color:#d8c69a70}
+#journeyTabs{flex-wrap:wrap}
+#journeyList .today-r02{background:#ffffff09;border-color:#c6c7a83d}
+#journeyList .today-r02 strong{color:#f1dfbc}

@@ -1,4 +1,4 @@
-import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
+import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear, indoorFrameR02} from './world25.js?v=60.8-release02';
 
 const Phaser = globalThis.Phaser;
 const pitch = .72;
@@ -800,6 +800,7 @@ export function createGame(readState, options = {}) {
         Math.min(width / (battle ? 1080 : 1230), height / 690);
       let focusX = (compact || scenicRegion) && me ? me.x : battle ? 500 : 600;
       let focusY = ((compact || scenicRegion) && me ? me.y - 32 : battle ? 300 : 287) * pitch;
+      if(!battle&&!tapMode&&!compact&&indoor60(mode)){const f=indoorFrameR02(width,height);zoom=f.zoom;focusX=f.x;focusY=f.y;}
       if(scenicRegion){const hw=width/zoom/2,hh=height/zoom/2;focusX=hw<500?Phaser.Math.Clamp(focusX,100+hw,1100-hw):600;focusY=hh<300*pitch?Phaser.Math.Clamp(focusY,hh,600*pitch-hh):300*pitch;}
       // A small cinematic close-up for stationary paired actions only. The camera
       // returns to its normal framing on cancel/scene change; no gameplay positions move.
