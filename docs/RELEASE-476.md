@@ -100,3 +100,8 @@ GitHub Actions [成功的 visual run](https://github.com/Frica01/banyu/actions/r
 ## 主线整合说明（2026-12-02）
 
 仓库所有者明确要求全部修改合入 main，源 PR #17（包含 #12–16）。原清单中正式发布门槛仍保留，代码合并不代表生产发布或正式 tag。R08 的真实 HTTP 测试曾因根路径缓存头遗漏失败，已补充 "." 与 HTML 响应判断，保留断言并重新检查；实际手机登录、双指与滚轮仍需部署验收。请以最终 main 提交的 Actions 状态为准。
+
+
+## BUGFIX 06 验收更新（R14 / R15）
+
+R14 6dba35d 的 test/visual 均通过，见 https://github.com/Frica01/banyu/actions/runs/46858981906 。R15 新增两个独立浏览器实际联机回归，检查结果以新提交为准。详见 DEVELOPMENT.md 中 BUGFIX 06 及实际性能数据。默认整合 main，但真机Safari/Android、持续运行温度与内存、真实旧库副本及生产部署仍需验收；不自动发布标签或部署。
