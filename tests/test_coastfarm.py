@@ -4,7 +4,7 @@ import coastfarm as farm, navigation as nav, main
 
 class CoastFarmTests(unittest.TestCase):
     def setUp(self):
-        self.w=migrate({'coins':0,'materials':0,'plants':[],'furniture':[]})
+        self.w=migrate({'coins':0,'materials':0,'plants':[],'furniture':[],'bridge':0})
         self.p={'id':0,'scene':'home','x':330,'y':310}
         self.q={'id':1,'scene':'home','x':340,'y':310}
         self.r={'world':self.w,'players':{'a':self.p,'b':self.q}}

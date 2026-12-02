@@ -2264,7 +2264,7 @@ function renderCoastFarm(){
  if(!$('#farmDialog').open)return;
  const quests=state.atmosphere?.ecology?.quests||[],npcs=state.atmosphere?.npcs||[];
  const rows=f.targets.filter(q=>q.kind===(farmTab==='animals'?'animal':'discovery'));
- const signature=JSON.stringify([farmTab,farmFocus,f,quests,here,busy,rows.map(q=>nearLife(...q.point,65)),Math.floor(now())]);
+ const signature=JSON.stringify([farmTab,farmFocus,f,quests,here,busy,rows.map(q=>[nearLife(...q.point,65),!!f.animals[q.id]?.ready_at&&f.animals[q.id].ready_at<=now()])]);
  // The signature only changes at a one-second cadence; no new textures or network actions.
  if(signature===farmSignature)return;farmSignature=signature;
  for(const b of all('[data-farm-tab]'))b.setAttribute('aria-pressed',String(b.dataset.farmTab===farmTab));
@@ -2285,7 +2285,7 @@ function renderCoastFarm(){
  for(const q of rows){
   const near=here&&nearLife(...q.point,65),go=button('自动前往',()=>farmNavigate({scene:'coastfarm',point:q.point,radius:55,label:q.name}),busy||near);
   if(q.kind==='animal'){
-   const v=f.animals[q.id],ready=!!v.ready_at&&v.ready_at<=now(),status=ready?'可以收获':v.ready_at?'成长中 · '+Math.max(0,Math.ceil(v.ready_at-now()))+'秒':'等待照料';
+   const v=f.animals[q.id],ready=!!v.ready_at&&v.ready_at<=now(),status=ready?'可以收获':v.ready_at?'成长中 · 稍后收获':'等待照料';
    const act=button(ready?'收获':'投喂',()=>send({type:'coastfarm',action:ready?'collect':'feed',target:q.id}),busy||!near||!!v.ready_at&&!ready||v.stock>=99);
    make(q.id,q.name,q.count+'只 / 尾 '+q.species+' · '+status+' · '+q.product+' '+v.stock+'/99',[go,act],farmFocus===q.id);
   }else{

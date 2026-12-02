@@ -1674,7 +1674,6 @@ export function createGame(readState, options = {}) {
       this.shadow(850, 225, 108);
       this.sprite('cottage', 'cottage', 360, 230, 171 + (world?.decor || 0) * 4);
       this.sprite('lodge', 'lodge', 850, 225, 140);
-      if(state.coastfarm)this.landmark('farm-entrance','海岸牧场 · 新区域',230,340,'plant',{size:45,sign:true});
       this.sprite('merchant',dailyOutfit('warden-alt'),780,260,70);this.landmark('home-merchant','海滨商人',780,260,'market',{size:48,dx:-34,sign:true});
       const [gx, gy] = spots.garden;
       if (guideGarden) this.landmark('garden-guide','共育花圃',gx,gy,'flag',{size:38,dx:-53,sign:true,focus:false});
