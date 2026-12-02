@@ -335,7 +335,30 @@ def run(browser,label,w,h,touch):
             menu=page.locator('#menuBody')
             assert menu.evaluate('el=>el.scrollHeight>el.clientHeight+20')
             swipe_scroll(page,menu)
-
+            # The three handbook selectors use the same landscape dialog and preserve native values.
+            for key,choice,original in [('soloRole','ranger','vanguard'),('difficulty','casual','normal'),('expeditionRoute','random','standard')]:
+                trigger=page.locator('#'+key+'Choice')
+                assert trigger.is_visible() and not page.locator('#'+key).is_visible(),(label,key)
+                trigger.click()
+                dialog=page.locator('#expeditionChoiceDialog')
+                assert dialog.is_visible()
+                box=dialog.bounding_box()
+                assert box['x']>=-1 and box['y']>=-1 and box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1,(label,key,box)
+                page.locator('#expeditionChoiceOptions [data-value="'+choice+'"]').click()
+                assert page.locator('#'+key).input_value()==choice
+                if key=='expeditionRoute':
+                    assert page.locator('#routeVariant').is_visible()
+                    trigger.click()
+                    page.screenshot(path=str(OUT/f'final-patch-route-{label}.png'))
+                    page.locator('#expeditionChoiceOptions [data-value="'+original+'"]').click()
+                else:
+                    trigger.click()
+                    page.locator('#expeditionChoiceOptions [data-value="'+original+'"]').click()
+            for mode in ['dungeon','defense']:
+                thumb=page.locator('[data-mode="'+mode+'"] img')
+                page.wait_for_function("mode=>{const i=document.querySelector('[data-mode='+mode+'] img');return i.complete&&i.naturalWidth>0&&i.getBoundingClientRect().width>=38}",arg=mode)
+                thumb.scroll_into_view_if_needed()
+                page.screenshot(path=str(OUT/f'final-patch-thumb-{mode}-{label}.png'))
             page.locator('[data-mode="dungeon"]').click()
             page.wait_for_function("document.body.classList.contains('battle-mobile')&&!document.querySelector('[data-act=attack]').disabled&&document.querySelector('#sceneLoading64').hidden&&banyuPerformance()?.battleSheets===10",timeout=90000)
             if menu.is_visible():page.locator('#menu').click()

@@ -75,7 +75,7 @@ function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
   resetInput();closeDialogs();clearArrival();notice('');setView476(false);setZoomR07(1);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
-  retryCount=0;document.body.classList.remove('solo-play','more-open','battle-mobile');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
+  retryCount=0;document.body.classList.remove('solo-play','more-open','battle-mobile','battle-finished');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
 let viewZoomR07=1,viewAnchorR09=null,pinchAnchorR09=null;const pinchR07=createPinchR07();let touchSceneR07=null,gestureBaseR07=1,sceneDragMobile=null,scenePressMobile=null,lastTapMobile=null;
@@ -445,6 +445,10 @@ function renderStatus() {
   const current=me()?.scene||'home',inside=current==='interior',inTown=current==='town',atSea=current==='sea',onIsland=current==='island';
   document.body.dataset.scene = combat?.mode || current;
   document.body.classList.toggle('battle-mobile',!!combat);
+  const terminal=!!combat&&['won','lost'].includes(combat.phase);
+  const wasTerminal=document.body.classList.contains('battle-finished');
+  document.body.classList.toggle('battle-finished',terminal);
+  if(terminal&&!wasTerminal)resetInput();
   if(!combat&&pointer!==null)stopStick();
   if(combat&&hybridControls()&&$('#expeditions').classList.contains('open')){$('#expeditions').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}
   renderAmbient();
@@ -1076,7 +1080,34 @@ $('#build').onclick = () => send({type:'combat_build',kind:$('#towerKind').value
 $('#sellTower').onclick=()=>send({type:'combat_sell_tower'});
 $('#upgradeTower').onclick = () => send({type:'combat_upgrade_tower'});
 $('#upgradeGear').onclick = () => send({type:'combat_upgrade_gear'});
-function renderRoutePreview(){const classic=$('#difficulty').value==='classic',random=$('#expeditionRoute').value==='random';$('#expeditionRoute').disabled=classic;$('#routeClassic').hidden=!classic;$('#routeRooms').hidden=classic;$('#routeVariant').hidden=classic||!random;}
+// Keep the original select values and change events as the single source of truth.
+const expeditionChoices=['soloRole','difficulty','expeditionRoute'];
+const expeditionTriggers=new Map();
+function syncExpeditionChoices(){
+ for(const [select,button] of expeditionTriggers){
+  button.textContent=select.selectedOptions[0]?.textContent||'请选择';
+  button.disabled=select.disabled;
+ }
+}
+for(const key of expeditionChoices){
+ const select=$('#'+key),button=document.createElement('button');
+ button.type='button';button.className='expedition-choice-trigger';button.id=key+'Choice';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','expeditionChoiceDialog');button.setAttribute('aria-label',select.labels[0]?.textContent||key);
+ select.after(button);expeditionTriggers.set(select,button);
+ select.addEventListener('change',syncExpeditionChoices);
+ button.onclick=()=>{
+  if(select.disabled||all('dialog[open]').length)return;
+  resetInput();
+  $('#expeditionChoiceTitle').textContent=select.labels[0]?.textContent||'远征选项';
+  const options=$('#expeditionChoiceOptions');options.replaceChildren();
+  for(const opt of select.options){
+   const choice=document.createElement('button');choice.type='button';choice.textContent=opt.textContent;choice.dataset.value=opt.value;choice.disabled=opt.disabled;choice.setAttribute('aria-pressed',String(opt.selected));
+   choice.onclick=()=>{select.value=opt.value;select.dispatchEvent(new Event('change',{bubbles:true}));$('#expeditionChoiceDialog').close();};
+   options.append(choice);
+  }
+  $('#expeditionChoiceDialog').showModal();
+ };
+}
+function renderRoutePreview(){const classic=$('#difficulty').value==='classic',random=$('#expeditionRoute').value==='random';$('#expeditionRoute').disabled=classic;$('#routeClassic').hidden=!classic;$('#routeRooms').hidden=classic;$('#routeVariant').hidden=classic||!random;syncExpeditionChoices();}
 $('#difficulty').addEventListener('change',renderRoutePreview);$('#expeditionRoute').addEventListener('change',renderRoutePreview);renderRoutePreview();
 for (const button of modeButtons) button.onclick = () => {if(hybridControls()){$('#expeditions').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}const difficulty=$('#difficulty').value;send({type:'combat_start', mode:button.dataset.mode,...(soloPlay()?{role:$('#soloRole').value}:{}),...(button.dataset.mode==='dungeon'&&difficulty!=='classic'?{difficulty,route:$('#expeditionRoute').value}:{})});};
 $('#roomGate').onclick=()=>{if(state?.combat?.adventure)send({type:'combat_gate',room:state.combat.adventure.index});};

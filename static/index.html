@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#142721">
   <title>伴屿 · Together Isle Beta 4.7.6</title>
-  <link rel="stylesheet" href="/diorama.css?v=60.8-mobile-feedback-detail">
+  <link rel="stylesheet" href="/diorama.css?v=60.8-final-patch">
 </head>
 <body data-scene="home">
   <div id="world" hidden></div>
@@ -49,10 +49,10 @@
           <p id="routeVariant" hidden>随机路线：可能先到营地，再进入伏击回廊；也可能进入秘法回廊。实际路线由服务端抽取。</p>
         </div>
         <button class="expedition" data-mode="dungeon" disabled>
-          <img src="/art/v25/rc5-ruins.webp" alt="" loading="lazy"><span>地下遗迹<small>四室探索 · 装备掉落</small></span>
+          <img src="/art/v25/rc5-ruins.webp" alt="" width="64" height="40" decoding="async"><span>地下遗迹<small>四室探索 · 装备掉落</small></span>
         </button>
         <button class="expedition" data-mode="defense" disabled>
-          <img src="/art/v25/rc5-rampart.webp" alt="" loading="lazy"><span>守卫水晶<small>布塔抵御三波进攻</small></span>
+          <img src="/art/v25/rc5-rampart.webp" alt="" width="64" height="40" decoding="async"><span>守卫水晶<small>布塔抵御三波进攻</small></span>
         </button>
         <p id="expeditionHint">等待另一位旅人上线</p>
         <div class="home-tools">
@@ -121,6 +121,7 @@
     </div>
   </main>
 
+  <dialog id="expeditionChoiceDialog" class="panel" aria-labelledby="expeditionChoiceTitle"><form method="dialog"><button aria-label="关闭远征选项">×</button></form><h2 id="expeditionChoiceTitle">远征选项</h2><div id="expeditionChoiceOptions" role="group" aria-labelledby="expeditionChoiceTitle"></div></dialog>
   <dialog id="bikeDialog" class="panel" aria-labelledby="bikeTitle"><form method="dialog"><button aria-label="关闭骑行">×</button></form><h2 id="bikeTitle">与你骑行</h2><p class="muted">沿海岸、小镇、森林和山脉自在骑行，随时下车赏景。</p><div id="bikeStyle"><label for="bikeColor">自行车颜色</label><select id="bikeColor"><option value="mint">薄荷绿</option><option value="rose">蔷薇粉</option><option value="cream">奶油白</option><option value="ocean">海盐蓝</option></select><label><input id="bikeBasket" type="checkbox" checked> 花篮</label><button id="bikeSave">保存装饰</button></div><button id="bikeStart">骑行</button></dialog>
   <dialog id="dateDialog" class="panel" aria-labelledby="dateTitle">
     <form method="dialog"><button aria-label="关闭约会面板">×</button></form>
@@ -190,6 +191,6 @@
   </div>
   <aside id="connectionPanel" hidden aria-label="连接状态"><p id="connectionText" role="status" aria-live="polite"></p><div><button id="connectionRetry">立即重连</button><button id="connectionExit">返回登录</button></div></aside>
   <script src="/vendor/phaser.min.js" defer></script>
-  <script type="module" src="/diorama.js?v=60.8-mobile-feedback-flow-close"></script>
+  <script type="module" src="/diorama.js?v=60.8-final-patch"></script>
 </body>
 </html>

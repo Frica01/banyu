@@ -238,5 +238,23 @@ with sync_playwright() as p:
   page.wait_for_function("rc().performanceR05().battleSheets===10&&!rc().pendingLand64",timeout=30000)
   assert page.evaluate("rc().ensureBattleR14(performance.now())===true")
   (out/f'texture-r14-{label}.json').write_text(json.dumps(page.evaluate("rc().performanceR05()"),indent=2),encoding='utf-8')
+  if label!='desktop':
+   # Explicit terminal-state fixture, separate from the real four-room network gate.
+   terminal_room={'world':{'mode':'duo','gear':{}},'players':{str(q['id']):{**q,'scene':'home'} for q in players}}
+   assert combat.start(terminal_room,'dungeon',time.time(),difficulty='normal')
+   fight=terminal_room['combat'];fight['phase']='won';fight['returnAt']=time.time()+18
+   fight['reward']={'coins':35,'materials':5}
+   page.evaluate("fight=>{state.combat=fight;renderStatus()}",fight)
+   assert page.locator('#battle').is_visible() and page.locator('#leave').is_visible()
+   assert not page.locator('#joystick').is_visible() and not page.locator('[data-act=attack]').is_visible()
+   box=page.locator('#battle').bounding_box()
+   assert box['x']>=-1 and box['y']>=-1 and box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1,(label,box)
+   page.screenshot(path=str(out/f'final-patch-result-won-{label}.png'))
+   page.evaluate("state.combat.phase='lost';renderStatus()")
+   assert not page.locator('[data-act=attack]').is_visible() and '挑战失败' in page.locator('#battleStatus').inner_text()
+   page.screenshot(path=str(out/f'final-patch-result-lost-{label}.png'))
+   page.evaluate("state.combat=null;state.players.forEach(q=>q.scene='home');renderStatus()")
+   assert not page.locator('#battle').is_visible() and not page.locator('[data-act=attack]').is_visible()
+   page.screenshot(path=str(out/f'final-patch-home-{label}.png'))
   assert not errors,errors;page.close();print('PASS',label,flush=True)
  browser.close()
