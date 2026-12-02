@@ -123,7 +123,35 @@ function studioRoom67(mode,finish,theme){
 }
 // Beta 4.7.1: hand-shaped editorial character silhouettes, in the existing 224px canvas.
 // Local coordinates only: standing soles remain at y=216; seated anchor stays compatible.
-export function studioPerson67(config,direction,step,seated,blink){
+// Beta 4.7.2: the vector body's arm geometry and the live contact overlay share anchors.
+export function personArm472(direction,step,seated,sign){
+  const side=direction==='side',walk=step!==null&&!seated;
+  const swing=walk?Math.sin(step*Math.PI/4):0,bob=walk?Math.abs(swing)*2:0;
+  const shoulder=(seated?54:43)+bob+27,hip=seated?140:139+bob,sw=side?12:23;
+  const x=112+sign*(side?6:sw-3),y=shoulder+4,reach=walk?sign*swing*(side?13:4):0;
+  return {
+    shoulder:[x,y],
+    elbow:[seated?112+sign*(side?11:21):x+sign*(side?4:6)+reach*.45,seated?hip+5:shoulder+36],
+    wrist:[seated?112+sign*(side?2:10):x+sign*(side?1:4)+reach,seated?hip+12:shoulder+56+(walk?Math.abs(swing)*-3:0)]
+  };
+}
+export function pairPoint472(sprite,point){
+  const x=(point[0]/224-.5)*sprite.displayWidth*(sprite.flipX?-1:1);
+  const y=(point[1]/224-.98)*sprite.displayHeight;
+  const a=sprite.rotation||0,c=Math.cos(a),s=Math.sin(a);
+  return [sprite.x+x*c-y*s,sprite.y+x*s+y*c];
+}
+export function pairSide472(id,leader,mode,dx,dy,flip){
+  if(!socialModes64.includes(mode)||(mode==='pat'&&id!==leader)||!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy*pitch)>70)return 0;
+  const toward=dx===0?(id===0?1:-1):Math.sign(dx);
+  return flip?-toward:toward;
+}
+export function pairEase472(mode,phase,duration){
+  if(!embrace64(mode)&&mode!=='pat')return 1;
+  const u=socialBlend64(phase,Math.max(.1,duration));
+  return u*u*(3-2*u);
+}
+export function studioPerson67(config,direction,step,seated,blink,contactSide=0){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=224;
   const ctx=canvas.getContext('2d'),{shape,rect,oval,gradient}=studioPen67(ctx);
   const c=config,side=direction==='side',back=direction==='back';
@@ -162,12 +190,9 @@ export function studioPerson67(config,direction,step,seated,blink){
   const sw=side?12:23,waist=side?10:15;
   // A shaped arm, separate wrist/hand, sleeve cuff and bent elbow.
   function arm(sign,far){
-    const x=112+sign*(side?6:sw-3),y=shoulder+4;
-    const reach=walk?sign*swing*(side?13:4):0;
-    const ex=seated?112+sign*(side?11:21):x+sign*(side?4:6)+reach*.45;
-    const ey=seated?hip+5:shoulder+36;
-    const wx=seated?112+sign*(side?2:10):x+sign*(side?1:4)+reach;
-    const wy=seated?hip+12:shoulder+56+(walk?Math.abs(swing)*-3:0);
+    // A reaching arm is rendered once, by the contact overlay, not twice.
+    if(sign===contactSide)return;
+    const {shoulder:[x,y],elbow:[ex,ey],wrist:[wx,wy]}=personArm472(direction,step,seated,sign);
     const color=far?clothDark:top;
     const d=`M${x-6} ${y-2} Q${ex-6} ${ey-6} ${ex-5} ${ey+2} L${wx-4} ${wy} L${wx+4} ${wy} Q${ex+6} ${ey+5} ${ex+6} ${ey-1} L${x+7} ${y-2}Z`;
     fabric(d,far?top:clothLight,color,x-6,y,x+6,wy);
@@ -344,11 +369,14 @@ export function createGame(readState, options = {}) {
       const key='room67-'+[mode,finish.wall||theme||'cream',finish.floor||'oak',finish.curtain||'linen'].join('-');
       return this.studioCache66('room67',key,()=>this.textures.addCanvas(key,studioRoom67(mode,finish,theme)),3)?key:null;
     }
-    person67(profile,outfit,direction,step,seated,blink){
+    personConfig472(profile,outfit){
       const classic=['short','long','short','bob','short','long','bob','short','bun','long'];const i=Math.max(0,outfits.indexOf(outfit));
-      const config=profile?.appearance60?.active&&appearanceValid60(profile.appearance60.config)?profile.appearance60.config:{hair:classic[i],hairColor:['chestnut','ink','honey','chestnut'][i%4],top:['cardigan','sweater','sailor'][i%3],topColor:['mint','lavender','cream','rose','ocean','ochre'][i%6],bottom:i%2?'skirt':'pants',bottomColor:i%2?'cream':'denim',head:'none',accessory:'none'};
-      const key='person67-471-'+Object.keys(appearanceOptions60).map(k=>config[k]).join('-')+'-'+direction+'-'+step+'-'+Number(seated)+'-'+Number(blink);
-      return this.studioCache66('person67',key,()=>this.textures.addCanvas(key,studioPerson67(config,direction,step,seated,blink)),80)?key:null;
+      return profile?.appearance60?.active&&appearanceValid60(profile.appearance60.config)?profile.appearance60.config:{hair:classic[i],hairColor:['chestnut','ink','honey','chestnut'][i%4],top:['cardigan','sweater','sailor'][i%3],topColor:['mint','lavender','cream','rose','ocean','ochre'][i%6],bottom:i%2?'skirt':'pants',bottomColor:i%2?'cream':'denim',head:'none',accessory:'none'};
+    }
+    person67(profile,outfit,direction,step,seated,blink,contactSide=0){
+      const config=this.personConfig472(profile,outfit);
+      const key='person67-472-'+Object.keys(appearanceOptions60).map(k=>config[k]).join('-')+(contactSide?'-contact'+contactSide:'')+'-'+direction+'-'+step+'-'+Number(seated)+'-'+Number(blink);
+      return this.studioCache66('person67',key,()=>this.textures.addCanvas(key,studioPerson67(config,direction,step,seated,blink,contactSide)),80)?key:null;
     }
     prop67(item,style,side,asset){
       if(side||!['sofa','table','rug'].includes(item))return null;
@@ -578,8 +606,10 @@ export function createGame(readState, options = {}) {
       if(!battle&&!state?.party&&state?.collections58)this.drawCollection58(state,mode);
       if(!battle&&!state?.party&&state?.navigation){this.drawGates(state,mode,t);if(nav?.point&&me)this.drawNavigation(me,nav,t);}
       if(tap?.point&&me){const [x,y]=tap.point,g=this.floor;g.lineStyle(1.5,0xe3f4d4,.8).strokeEllipse(x,y*pitch,23,10);g.fillStyle(0xe3f4d4,.32).fillEllipse(x,y*pitch,10,5);let prev=[me.x,me.y];for(const p of tap.route||[]){const d=Math.hypot(p[0]-prev[0],p[1]-prev[1]);for(let i=18;i<d;i+=24)g.fillStyle(0xe4f4d6,.56).fillCircle(prev[0]+(p[0]-prev[0])*i/d,(prev[1]+(p[1]-prev[1])*i/d)*pitch,1.8);prev=p;}if(tap.label)this.label('tap-target',tap.label,x,y*pitch-28,'#e9f9e6',11);}
-      const handBond=!battle&&state?.bond?.mode==='hand'&&state.bond.scene===mode&&actors.length===2?state.bond:null;
-      const handViews=handBond?actors.map(a=>this.smoothed('traveler-'+a.id,a,dt,false)):null;
+      const pairBond=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;
+      const pairViews=pairBond?actors.map(a=>this.smoothed('traveler-'+a.id,a,dt,false)):null;
+      const handBond=pairBond?.mode==='hand'?pairBond:null;
+      const handViews=handBond?pairViews:null;
       const handLeader=handBond?Math.max(0,actors.findIndex(a=>a.id===handBond.leader)):0;
       const handMotion=handViews?{moving:handViews.some(v=>v.moving),direction:handViews[handLeader].direction,flip:handViews[handLeader].flip}:null;
       const rideBond=!battle&&state?.bond?.mode==='ride'&&state.bond.scene===mode&&actors.length===(state.bond.solo?1:2)?state.bond:null;
@@ -594,7 +624,7 @@ export function createGame(readState, options = {}) {
         if(mode==='sea'){if(actor.id===state.bond?.leader)this.sprite('boat','boat32',actor.x+11,actor.y+13,82,{width:124,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='race'){this.shadow(actor.x,actor.y,64);this.sprite('kart-'+actor.id,'life-wagon',actor.x,actor.y+8,45,{width:76,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='kitchen'&&state.party.held?.[String(actor.id)]){const held=state.party.held[String(actor.id)];this.sprite('held-'+actor.id,'crop32-'+held.food,actor.x+25,actor.y-18,28,{width:25,depth:actor.y+2});}
-        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{...(date.key==='kite'?{}:{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null}}),datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,visualMotion:handViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,aboard:true,lifePose:{scene:mode,kind:'sit',item:null,until:null},visualMotion:{...rideViews[actors.indexOf(actor)],y:rideViews[actors.indexOf(actor)].y-29/pitch}}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
+        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const otherView=pairViews?.[actors.indexOf(other)]||other;const pose={...shown,...(date?{...(date.key==='kite'?{}:{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null}}),datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:otherView?.x,partnerY:otherView?.y,visualMotion:pairViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,aboard:true,lifePose:{scene:mode,kind:'sit',item:null,until:null},visualMotion:{...rideViews[actors.indexOf(actor)],y:rideViews[actors.indexOf(actor)].y-29/pitch}}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
       }
       if(rideBond)this.drawBike64(rideBond,rideViews,state.world.bike64,this.reducedMotion);
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,...petMotion63('follow',v.moving,t,0,this.reducedMotion)});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
@@ -625,6 +655,10 @@ export function createGame(readState, options = {}) {
       // pair's depth (not the HUD layer), so foreground scenery can occlude them.
       const g=this.pairArms,pa=this.entities.get('traveler-'+actors[0].id),pb=this.entities.get('traveler-'+actors[1].id);
       if(!contact63(pa,pb))return;
+      if(pa.pair472&&pb.pair472){
+        this.drawContact472(a,b,pa,pb,social,phase);
+        return;
+      }
       const colors=[0x578f89,0xad84a0,0xca8f60,0x84a773,0x739ec0,0xe5b07f,0xc6839d,0xc6839d,0x83b5cc,0x83b5cc];
       const hug=embrace64(social.mode),dance=social.mode==='dance',pat=social.mode==='pat';
       const duration=Math.max(.1,(social.until??social.started+4)-social.started);
@@ -643,6 +677,41 @@ export function createGame(readState, options = {}) {
         g.fillStyle(0xe9b997,blend).fillEllipse(tx,ty,9,7);
       }else if(hug){sleeve(ax,ay,cx+sign*7,cy,appearanceSleeve60(actors[0])??colors[actors[0].look%colors.length]??colors[0]);sleeve(bx,by,cx-sign*7,cy+5,appearanceSleeve60(actors[1])??colors[actors[1].look%colors.length]??colors[1]);}
       else{sleeve(ax,ay,cx,cy,appearanceSleeve60(actors[0])??colors[actors[0].look%colors.length]??colors[0]);sleeve(bx,by,cx,cy,appearanceSleeve60(actors[1])??colors[actors[1].look%colors.length]??colors[1]);g.fillStyle(0xf2c7a3,1).fillCircle(cx,cy,3.2);}
+    }
+
+    drawContact472(a,b,pa,pb,social,phase){
+      const g=this.pairArms,blend=pairEase472(social.mode,phase,(social.until??social.started+4)-social.started);
+      const sign=pb.x>=pa.x?1:-1,pat=social.mode==='pat',hug=embrace64(social.mode),dance=social.mode==='dance';
+      const points=[pa,pb].map(p=>p.pair472.arm?Object.fromEntries(Object.entries(p.pair472.arm).map(([k,v])=>[k,pairPoint472(p,v)])):null);
+      if(!points[0]&&!points[1])return;
+      g.setDepth(Math.max(a.y,b.y)+.5);
+      const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+      const mid=[(pa.x+pb.x)/2,points[0]&&points[1]?(points[0].wrist[1]+points[1].wrist[1])/2:(pa.y+pb.y)/2-34];
+      const target=(i,p,other)=>{
+        const dir=i===0?sign:-sign;
+        if(pat){
+          const head=pairPoint472(other,[112,23]);
+          return [head[0]-dir*5,head[1]+(this.reducedMotion?0:Math.sin(phase*7)*1.1)];
+        }
+        if(hug){const shoulder=pairPoint472(other,[112,81]);return [shoulder[0]-dir*4,shoulder[1]+5];}
+        return [mid[0]-dir*1.3,mid[1]-(dance?10:0)];
+      };
+      for(const [i,p,other] of [[0,pa,pb],[1,pb,pa]]){
+        const q=points[i];if(!q)continue;
+        const dir=i===0?sign:-sign,scale=p.displayHeight/86;
+        const end=mix([q.wrist[0],q.wrist[1]+2],target(i,p,other),blend);
+        const elbow=mix(q.elbow,[(q.shoulder[0]+end[0])/2-dir*2,(q.shoulder[1]+end[1])/2+(hug||pat?5:4)],blend);
+        const width=4.7*scale,color=p.pair472.color;
+        const cuff=mix(elbow,end,.84);
+        // Tapered sleeve, a soft cuff and a small separate hand. No extra limb sprite.
+        for(const [w,col] of [[width+1,0x62564d],[width,color]]){
+          g.lineStyle(w,col,1).beginPath().moveTo(...q.shoulder).lineTo(...elbow).lineTo(...cuff).strokePath();
+          g.fillStyle(col,1).fillCircle(elbow[0],elbow[1],w/2);
+        }
+        g.lineStyle(1,0xe9ddc8,.7).lineBetween(cuff[0]-1,cuff[1]-1,cuff[0]+1,cuff[1]+1);
+        g.fillStyle(0xc28f78,1).fillEllipse(end[0],end[1],5.2*scale,4.2*scale);
+        g.fillStyle(0xe3b99c,1).fillEllipse(end[0]-.35,end[1]-.55,4.5*scale,3.6*scale);
+      }
     }
 
     drawGroundDetail(mode){
@@ -1146,7 +1215,12 @@ export function createGame(readState, options = {}) {
       const footX=0,footY=artHeight*.035;
       const costume=battle?battleOutfit(outfit):dailyOutfit(outfit);
       const blink=!moving&&!living&&!activePose&&v.direction!=='back'&&blink63(t,actor.id,reduce);
-      const original=!battle&&!actor.aboard&&!paired&&!actor.scenic&&(!living||seated)&&gestureFrame==null&&this.person67(profile,outfit,seated?'front':v.direction,walkingArt?Math.floor(v.stride%96/12):null,seated,blink);
+      const artSeated=seated||!!actor.scenic;
+      const artDirection=artSeated?'front':v.direction;
+      const artStep=walkingArt?Math.floor((handWalk?sharedStride:v.stride)%96/12):null;
+      const artFlip=artDirection==='side'&&v.flip;
+      const contactSide=paired&&!artSeated?pairSide472(actor.id,social.leader,social.mode,actor.partnerX-v.x,actor.partnerY-v.y,artFlip):0;
+      const original=!battle&&!actor.aboard&&(paired||artSeated||!living&&gestureFrame==null)&&this.person67(profile,outfit,artDirection,artStep,artSeated,blink,contactSide);
       const custom=!original&&!battle&&profile?.appearance60?.active?this.appearanceTexture(profile.appearance60.config):null;
       const customFrame=walkingArt?frame:pairArt?43+frame:24+frame;
       const asset=custom||(walkingArt?walkSheet(costume):pairArt?'v51-pair-'+outfit:directionSheet(costume)),sourceFrame=custom?customFrame:frame;
@@ -1154,11 +1228,13 @@ export function createGame(readState, options = {}) {
       const portrait=!original&&!battle&&!actor.aboard&&!paired&&!actor.scenic&&(!living||seated)&&gestureFrame==null?this.portrait66(closed||asset,closed?undefined:sourceFrame,seated):null;
       this.sprite(key, original||portrait?.asset||closed||asset, v.x, v.y, artHeight, {
         frame:original?undefined:portrait?portrait.frame:closed?undefined:sourceFrame, width:artWidth,
-        flip: walkingArt?v.direction==='side'&&v.flip:pairArt?(actor.scenic||seated?false:social.mode==='hand'?handFacing:v.flip):gestureFrame===16||gestureFrame===18||v.direction==='side'?v.flip:false, lift: idleLift - footY + seatLift + (paired&&social.mode==='dance'&&!reduce?Math.abs(dance)*3:0),
+        flip: original?artFlip:walkingArt?v.direction==='side'&&v.flip:pairArt?(actor.scenic||seated?false:social.mode==='hand'?handFacing:v.flip):gestureFrame===16||gestureFrame===18||v.direction==='side'?v.flip:false, lift: idleLift - footY + seatLift + (paired&&social.mode==='dance'&&!reduce?Math.abs(dance)*3:0),
         x: footX + attack * (v.flip ? -1 : 1) * (actor.role==='vanguard'?32:8) + (facePartner?(v.flip?-1:1)*(-gesture*3+dance*2):0), angle: (v.flip ? -1 : 1) * (dash ? 14 : attack * (actor.role==='vanguard'?23:7))+(facePartner?(v.flip?-1:1)*(gesture*3+dance*4):0),
         stretch: casting ? 1.09 : dash ? .87 : !alive ? .7 : (!battle&&!moving&&!paired&&!actor.aboard&&!activePose&&(!living||seated)?idleBreath63(t,actor.id,reduce):1), alpha: alive ? 1 : .48,
       });
-      this.entities.get(key).setTint(battle&&actor.hurtUntil>now?0xffa99a:0xffffff);
+      const traveler=this.entities.get(key);
+      traveler.pair472=original&&paired?{arm:contactSide?personArm472(artDirection,artStep,artSeated,contactSide):null,color:parseInt(appearanceColors60.topColor[this.personConfig472(profile,outfit).topColor].slice(1),16)}:null;
+      traveler.setTint(battle&&actor.hurtUntil>now?0xffa99a:0xffffff);
       if(moving&&!reduce&&!actor.aboard&&this.mode!=='sea'&&!indoor60(this.mode)){
         const last=this.steps.get(key);if(!last||Math.hypot(v.x-last.x,v.y-last.y)>25){this.steps.set(key,{x:v.x,y:v.y});this.traces.push({x:v.x,y:v.y,at:t,side:Math.floor(v.stride/18)%2?1:-1});if(this.traces.length>28)this.traces.shift();}
       }else this.steps.delete(key);
