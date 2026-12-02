@@ -71,6 +71,7 @@ def run(browser,label,w,h,touch):
         page.locator('#zoomResetR07').click();page.wait_for_function("banyuDiagnostics().zoom===1")
         # Reopen ordinary UI and verify visible return, no keyboard movement
         # through a modal, and no stale zoom state after returning to lobby.
+        if not page.locator('#bag').is_visible():page.locator('#menu').click()
         page.locator('#bag').click()
         close=page.locator('#modal .dialog-close-r10 button')
         assert close.is_visible()
