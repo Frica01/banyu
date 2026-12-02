@@ -128,7 +128,7 @@ def design_valid(r,pieces,candidate):
 
 def release_furniture(r,slot):
     for q in r['players'].values():
-        if (q.get('lifePose') or {}).get('slot')==slot:q.pop('lifePose',None)
+        if scene(q)=='interior' and (q.get('lifePose') or {}).get('slot')==slot:q.pop('lifePose',None)
 
 def store_piece(w,pieces,f):
     name,coins,materials=FURNITURE[f['item']];pieces.remove(f)
@@ -255,20 +255,24 @@ def mark_pose(p,kind,t,duration=None,slot=None,item=None):
 def clear_stale_pose(r,p,t):
     v=p.get('lifePose')
     if not v:return
-    if v['scene']!=scene(p) or busy(r) or r.get('bond') or (v['until'] is not None and t>=v['until']) or (v['slot'] is not None and not any(f['slot']==v['slot'] and f['item']==v['item'] for f in r['world'].get('interior',[]))):p.pop('lifePose',None)
+    import house60
+    pieces=house60.pieces(r['world'],scene(p)) if scene(p) in house60.ROOMS else r['world'].get('interior',[])
+    if v['scene']!=scene(p) or busy(r) or r.get('bond') or (v['until'] is not None and t>=v['until']) or (v['slot'] is not None and not any(f['slot']==v['slot'] and f['item']==v['item'] for f in pieces)):p.pop('lifePose',None)
 
 def furniture_pose(r,p,f,t):
     if r.get('bond'):return '请先结束同行'
     slot,item=f['slot'],f['item'];old=p.get('lifePose') or {}
     if old.get('slot')==slot and old.get('item')==item:p.pop('lifePose',None);return '结束家具互动'
     if item in ('sofa','table','hearth','bed'):
-        x,y=furniture_position(f);people=[q for q in r['players'].values() if q is not p and scene(q)=='interior'];origin=(p['x'],p['y'])
+        import house60
+        src=scene(p);x,y=furniture_position(f);people=[q for q in r['players'].values() if q is not p and scene(q)==src];origin=(p['x'],p['y'])
+        valid=(lambda x,y:house60.walkable(r['world'],src,x,y)) if src in house60.ROOMS else (lambda x,y:walkable(r['world'],x,y))
         # Feet stay on the walkable front edge, and each player has their own seat.
         candidates=[(x-22,y+32),(x+22,y+32)]
         candidates.sort(key=lambda pt:math.dist(origin,pt))
         def safe(pt):
             n=max(1,math.ceil(math.dist(origin,pt)/5))
-            return all(walkable(r['world'],origin[0]+(pt[0]-origin[0])*i/n,origin[1]+(pt[1]-origin[1])*i/n) for i in range(1,n+1)) and all(not close(q,pt,24) for q in people)
+            return all(valid(origin[0]+(pt[0]-origin[0])*i/n,origin[1]+(pt[1]-origin[1])*i/n) for i in range(1,n+1)) and all(not close(q,pt,24) for q in people)
         pos=next((pt for pt in candidates if safe(pt)),None)
         if pos is None:return '座位暂时不可到达，请从家具前方靠近'
         p.update(x=pos[0],y=pos[1]);mark_pose(p,{'sofa':'sit','table':'eat','hearth':'warm','bed':'sit'}[item],t,slot=slot,item=item)
@@ -276,7 +280,7 @@ def furniture_pose(r,p,f,t):
     mark_pose(p,'read' if item=='bookshelf' else 'tend',t,4,slot,item);return '阅读' if item=='bookshelf' else '照料家具'
 
 def handle(r,p,m,t):
-    w=r['world']; d=data(w); a=m.get('action'); inside=scene(p)=='interior'
+    w=r['world']; d=data(w); a=m.get('action'); inside=scene(p)=='interior' or (scene(p)=='kitchen60' and a in ('cook','meal'))
     if busy(r):return '请先结束挑战或邀请'
     if t<p.get('life_at',0):return None
     p['life_at']=t+.25

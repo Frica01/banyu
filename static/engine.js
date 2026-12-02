@@ -1,7 +1,9 @@
-import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=59.0';
+import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=60.1';
 
 const Phaser = globalThis.Phaser;
 const pitch = .72;
+const annex60=mode=>['bedroom','kitchen60'].includes(mode);
+const indoor60=mode=>mode==='interior'||annex60(mode);
 const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 const art = ['court', 'ruins', 'rampart', 'cottage', 'lodge', 'warden', 'warden-alt',
   'mystic', 'mystic-alt', 'turret', 'golem', 'runner', 'grunt', 'guard', 'crystal', 'sprout', 'bloom',
@@ -28,7 +30,7 @@ export function createGame(readState, options = {}) {
   const rendererType = options.renderer === 'canvas' ? Phaser.CANVAS : options.renderer === 'gpu' ? Phaser.AUTO : Phaser.CANVAS;
   class Isle extends Phaser.Scene {
     preload() {
-      for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].flatMap(k=>['v57-date-'+k,'v57-base-'+k]),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) this.load.image(key, `/art/v25/${key}.webp`);
+      for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v60-kitchen-counter','v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].flatMap(k=>['v57-date-'+k,'v57-base-'+k]),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) this.load.image(key, `/art/v25/${key}.webp`);
       for (const key of [...outfits.map(dailyOutfit),...[...baseOutfits,'ranger30'].map(battleOutfit)]) {
         this.load.spritesheet(walkSheet(key), `/art/v25/${walkSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
         this.load.spritesheet(directionSheet(key), `/art/v25/${directionSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
@@ -113,7 +115,7 @@ export function createGame(readState, options = {}) {
         const w=label.displayWidth,h=label.displayHeight,g=this.markerLabels;g.fillStyle(0x142a32,.22).fillRoundedRect(label.x-w/2+1,label.y-h/2+3,w,h,7);g.fillStyle(active?0x294a4b:0x304b4d,.96).fillRoundedRect(label.x-w/2,label.y-h/2,w,h,7);g.lineStyle(1,active?0xd0eacb:0x9cb9b5,active?.85:.35).strokeRoundedRect(label.x-w/2,label.y-h/2,w,h,7);
       }
     }
-    gateKind(to){return ({home:'home',interior:'home',town:'town',park:'park',cave:'cave',forest:'trail',mountain:'mountain'})[to]||'flag';}
+    gateKind(to){return ({home:'home',interior:'home',bedroom:'home',kitchen60:'kitchen',town:'town',park:'park',cave:'cave',forest:'trail',mountain:'mountain'})[to]||'flag';}
 
     shadow(x, y, width) {
       const py=y*pitch;
@@ -168,15 +170,15 @@ export function createGame(readState, options = {}) {
         this.motion.clear();
         this.occlusion.clear();
         this.traces=[];this.steps.clear();
-        this.land.setTexture(coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home: 'court39', interior:'rc2-interior', town:'rc2-town', forest:'rc2-forest', mountain:'rc2-mountain', cave:'cave41', park:'party34-'+partyMode, sea:'sea32',island:'island33-'+island, dungeon: 'ruins', defense: 'rampart'}[mode]));
+        this.land.setTexture(coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home: 'court39', interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior', town:'rc2-town', forest:'rc2-forest', mountain:'rc2-mountain', cave:'cave41', park:'party34-'+partyMode, sea:'sea32',island:'island33-'+island, dungeon: 'ruins', defense: 'rampart'}[mode]));
         this.land.clearTint();
         if (battle) this.land.setPosition(500, 293 * pitch).setDisplaySize(1140, 937 * pitch);
-        else if(['interior','town','sea','island','park','forest','mountain','cave'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
+        else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
         else this.land.setPosition(600, 277 * pitch).setDisplaySize(1370, 1080 * pitch);
         this.drawGroundDetail(mode);
         this.ambientShade=0;this.weatherOpacity=0;
       }
-      if(mode==='interior'){const theme=state?.world?.home53?.theme;const key=['sage','rose'].includes(theme)?'v53-room-'+theme:coastalArt('rc2-interior');if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
+      if(indoor60(mode)){const theme=annex60(mode)?state?.world?.house60?.rooms?.[mode]?.theme:state?.world?.home53?.theme;const key=['sage','rose'].includes(theme)?'v53-room-'+theme:coastalArt('rc2-interior');if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
       this.landmarkHits=[];
       this.floor.clear();
       this.waterSurface.clear();
@@ -199,7 +201,7 @@ export function createGame(readState, options = {}) {
       const scenicRegion = !battle && ['forest','mountain','cave'].includes(mode);
       // Larger, player-following camera in the scenic regions; no change to simulation coordinates.
       let zoom = scenicRegion ? (compact ? Phaser.Math.Clamp(width / 350, .95, 1.35) : Math.max(width / 1000,height / (600*pitch))) : compact ? Phaser.Math.Clamp(width / 440, .76, 1.13) :
-        mode==='interior' ? Math.min(width / 1010, height / 560) : mode==='town' ? Math.min(width / 1080, height / 600) :
+        indoor60(mode) ? Math.min(width / 1010, height / 560) : mode==='town' ? Math.min(width / 1080, height / 600) :
         Math.min(width / (battle ? 1080 : 1230), height / 690);
       let focusX = (compact || scenicRegion) && me ? me.x : battle ? 500 : 600;
       let focusY = ((compact || scenicRegion) && me ? me.y - 32 : battle ? 300 : 287) * pitch;
@@ -225,6 +227,7 @@ export function createGame(readState, options = {}) {
 
       if (battle) this.drawBattle(battle, now, t, dt, id);
       else if(mode==='interior')this.drawInterior(state,now,t);
+      else if(annex60(mode))this.drawAnnex60(state,mode);
       else if(mode==='park')this.drawPark(state,now,t,id);
       else if(mode==='town')this.drawTown(state,now,t);
       else if(mode==='sea')this.drawSea(state,now,t);
@@ -317,7 +320,7 @@ export function createGame(readState, options = {}) {
     }
 
     drawAtmosphere(state,mode,t,dt){
-      const a=state.atmosphere,layer=this.atmosphereLayer,indoor=mode==='interior'||mode==='cave',reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const a=state.atmosphere,layer=this.atmosphereLayer,indoor=indoor60(mode)||mode==='cave',reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       // Smooth blend, shared phase and weather come from server time.
       
       const hour=a.hour, night=hour<5||hour>=20?1:hour<8?(8-hour)/3:hour>=17?(hour-17)/3:0;
@@ -344,7 +347,7 @@ export function createGame(readState, options = {}) {
         if(['sea','home','island'].includes(mode)){layer.lineStyle(1,0xe0f4ed,.45);for(let i=0;i<4;i++){const px=250+((t*25+i*180)%710),py=100+i*28+Math.sin(t*2+i)*3;layer.lineBetween(px-7,py,px,py-3).lineBetween(px,py-3,px+7,py);}}
         if(['forest','mountain','home','town'].includes(mode))for(let i=0;i<12;i++){const px=220+(i*173+t*13)%760,py=140+(i*91+t*7)%230;layer.fillStyle(0xf2e7b1,.45).fillEllipse(px,py,3,2);}
       }
-      if(mode==='interior'){for(const f of state.world.interior||[]){if(!['lamp','hearth'].includes(f.item)||!interiorSlots[f.slot])continue;const [lx,ly]=furniturePos(f);this.warmPool(lx,ly,48,(f.item==='hearth'?.7:.45)*(reduce?1:.96+.04*Math.sin(t*2+lx)));}}
+      if(indoor60(mode)){for(const f of (annex60(mode)?state.world.house60?.rooms?.[mode]?.furniture:state.world.interior)||[]){if(!['lamp','hearth'].includes(f.item)||!interiorSlots[f.slot])continue;const [lx,ly]=furniturePos(f);this.warmPool(lx,ly,48,(f.item==='hearth'?.7:.45)*(reduce?1:.96+.04*Math.sin(t*2+lx)));}}
       const eco=a.ecology;
       for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
       for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen)this.landmark('eco-wild-'+v.id,v.name,x,y,'observe',{size:25,dx:15,lift:31,badge:true});}
@@ -443,6 +446,12 @@ export function createGame(readState, options = {}) {
       if(d.photo){const photo=d.photo;this.floor.fillStyle(0x78563f,1).fillRoundedRect(645,112,118,70,4);this.floor.fillStyle(0xf7e1bb,1).fillRoundedRect(649,116,110,62,3);this.sprite('collection58-photo','v57-base-'+photo.spot,704,245,55,{width:102,depth:207,lift:3});for(const [i,p] of photo.players.entries())this.sprite('collection58-photo-'+i,'v57-look-'+p.look,690+i*28,245,34,{width:23,depth:208,lift:7});}
       const cards=state.world.together59?.cards;if(cards){const g=this.floor;g.fillStyle(0x896647,1).fillRoundedRect(270,118,72,54,5);g.fillStyle(0xe3c99f,1).fillRoundedRect(274,122,64,46,3);for(const [i,c] of Object.values(cards).entries()){if(!c.note&&!c.plan)continue;g.fillStyle(i?0xe8bdc7:0xc6dec0,1).fillRoundedRect(280+i*29,129,25,32,2);g.fillStyle(0x987854,1).fillCircle(292+i*29,131,2);g.lineStyle(1,0x8d7867,.7).lineBetween(284+i*29,141,301+i*29,141).lineBetween(284+i*29,148,298+i*29,148);}}
       if(d.toy)this.sprite('collection58-toy','v58-toy',515,480,22,{width:22,depth:480});
+    }
+    drawAnnex60(state,mode){
+      const q=state.world.house60?.rooms?.[mode];if(!q)return;
+      for(const f of q.furniture||[]){const [x,y]=furniturePos(f);const variant='v58-'+state.world.collection58?.style+'-'+f.item;const key=this.textures.exists(variant)?variant:'rc1-'+f.item;if(f.item!=='rug')this.shadow(x,y,70);this.sprite('interior-'+f.slot,key,x,y,f.item==='rug'?60:f.item==='sofa'?100:85,{width:f.item==='rug'?100:f.item==='sofa'?108:82,depth:f.item==='rug'?-800:y});}
+      if(mode==='kitchen60'){this.sprite('kitchen60-counter','v60-kitchen-counter',805,240,72,{width:150,depth:205,lift:10});this.landmark('kitchen60-cook','共同厨房',805,240,'kitchen',{size:34,dx:75,sign:true});}
+      else{this.floor.fillStyle(0x9b745f,1).fillRoundedRect(553,82,94,58,6);this.floor.fillStyle(0xf8e4c8,1).fillRoundedRect(558,87,84,48,3);this.floor.fillStyle(0xd29199,1).fillCircle(591,104,9).fillCircle(605,104,9);this.floor.fillTriangle(583,108,613,108,598,124);}
     }
     drawInterior(state,now,t){
       const w=state.world;
@@ -594,7 +603,7 @@ export function createGame(readState, options = {}) {
         stretch: casting ? 1.09 : dash ? .87 : alive ? 1 : .7, alpha: alive ? 1 : .48,
       });
       this.entities.get(key).setTint(battle&&actor.hurtUntil>now?0xffa99a:0xffffff);
-      if(moving&&!reduce&&!actor.aboard&&this.mode!=='sea'&&this.mode!=='interior'){
+      if(moving&&!reduce&&!actor.aboard&&this.mode!=='sea'&&!indoor60(this.mode)){
         const last=this.steps.get(key);if(!last||Math.hypot(v.x-last.x,v.y-last.y)>25){this.steps.set(key,{x:v.x,y:v.y});this.traces.push({x:v.x,y:v.y,at:t,side:Math.floor(v.stride/18)%2?1:-1});if(this.traces.length>28)this.traces.shift();}
       }else this.steps.delete(key);
       if(battle&&activePose&&alive&&casting){

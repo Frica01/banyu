@@ -1,6 +1,6 @@
 # 伴屿 · 开发与维护文档
 
-> 当前版本：5.9 Alpha · 长久的陪伴。基线：5.8 Alpha。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+> 当前版本：6.0 Alpha 1 · 我们的新家。基线：5.9 Alpha。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
 
 ## 1. 产品与实现约束
 
@@ -13,6 +13,8 @@
 
 | 路径 | 职责 |
 | --- | --- |
+| `house60.py` | 独立住宅扩建、房间数据、布局/通道校验、主题、家具交互 |
+| `tools/art60.py` | 新厨房工作台透明 WebP 素材生成 |
 | `main.py` | FastAPI、WebSocket 房间、身份槽位、模拟循环、锁、状态广播、SQLite 加载/保存/健康检查 |
 | `life.py` | 生活资源、家园家具、共同花园、花束及生活交互 |
 | `exploration.py` | 航海、钓鱼、海岛、宠物及寻宝、旅行手账 |
@@ -172,4 +174,52 @@ Windows：启动 Docker Desktop，双击 `deploy.bat`。Linux/macOS：`python3 d
 
 ### 8.4 发布检查
 
-`tests/test_together59.py`、`tests/network59.py`、`tests/render59.py` 负责新增功能和步态回归。历史5.8及更早渲染脚本是历史fixture，新增图集的本地映射以5.9脚本为准。部署前确认 Dockerfile 包含 together59.py、保留 banyu-data 卷，且客户端缓存版本59.0。真实手机、Windows Docker、长期实际体验和数值平衡尚未完成。`docs/history/DEVELOPMENT-v5.8.md` 保留上一版本技术说明。
+`tests/test_together59.py`、`tests/network59.py`、`tests/render59.py` 负责新增功能和步态回归。历史5.8及更早渲染脚本是历史fixture，新增图集的本地映射以5.9脚本为准。部署前确认 Dockerfile 包含 together59.py、保留 banyu-data 卷，且5.9客户端缓存版本59.0（6.0 A1已更新至60.1）。真实手机、Windows Docker、长期实际体验和数值平衡尚未完成。`docs/history/DEVELOPMENT-v5.8.md` 保留上一版本技术说明。
+
+
+## 10. 6.0 Alpha 1：多房间住宅架构
+
+### 10.1 数据与兼容
+
+旧 `world.interior`（客厅家具）、`world.home53`（客厅主题、库存及修订）原封不动。新增 `world.house60`，旧存档在房间加载时补默认对象 `{"revision":0,"rooms":{}}`。旧存档无新增房间，扩建后写入同一 SQLite JSON 字段；无需 SQL schema 迁移。扩建全局 revision 与新房间各自 revision 分开，跨房间并行编辑互不冲突。示例：
+
+```json
+{
+  "revision": 2,
+  "rooms": {
+    "bedroom": {"theme":"rose","revision":0,"starter":[],"furniture":[{"slot":0,"item":"bed","pos":[470,300],"starter":true}]},
+    "kitchen60": {"theme":"sage","revision":0,"starter":[],"furniture":[]}
+  }
+}
+```
+
+示例省略其他初始家具。房间ID `interior`（旧客厅）、`bedroom`、`kitchen60`；后两者仅在扩建后可进入。`house60.ROOMS`、`GATES`、`RETURN`、`START` 定义稳定 ID、门与赠送家具。新房间每间15件，家具 slot 仅在本房间唯一。收费家具共享原币/材料，免费标记 `starter` 回收只返本房间库存；不能搬到另一房间。新房间分别赠送床/地毯/灯、餐桌/绿植/地毯。扩建免费、永久，先卧室后厨房，不要求两人在线。
+
+### 10.2 WebSocket 与权限
+
+`type: house60`，`action`、`room`；成功后由 `main.py` 锁内保存、同步收藏并广播普通 state；专用结果 `house60_result` 含 `ok/message`。`use` 为临时姿势，不额外写盘。扩建需处于客厅；编辑/使用只能在对应已解锁房间，挑战及同行禁用。服务端拒绝无效参数和过期 revision。
+
+| action | 字段 | 规则 |
+| --- | --- | --- |
+| expand | room, revision | 全局住宅修订，免费，依序扩建 |
+| theme | room, revision, theme | classic/sage/rose |
+| place | room, revision, item, starter, x, y | 10单位网格，350≤x≤850、260≤y≤450，余额/免费库存校验 |
+| move | room, revision, slot, x, y | 同房间、合法槽位、可达布局 |
+| store | room, revision, slot | 免费返库存、收费返原价 |
+| use | room, slot | 100单位内且座位路径可达，无持久化修订 |
+
+客户端复用 `layout53` 编辑器，依据当前场景选取 `world.interior/home53` 或 `world.house60.rooms[scene]`，保持服务器是事实来源。更新家具后旧选择失效，不能客户端自行累加修订。`house60.handle` 的扩建和编辑都写 `exploration.record`、`homecoming.partner_note`；`collections58.sync` 识别新房间家具证据。
+
+### 10.3 场景、移动与渲染
+
+- `navigation.gates(w)` 动态追加双向门。客厅左侧(330,490)通卧室，右侧(870,490)通厨房；新房间从(600,505)返客厅。到达点与门保持距离，验证解锁、近距、可通行性；新房间不进入原快旅SAFE集合，必须经客厅进出。
+- `house60.geometry/walkable` 统一房间边界和家具碰撞，`navigation.snapshot` 将相同几何下发给 A*；`house60.valid_layout` 用10单位洪泛检查出口到玩家及固定功能区的可达性，防止家具封死通道、重叠和占用伙伴位置。新增房间的固体家具碰撞仍按圆半径30（与旧房间一致），固定工作台是背景装饰/交互锚点。
+- `main.py` 移动、同进程重连位置恢复，`atmosphere.valid`/`companionship.SCENES` 接入新房间；姿势有效性与清理按房间及槽位，移动/切场景时结束姿势。厨房仅开放旧 `life.cook/meal`，仍校验厨房(805,240)距离及食材。旧小屋仍可做饭；宠物默认回客厅，新场景内不自动跟随。
+- `engine.js` 按场景过滤旅人并切换独立背景和家具，沿用三套背景与旧家具素材，新增工作台 `v60-kitchen-counter.webp`。房间各自主题独立，5.8家具套装配色仍为全屋共享；灯光、环境音按室内处理，5.9八帧步态不改变。`python tools/art60.py` 使用 Pillow 生成工作台，无运行时依赖。
+- 客户端入口 `60.1` 缓存版本，`diorama.js` 的 `house60` 模式、`annex60Status`、世界地图列表；住宅概览可引导走门。房间内若有相同坐标的玩家但不同场景，不能跨场景交互。
+
+### 10.4 发布检查与后续扩展
+
+运行 `python -m unittest discover -s tests -p 'test_*.py'`、`python tests/network60.py`、`python tests/render60.py`、`python tests/render59.py`、`node --check static/diorama.js`、`node --check static/engine.js`。浏览器 fixture 只验证实际渲染和发包，独立双 WebSocket 测试验证真实服务端。日志 `test-results/v60a1-*.log`；报告列出实测状态。Dockerfile 显式 COPY `house60.py`，既有 deploy.bat 和数据卷不变。
+
+新房间 ID 必须稳定；增加房间时维护门、落点、碰撞、背景、HUD、房间目录、场景权限及重连测试。Alpha 2 将优先扩展装修的材质、朝向和家具，而非增加更多同质房间。暂未做跨房间家具转移、全新大尺寸物理碰撞、真实睡眠、多宠物、连续建筑场景、真实手机和 Windows Docker 全量验收。旧版历史文档位于 `docs/history/DEVELOPMENT-v5.9.md`。

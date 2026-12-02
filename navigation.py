@@ -2,8 +2,9 @@
 import math, random
 import life, town, party
 import exploration
+import house60
 
-NAMES={'home':'海岸家园','interior':'共同小屋','town':'海滨小镇','park':'欢乐游乐园','forest':'神秘森林','mountain':'冒险山脉','sea':'双人海域','island':'探索海岛','cave':'萤石洞窟'}
+NAMES={'home':'海岸家园','interior':'共同客厅','town':'海滨小镇','park':'欢乐游乐园','forest':'神秘森林','mountain':'冒险山脉','sea':'双人海域','island':'探索海岛','cave':'萤石洞窟'}
 # Each entry is an actual world-space gate and an arrival safely outside the return gate.
 GATES={
  'home':{'interior':((360,245),(600,445)),'town':((910,335),(310,505)),'park':((850,200),(310,505)),'forest':((490,410),(310,505))},
@@ -18,12 +19,22 @@ OBSTACLES={'forest':[(440,235,45),(685,380,48),(790,205,35)],'mountain':[(420,23
 SAFE={'home':(360,310),'interior':(600,505),'town':(320,505),'park':(320,505),'forest':(320,505),'mountain':(320,505),'cave':(320,505)}
 EXPLORE={'forest':(600,300),'mountain':(600,300)}
 
+NAMES.update(house60.ROOMS)
+
+def gates(w):
+    out={k:dict(v) for k,v in GATES.items()}
+    for key,edge in house60.GATES.items():
+        if house60.open_room(w,key):
+            out['interior'][key]=edge
+            out[key]={'interior':(house60.DOOR,house60.RETURN[key])}
+    return out
+
 def visited(w,p):
     return w.setdefault('navigation',{}).setdefault(str(p['id']),['home'])
 
 def mark(r,p):
     scene=life.scene(p);v=visited(r['world'],p)
-    if scene in SAFE and scene not in v:v.append(scene);return True
+    if scene in (*SAFE,*house60.ROOMS) and scene not in v:v.append(scene);return True
     return False
 
 SECRETS={
@@ -36,6 +47,7 @@ ENCOUNTERS=[('forest',(765,480),'迷途的旅人'),('mountain',(740,480),'山风
 def secrets_data(w):return w.setdefault('secrets41',{'found':[],'last_event':-1,'events':0})
 
 def unlocked(w,scene):
+    if scene in house60.ROOMS:return house60.open_room(w,scene)
     if scene=='cave':return 'clue' in w.get('secrets41',{}).get('found',[])
     return scene!='mountain' or 'mountain' in w.get('unlocked',[])
 
@@ -71,15 +83,15 @@ def walkable(scene,x,y):
 
 def snapshot(r):
     w=r['world'];edges=[]
-    for src,targets in GATES.items():
+    for src,targets in gates(w).items():
         for dst,(point,_) in targets.items():
             if 'cave' in (src,dst) and not unlocked(w,'cave'):continue
             edges.append({'from':src,'to':dst,'point':point,'kind':'walk','locked':not unlocked(w,dst)})
     edges += [{'from':'town','to':'sea','point':town.DOCK,'kind':'sail'}, {'from':'sea','to':'town','point':town.HARBOR,'kind':'dock'}, {'from':'sea','to':'island','point':(540,395),'kind':'land'}, {'from':'island','to':'sea','point':(290,480),'kind':'embark'}]
-    return {'names':{k:v for k,v in NAMES.items() if k!='cave' or unlocked(w,k)},'edges':edges,'busy':life.busy(r),'obstacles':OBSTACLES,'geometry':geometry(r)}
+    return {'names':{k:v for k,v in NAMES.items() if k not in ('cave',*house60.ROOMS) or unlocked(w,k)},'edges':edges,'busy':life.busy(r),'obstacles':OBSTACLES,'geometry':geometry(r)}
 
 def change(r,p,dst,t,valid_home,automatic=False):
-    src=life.scene(p);edge=GATES.get(src,{}).get(dst)
+    src=life.scene(p);edge=gates(r['world']).get(src,{}).get(dst)
     if not edge:return '此处没有通往该区域的道路'
     if life.busy(r):return '请先结束当前挑战或邀请'
     if not unlocked(r['world'],dst):return '先调查古树刻痕，解锁洞窟' if dst=='cave' else '先在森林调查路标，解锁山脉'
@@ -89,13 +101,16 @@ def change(r,p,dst,t,valid_home,automatic=False):
     # Separate travel ends a land-only bond rather than teleporting a partner.
     x,y=arrival
     if dst=='home' and not valid_home(x,y,r['world']):return '出口暂不可通行'
-    if dst=='interior' and not life.walkable(r['world'],x,y):x,y=600,470
-    p.update(scene=dst,x=x,y=y,portal_at=t+1.2,fishUntil=0);r['bond']=None;mark(r,p)
+    if dst=='interior' and not life.walkable(r['world'],x,y):
+        x,y=600,470
+        if not life.walkable(r['world'],x,y):return '出口暂不可通行'
+    if dst in house60.ROOMS and not house60.walkable(r['world'],dst,x,y):return '房门暂不可通行'
+    p.update(scene=dst,x=x,y=y,portal_at=t+1.2,fishUntil=0);r['bond']=None;p.pop('lifePose',None);p.pop('scenic',None);mark(r,p)
     return '抵达'+NAMES[dst]
 
 def auto(r,p,t,valid_home,previous=None):
     if life.busy(r) or t<p.get('portal_at',0):return None
-    for dst,(point,_) in GATES.get(life.scene(p),{}).items():
+    for dst,(point,_) in gates(r['world']).get(life.scene(p),{}).items():
         if unlocked(r['world'],dst) and life.close(p,point,27) and (previous is None or math.hypot(previous[0]-point[0],previous[1]-point[1])>27):return change(r,p,dst,t,valid_home,True)
     return None
 
@@ -134,5 +149,7 @@ def geometry(r):
     out['sea']={'bounds':[210,145,990,535],'circles':[(x,y,rad+20) for x,y,rad in town.ISLANDS]}
     out['island']={'bounds':[175,130,1005,545],'polygon':exploration.ISLAND_OUTLINE,'circles':[(x,y,rad+12) for x,y,rad in exploration.ISLANDS[kind][1]]}
     out['interior']={'bounds':[315,225,885,525],'circles':[( *life.furniture_position(f),30) for f in w.get('interior',[]) if f['item']!='rug' and type(f.get('slot')) is int and 0<=f['slot']<len(life.SLOTS)]}
+    for key in house60.ROOMS:
+        if house60.open_room(w,key):out[key]=house60.geometry(w,key)
     out['home']={'bounds':[175,145,1025,555],'ellipse':[600,338,455,243], 'rects':[[285,145,435,227]]+([] if w.get('bridge') else [[575,310,625,370]]),'pond':[902,480,79,50,861]}
     return out

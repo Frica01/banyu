@@ -15,6 +15,7 @@ import homecoming
 import dates57
 import collections58
 import together59
+import house60
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -79,7 +80,7 @@ def room(code):
     fresh=code not in rooms
     if fresh: rooms[code]={'code':code,'world':migrate(load(code)),'players':{},'sockets':{},'lock':asyncio.Lock(),'race':None,'activity':None,'bond':None}
     life.data(rooms[code]['world']);life.home_data(rooms[code]['world']);life.flower_data(rooms[code]['world']);life.design_data(rooms[code]['world']);town.data(rooms[code]['world']);exploration.data(rooms[code]['world']);exploration.pet_data(rooms[code]['world']);party.data(rooms[code]['world'])
-    if fresh:collections58.sync(rooms[code]['world']);together59.data(rooms[code]['world'])
+    if fresh:collections58.sync(rooms[code]['world']);together59.data(rooms[code]['world']);house60.data(rooms[code]['world'])
     return rooms[code]
 
 def state(r, viewer=None, timestamp=None):
@@ -275,7 +276,7 @@ def remember_position(r,p):
     cache=r.setdefault('resume45',{})
     cache.pop(p['id'],None)
     if r.get('combat') or r.get('party') or r.get('race') or r.get('activity'):return
-    if life.scene(p) in ('home','interior','town','forest','mountain','cave'):
+    if life.scene(p) in ('home','interior','town','forest','mountain','cave',*house60.ROOMS):
         cache[p['id']]=(life.scene(p),p['x'],p['y'])
 
 def restore_position(r,p,t):
@@ -283,7 +284,7 @@ def restore_position(r,p,t):
     if not saved or r.get('combat'):return
     scene,x,y=saved;w=r['world']
     if not navigation.unlocked(w,scene):return
-    valid=walkable(x,y,w) if scene=='home' else life.walkable(w,x,y) if scene=='interior' else town.walkable(x,y) if scene=='town' else navigation.walkable(scene,x,y) if scene in navigation.OBSTACLES else False
+    valid=walkable(x,y,w) if scene=='home' else life.walkable(w,x,y) if scene=='interior' else house60.walkable(w,scene,x,y) if scene in house60.ROOMS else town.walkable(x,y) if scene=='town' else navigation.walkable(scene,x,y) if scene in navigation.OBSTACLES else False
     if valid:p.update(scene=scene,x=x,y=y,portal_at=t+1.2)
 
 @app.websocket('/ws/{code}')
@@ -329,6 +330,13 @@ async def play(ws:WebSocket,code:str):
                     result=combat.input_action(r,p,m,t)
                     if result and kind in ('combat_upgrade_gear','combat_equip','combat_unequip','combat_salvage','combat_talent'):
                         changed=True;msg={'combat_upgrade_gear':'装备强化成功','combat_equip':'已穿戴装备','combat_unequip':'已卸下装备','combat_salvage':'已分解装备','combat_talent':'已选择职业流派'}[kind]
+                elif kind=='house60':
+                    updated,result=house60.handle(r,p,m,t)
+                    if updated and m.get('action')!='use':
+                        collections58.sync(w,t,p);save(r)
+                    await asyncio.wait_for(ws.send_json({'type':'house60_result','ok':updated,'message':result}),.35)
+                    if updated:await broadcast(r)
+                    continue
                 elif kind=='together59':
                     updated,result=together59.handle(r,p,m,t)
                     if updated:save(r)
@@ -373,7 +381,7 @@ async def play(ws:WebSocket,code:str):
                 elif kind=='exploration':
                     msg=exploration.handle(r,p,m,t)
                 elif kind=='life':
-                    msg=life.handle(r,p,m,t) if life.scene(p) in ('home','interior') else '请先回到家园'
+                    msg=life.handle(r,p,m,t) if life.scene(p) in ('home','interior') or (life.scene(p)=='kitchen60' and m.get('action') in ('cook','meal')) else '请先回到家园'
                 elif legacy_blocked(r,kind):
                     if kind=='move':continue
                     msg='请先结束当前战斗或游乐园挑战'
@@ -393,7 +401,7 @@ async def play(ws:WebSocket,code:str):
                         party.movement(r,p,dx,dy,dt,t)
                     elif math.isfinite(dx) and math.isfinite(dy):
                         n=max(1,math.hypot(dx,dy));speed=240 if (r.get('bond') or {}).get('mode')=='sail' else 270 if (r.get('bond') or {}).get('mode')=='ride' else 210;nx=max(175,min(1025,p['x']+dx/n*speed*dt));ny=max(145,min(555,p['y']+dy/n*speed*dt))
-                        valid=(lambda x,y:life.walkable(w,x,y)) if life.scene(p)=='interior' else (lambda x,y:town.walkable(x,y,life.scene(p))) if life.scene(p) in ('town','sea') else (lambda x,y:exploration.walkable(r,x,y)) if life.scene(p)=='island' else (lambda x,y:navigation.walkable(life.scene(p),x,y)) if life.scene(p) in navigation.OBSTACLES else (lambda x,y:walkable(x,y,w))
+                        valid=(lambda x,y:life.walkable(w,x,y)) if life.scene(p)=='interior' else (lambda x,y:house60.walkable(w,life.scene(p),x,y)) if life.scene(p) in house60.ROOMS else (lambda x,y:town.walkable(x,y,life.scene(p))) if life.scene(p) in ('town','sea') else (lambda x,y:exploration.walkable(r,x,y)) if life.scene(p)=='island' else (lambda x,y:navigation.walkable(life.scene(p),x,y)) if life.scene(p) in navigation.OBSTACLES else (lambda x,y:walkable(x,y,w))
                         ride=(r.get('bond') or {}).get('mode') in ('ride','sail')
                         if valid(nx,p['y']) and (not ride or valid(nx+22,p['y'])): p['x']=nx
                         if valid(p['x'],ny) and (not ride or valid(p['x']+22,ny)): p['y']=ny

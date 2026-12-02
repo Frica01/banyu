@@ -40,6 +40,7 @@ def sync(w,t=None,p=None):
     """Import only evidence still present; never fabricate dates for older saves."""
     d=data(w);old=d['revision'];g=w.get('garden55',{});ex=w.get('exploration',{});eco=w.get('ecology48',{})
     keys=['flower_'+k for k in g.get('discovered',[])]+['petfind_'+k for k,n in ex.get('pet54',{}).get('finds',{}).items() if n>0]+['wild_'+k for k in eco.get('observed',{})]
+    keys+=['furniture_'+f['item'] for q in w.get('house60',{}).get('rooms',{}).values() for f in q.get('furniture',[]) if f.get('item') in life.FURNITURE]
     keys+=['island_'+k for k,v in ex.get('islands',{}).items() if v.get('visits',0)>0]+['date_'+e['spot'] for e in w.get('dates57',{}).get('album',[]) if e.get('spot') in dates57.SPOTS]+['furniture_'+f['item'] for f in w.get('interior',[]) if f.get('item') in life.FURNITURE]
     if w.get('life',{}).get('fish',0)>0:keys.append('lakefish')
     for key in keys:grant(w,key,t,p)

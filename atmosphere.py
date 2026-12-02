@@ -43,6 +43,7 @@ def npc_positions(t):
 def valid(r,s,x,y,home_valid):
     if s=='home':return home_valid(x,y,r['world'])
     if s=='interior':return life.walkable(r['world'],x,y)
+    if s in navigation.house60.ROOMS:return navigation.house60.walkable(r['world'],s,x,y)
     if s=='town':return town.walkable(x,y)
     if s=='island':return exploration.walkable(r,x,y)
     if s in navigation.OBSTACLES:return navigation.walkable(s,x,y)

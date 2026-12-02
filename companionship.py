@@ -3,7 +3,7 @@ import math
 import atmosphere, exploration, life
 
 MODES={'hand','hug','dance'}
-SCENES={'home','interior','town','forest','mountain','island','cave'}
+SCENES={'home','interior','town','forest','mountain','island','cave','bedroom','kitchen60'}
 NAMES={'hand':'牵手同行','hug':'拥抱','dance':'双人共舞'}
 DURATION={'hug':4.0,'dance':8.0}
 

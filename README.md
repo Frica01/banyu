@@ -1,6 +1,15 @@
-# 伴屿 Together Isle 5.9 Alpha · 长久的陪伴
+# 伴屿 Together Isle 6.0 Alpha 1 · 我们的新家
 
-基于 5.8 Alpha（源自 4.9 Stable）的独立增量版本，沿用 Phaser、五分钟昼夜周期、横屏摇杆与点击寻路、既有联机和存档。无需 Three.js 或新增运行依赖。
+基于 5.9 Alpha（源自 4.9 Stable）的独立增量版本，沿用 Phaser、五分钟昼夜周期、横屏摇杆与点击寻路、既有联机和存档。无需 Three.js 或新增运行依赖。
+
+## 6.0 Alpha 1 新增体验
+
+- 海岸家园或共同客厅菜单 →「我们的新家」。原小屋成为客厅，家具位置、收藏、宠物、留言板、花束、旧厨房全部保留，不重置或搬移旧数据。
+- 在客厅依次免费扩建卧室、厨房，无需材料、战斗、双人同时在线或等待；各自赠送三件可回收的入门家具。扩建为永久共享状态。两人独立通过房门步行进入、返回，不传送伙伴，地图列表及导航可以规划往返路径。
+- 卧室（奶油蔷薇）与厨房（薄荷小屋）各自拥有主题、最多15件家具、独立修订号和免费库存；原客厅布局保持原样。点选平面图按10单位网格移动、制作和收起家具；收费家具按原价格回收，免费家具只返库存。门口、厨房和伙伴位置受碰撞及通道检查保护。家具仍使用已有八种类型和5.8配色；不支持跨房间搬运、旋转或新家具类型。
+- 卧室床铺可坐下休息，厨房可在工作台附近制作原有餐盒、使用餐桌；沿用现有食材、食谱及餐盒库存，不新增经济奖励。新房间可进行同场景牵手、拥抱与共舞；不同房间不渲染对方。旧客厅保留原厨房入口以兼容存档和玩法。宠物、留言、花束陈列等仍以客厅为中心。
+- 扩建与装修同步给伙伴，写入手账及回家回顾；收藏系统识别新房间内已有家具。新增 `house60.py`、`world.house60`、`tools/art60.py` 和厨房工作台素材。原 SQLite 表、玩家槽位、Phaser、5.9步态、横屏门禁、Docker 数据卷不变。
+- 本版是住宅架构的第一步：房间为独立二维场景，非连续大地图或三维住宅；暂未实现睡眠动画、独立庭院、跨房间搬家、全新家具套装或墙纸/地板独立组合。详细技术与实测见 `DEVELOPMENT.md` 和 `TEST-REPORT.md`。
 
 ## 5.9 新增体验
 
@@ -98,7 +107,7 @@ Linux/macOS 可执行 `python3 deploy.py`。容器 `banyu-game`，镜像 `banyu:
 
 ## 发布检查与诊断
 
-`GET /healthz` 返回 `{"status":"ok"}` 表示存档表可读且模拟循环任务仍在运行，否则返回 503；不等于所有功能或写入权限均通过验证。首次启动准备 SQLite schema。新版入口使用 `59.0` 缓存版本。可用 `docker compose ps`、`docker compose logs --tail 100 game` 检查。
+`GET /healthz` 返回 `{"status":"ok"}` 表示存档表可读且模拟循环任务仍在运行，否则返回 503；不等于所有功能或写入权限均通过验证。首次启动准备 SQLite schema。新版入口使用 `60.1` 缓存版本。可用 `docker compose ps`、`docker compose logs --tail 100 game` 检查。
 
 在线备份示例（需为新文件名）：
 
@@ -115,7 +124,10 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 
 - 5.9：`python tests/network59.py` 真实双WebSocket、离线完成及重启；`python tests/render59.py` 实际Phaser模拟桌面/横屏、步态与陪伴界面；详细报告见 `TEST-REPORT.md`，开发维护见 `DEVELOPMENT.md`。
 
-- `python -m unittest discover -s tests -p 'test_*.py'`：本次 253 项通过。
+- `python -m unittest discover -s tests -p 'test_*.py'`：本次 263 项通过。
+- `python tests/network60.py`：真实双 WebSocket、住宅扩建、独立装修、烹饪与重启测试。
+- `python tests/render60.py`：桌面及手机横屏实际 Phaser 渲染（模拟状态）。
+- `python tests/render59.py`：本轮重新运行5.9步态和陪伴回归。
 - `python tests/network58.py`：真实双 WebSocket 与重启测试。
 - `python tests/render58.py`：桌面和横屏 Chromium/Phaser 离线状态渲染及交互协议验证。
 - `python tests/network_release49.py [RC9源码目录]`：实际旧版本写入、升级、重启检查；不提供旧目录时使用本版执行重启检查。
@@ -130,7 +142,7 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 - `python tests/render_rc9.py`：桌面与触屏 Chromium + 实际 Phaser，使用模拟消息和测试状态。需要 Playwright 和 Chromium，可通过 `CHROMIUM_PATH` 指定可执行文件。
 - `node tests/renderer40.test.mjs`、`node tests/audio_rc7.test.mjs`、`node tests/preload_rc9.test.mjs`。
 - `requirements-dev.txt` 为测试依赖；资源生成脚本位于 `tools/`，另需 Pillow/NumPy/FFmpeg（仅生成资源时）。旧页面与 Three.js 实验代码保留，不作为正式主渲染器。
-- 详细历史说明在 `docs/history/`。本版测试日志在 `test-results/v58-*.log`；Stable 历史日志仍保留；历次渲染截图不打入部署包，避免重复体积。最新截图另行提供；测试脚本可重新生成。
+- 详细历史说明在 `docs/history/`。本版测试日志在 `test-results/v60a1-*.log`；Stable 历史日志仍保留；历次渲染截图不打入部署包，避免重复体积。最新截图另行提供；测试脚本可重新生成。
 
 ## 真机验收（尚未执行）
 
