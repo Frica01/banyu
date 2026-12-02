@@ -187,6 +187,8 @@ def run(browser,label,w,h,touch):
         if not page.locator('#bgmToggle').is_visible():page.locator('#moreToggle').click()
         page.locator('#bgmToggle').click()
         assert not page.evaluate('banyuDiagnostics().musicPlaying') and page.locator('#bgmToggle').get_attribute('aria-pressed')=='false'
+        # The existing More menu closes after every button action; reopen through the real UI.
+        if not page.locator('#bgmToggle').is_visible():page.locator('#moreToggle').click()
         page.locator('#bgmToggle').click()
         page.wait_for_function('banyuDiagnostics().musicPlaying',timeout=10000)
         if page.locator('#moreToggle').get_attribute('aria-expanded')=='true':page.locator('#moreToggle').click()
