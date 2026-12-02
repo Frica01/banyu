@@ -30,7 +30,9 @@ class SoloOutingTests(unittest.TestCase):
         # Every former duo date collection can now be earned through an actual solo outing.
         self.w['unlocked'].append('mountain')
         for i,spot in enumerate(d.SPOTS):
-            t=1000+i*20;key=self.start(spot,t);d.handle(self.r,self.p,{'action':'save','id':key},t+10);d.stop(self.r)
+            t=1000+i*20;key=self.start(spot,t)
+            if spot=='fireworks':d.handle(self.r,self.p,{'action':'effect','id':key,'style':'gold'},t+1)
+            d.handle(self.r,self.p,{'action':'save','id':key},t+10);d.stop(self.r)
         c.sync(self.w);self.assertTrue(all('date_'+k in c.data(self.w)['owned'] for k in d.SPOTS))
     def test_solo_tree_and_no_phantom_partner(self):
         import life, companionship, together59
