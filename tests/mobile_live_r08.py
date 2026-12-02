@@ -23,7 +23,7 @@ def swipe_scroll(page,scroll,physical=False,reverse=False):
     if axis=='x':cx-=sign*distance/2
     else:cy-=sign*distance/2
     # Choose a non-form target with room to drag. Native controls retain their own gestures.
-    points=scroll.evaluate("""(el, args)=>{const [x,y,axis,d]=args,r=el.getBoundingClientRect();for(const offset of [0,15,-15,30,-30,45,-45]){const a=x+(axis==='y'?offset:0),b=y+(axis==='x'?offset:0),endX=a+(axis==='x'?d:0),endY=b+(axis==='y'?d:0);const hit=document.elementFromPoint(a,b);if(hit&&el.contains(hit)&&!hit.closest('input,select,textarea,[contenteditable],.design53-plan')&&endX>=r.left&&endX<=r.right&&endY>=r.top&&endY<=r.bottom)return [a,b];}return null;}""",[cx,cy,axis,distance*sign])
+    points=scroll.evaluate("""(el, args)=>{const [x,y,axis,d]=args,r=el.getBoundingClientRect();for(const offset of [0,15,-15,30,-30,45,-45]){const a=x+(axis==='y'?offset:0),b=y+(axis==='x'?offset:0),endX=a+(axis==='x'?d:0),endY=b+(axis==='y'?d:0);const hit=document.elementFromPoint(a,b);const nested=hit&&(()=>{for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))return true;return false;})();if(hit&&el.contains(hit)&&!nested&&!hit.closest('input,select,textarea,[contenteditable],.design53-plan')&&endX>=r.left&&endX<=r.right&&endY>=r.top&&endY<=r.bottom)return [a,b];}return null;}""",[cx,cy,axis,distance*sign])
     assert points,('no swipe target',r)
     x,y=points;before=scroll.evaluate('el=>el.scrollTop')
     cdp=page.context.new_cdp_session(page)
@@ -155,11 +155,14 @@ def run(browser,label,w,h,touch):
             swipe_scroll(page,menu)
 
             page.locator('[data-mode="dungeon"]').click()
-            page.wait_for_function("document.body.classList.contains('battle-mobile')&& !document.querySelector('[data-act=attack]').disabled",timeout=90000)
+            page.wait_for_function("document.body.classList.contains('battle-mobile')&&!document.querySelector('[data-act=attack]').disabled&&document.querySelector('#sceneLoading64').hidden&&banyuPerformance()?.battleSheets===10",timeout=90000)
             if menu.is_visible():page.locator('#menu').click()
             pad=page.locator('#joystick');r=pad.bounding_box()
             assert min(r['width'],r['height'])>=119,(label,r)
             assert r['x']>=0 and r['y']>=0 and r['x']+r['width']<=w+1 and r['y']+r['height']<=h+1,(label,r)
+            assert pad.evaluate("""el=>{const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}"""),(label,'joystick covered')
+            attack=page.locator('[data-act="attack"]')
+            assert attack.evaluate("""el=>{const b=el.getBoundingClientRect();return b.width>=50&&b.height>=50&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}"""),(label,'attack covered or too small')
             rotated=page.evaluate('banyuDiagnostics().rotated')
             cdp=page.context.new_cdp_session(page);x=r['x']+r['width']/2;y=r['y']+r['height']/2
             dx,dy=(0,r['height']*.28) if rotated else (r['width']*.28,0)

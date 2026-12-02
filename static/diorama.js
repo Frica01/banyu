@@ -772,7 +772,7 @@ document.addEventListener('pointerdown',e=>{
   // Once a scene gesture has started, accept a second touch over the canvas
   // even if the browser retargets it to a noninteractive overlay. Never steal
   // a joystick, explicit button, input or modal.
-  const additional=e.pointerType==='touch'&&pinchR07.active&&inside&&target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64');
+  const additional=e.pointerType==='touch'&&pinchR07.active&&inside&&target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#menuBody');
   if(!sceneHit&&!additional){traceDownR11(e,'hit-rejected');return;}
   if(e.pointerType==='touch'){inputTraceR10.accepted++;traceDownR11(e,sceneHit?'scene':'additional');}
   if(e.pointerType==='mouse'&&!hybridControls()){if(state?.combat){mouseHeld=true;mouseDirection(e);send({type:'combat_attack',...aimMessage()});}return;}
@@ -849,7 +849,7 @@ addEventListener('pointerup',releaseAttack);
 addEventListener('pointercancel',releaseAttack);
 
 pad.addEventListener('pointerdown', event => {
-  if (!connected || orientationBlocked || document.hidden || pointer !== null || all('dialog[open]').length) return;
+  if (!connected || orientationBlocked || document.hidden || sceneLoading64 || pointer !== null || all('dialog[open]').length) return;
   if(!hybridControls())return;
   clearTap();pointer = event.pointerId;
   pad.setPointerCapture(pointer);
@@ -1865,7 +1865,9 @@ function finishScrollMobile(e){
 }
 document.addEventListener('touchend',finishScrollMobile,{capture:true,passive:false});
 document.addEventListener('touchcancel',finishScrollMobile,{capture:true,passive:false});
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||e.pointerType==='pen')scrollClickMobile=null;},true);
 document.addEventListener('click',e=>{
+ if(e.detail===0||e.pointerType==='mouse'||e.pointerType==='pen')return;
  const s=scrollClickMobile;if(s&&performance.now()<s.until&&s.root.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();scrollClickMobile=null;}
 },true);
 function clearScrollMobile(){scrollDragMobile=null;scrollClickMobile=null;}

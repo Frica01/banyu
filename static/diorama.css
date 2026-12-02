@@ -705,3 +705,18 @@ body.hybrid-layout.battle-mobile .skills [data-act]{width:var(--skill-mobile);mi
 body.hybrid-layout.battle-mobile .skills [data-act="attack"]{border:2px solid #f6d6a2;background:linear-gradient(150deg,#a08048,#534b35);box-shadow:0 0 9px #e9c88744}
 body.hybrid-layout.battle-mobile #battle{max-height:max(60px,calc(var(--r08-lh,100dvh) - var(--skill-mobile,54px) * 2 - 80px))}
 body.hybrid-layout.battle-mobile #battleMap{width:clamp(65px,calc(var(--r08-lh,100dvh) * .24),95px);left:max(12px,env(safe-area-inset-left));top:55px}
+/* Keep the most frequently used buttons in the lower thumb row. In dungeon
+   combat six buttons occupy a predictable 3×2 grid; defense retains its
+   extra tower controls in a compact wrapping layout. */
+body.hybrid-layout.battle-mobile{--skill-mobile:clamp(52px,calc(var(--r08-lh,100dvh) * .18),70px)}
+body.hybrid-layout.battle-mobile #controls{--skill-mobile:clamp(52px,calc(var(--r08-lh,100dvh) * .18),70px)}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] #controls .skills{display:grid;grid-template-columns:repeat(3,var(--skill-mobile));max-width:none;gap:5px}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act]{height:var(--skill-mobile);min-height:var(--skill-mobile);width:var(--skill-mobile);min-width:0}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="skill"]{order:1}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="skill2"]{order:2}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="skill3"]{order:3}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="ultimate"]{order:4}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="dash"]{order:5}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="attack"]{order:6}
+body.hybrid-layout.battle-mobile[data-scene="defense"] #controls .skills{max-width:min(calc(var(--skill-mobile) * 4 + 16px),48%)}
+body.hybrid-layout.battle-mobile[data-scene="defense"] #battle{max-height:max(58px,calc(var(--r08-lh,100dvh) - var(--skill-mobile) * 3 - 72px))}
