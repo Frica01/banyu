@@ -167,7 +167,7 @@ def new_invite(r,p,kind,t):
     elif r.get('combat') or r.get('activity') or r.get('race'):return '请先结束当前挑战'
     if kind in companionship.MODES or kind=='ride':
         q=next(q for q in r['players'].values() if q['id']!=p['id'])
-        if not companionship.available(r,p,q) or (kind=='ride' and life.scene(p)!='home'):return '请靠近伙伴'
+        if not companionship.available(r,p,q) or (kind=='ride' and life.scene(p) not in companionship.BIKE_SCENES):return '请靠近伙伴'
         if r.get('bond'):return '请先结束当前同行'
         if kind in companionship.MODES and not companionship.mode_allowed(kind,life.scene(p)):return '晚安拥抱请在卧室进行'
     r['invite']={'id':secrets.token_hex(8),'kind':kind,'by':p['id'],'name':p['name'],'phase':'pending','until':t+15,'roles':{'0':'vanguard','1':'support'},'ready':{'0':False,'1':False}}
@@ -221,7 +221,12 @@ def invite_action(r,p,m,t):
         kind=m.get('action')
         if kind=='stop':
             if life.scene(p)=='sea':return '请先返回港口'
-            r['bond']=None;return '结束双人同行'
+            riding=(r.get('bond') or {}).get('mode')=='ride'
+            r['bond']=None;return '已下车，慢慢欣赏风景' if riding else '结束双人同行'
+        if kind in ('ride_style','ride_swap'):return companionship.bike_action(r,p,m)
+        if kind=='ride' and life.solo(r):
+            if inv:return '请先结束当前邀请'
+            return companionship.bike_start(r,p,t,walkable) or '开始独自骑行'
         if not isinstance(kind,str) or (kind not in companionship.MODES and kind!='ride'):return None
         if inv and inv['kind']==kind and inv['by']!=i and inv['phase']=='pending':
             m={'type':'invite_accept','id':inv['id']};k=m['type']
@@ -247,13 +252,10 @@ def invite_action(r,p,m,t):
         elif inv['kind'] in companionship.MODES:
             error=companionship.start(r,inv['by'],inv['kind'],t,walkable)
             if error:r['invite']=None;return error
-        else:
-            if r.get('combat') or len({life.scene(q) for q in r['players'].values()})!=1 or combat.distance(*r['players'].values())>85:r['invite']=None;return '距离过远或正在战斗，互动取消'
-            r['bond']={'mode':inv['kind'],'leader':inv['by']}
-            if inv['kind']=='ride':
-                leader=next(q for q in r['players'].values() if q['id']==inv['by']);rider=next(q for q in r['players'].values() if q is not leader)
-                if not walkable(leader['x']+22,leader['y'],r['world']):r['bond']=None;r['invite']=None;return '请在开阔处乘车'
-                rider.update(x=leader['x']+22,y=leader['y'])
+        elif inv['kind']=='ride':
+            leader=next(q for q in r['players'].values() if q['id']==inv['by'])
+            error=companionship.bike_start(r,leader,t,walkable)
+            if error:r['invite']=None;return error
         r['invite']=None;return '双方确认成功'
     if inv['phase']=='ready':
         slot=str(i)
@@ -507,7 +509,7 @@ async def play(ws:WebSocket,code:str):
                         if valid(p['x'],ny) and (not ride or valid(p['x']+22,ny)): p['y']=ny
                         if (dx or dy) and math.dist(previous,(p['x'],p['y']))>.1:p['facing']=[(p['x']-previous[0])/math.dist(previous,(p['x'],p['y'])),(p['y']-previous[1])/math.dist(previous,(p['x'],p['y']))]
                     bond=r.get('bond')
-                    if life.scene(p)!='park' and math.isfinite(dx) and math.isfinite(dy) and bond and bond.get('mode') in ('ride','sail') and bond.get('leader')==p['id']:
+                    if life.scene(p)!='park' and math.isfinite(dx) and math.isfinite(dy) and bond and bond.get('mode')=='sail' and bond.get('leader')==p['id']:
                         for q in r['players'].values():
                             if q is not p and life.scene(q)==life.scene(p) and valid(p['x']+22,p['y']): q['x'],q['y']=p['x']+22,p['y']
                     if m.get('autoPortal') is True and math.isfinite(dx) and math.isfinite(dy) and (dx or dy):

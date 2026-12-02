@@ -1,4 +1,4 @@
-import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=60.2';
+import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
 
 const Phaser = globalThis.Phaser;
 const pitch = .72;
@@ -87,7 +87,7 @@ export function createGame(readState, options = {}) {
       this.floor = this.add.graphics().setDepth(-1000);
       this.waterSurface = this.add.graphics().setDepth(-638);
       this.effects = this.add.graphics().setDepth(990);
-      this.pairArms=this.add.graphics().setDepth(0);
+      this.pairArms=this.add.graphics().setDepth(0);this.bike64=this.add.graphics().setDepth(0);
       this.markerLabels = this.add.graphics().setDepth(999);
       this.atmosphereLayer = this.add.graphics().setDepth(985);
       this.ambientShade=0;this.weatherOpacity=0;
@@ -264,7 +264,7 @@ export function createGame(readState, options = {}) {
       this.waterSurface.clear();
       this.lifeLayer.clear();
       this.lightLayer.clear();
-      this.effects.clear();
+      this.effects.clear();this.bike64.clear();
       this.markerLabels.clear();
       this.atmosphereLayer.clear();
       for (const item of [...this.entities.values(), ...this.labels.values()]) item.setVisible(false);
@@ -324,19 +324,21 @@ export function createGame(readState, options = {}) {
       const handViews=handBond?actors.map(a=>this.smoothed('traveler-'+a.id,a,dt,false)):null;
       const handLeader=handBond?Math.max(0,actors.findIndex(a=>a.id===handBond.leader)):0;
       const handMotion=handViews?{moving:handViews.some(v=>v.moving),direction:handViews[handLeader].direction,flip:handViews[handLeader].flip}:null;
+      const rideBond=!battle&&state?.bond?.mode==='ride'&&state.bond.scene===mode&&actors.length===(state.bond.solo?1:2)?state.bond:null;
+      const rideViews=rideBond?actors.map(a=>this.smoothed('traveler-'+a.id,a,dt,false)):null;
       for (const actor of actors) {
         const profile = state.players.find(player => player.id === actor.id);
         const own=actor.id===id;
         // Bounded visual prediction only; authority and attacks still use the server.
         let shown=own&&battle&&battle.phase==='playing'&&!battle.pausedAt&&actor.hp>0&&actor.dashUntil<=now ? this.predict(actor,battle,input,snapshotAge,now):actor;
         if(own&&!battle&&!state.party&&!state.bond&&!actor.scenic&&!actor.lifePose&&!date&&mode!=='sea'&&state.navigation?.geometry?.[mode]&&!state.navigation.busy)shown=this.predictWalk(actor,state.navigation.geometry[mode],input,snapshotAge);
-        const riding=!battle&&mode==='home'&&state.bond?.mode==='ride'&&actors.length===2&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<65;
-        if(riding&&actor.id===state.bond.leader)this.sprite('wagon','life-wagon',actor.x+10,actor.y+6,62,{width:116,depth:actor.y-1});
+        const riding=!!rideBond;
         if(mode==='sea'){if(actor.id===state.bond?.leader)this.sprite('boat','boat32',actor.x+11,actor.y+13,82,{width:124,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='race'){this.shadow(actor.x,actor.y,64);this.sprite('kart-'+actor.id,'life-wagon',actor.x,actor.y+8,45,{width:76,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='kitchen'&&state.party.held?.[String(actor.id)]){const held=state.party.held[String(actor.id)];this.sprite('held-'+actor.id,'crop32-'+held.food,actor.x+25,actor.y-18,28,{width:25,depth:actor.y+2});}
-        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,visualMotion:handViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,y:pose.y-12,aboard:true}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
+        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,visualMotion:handViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,aboard:true,lifePose:{scene:mode,kind:'sit',item:null,until:null},visualMotion:{...rideViews[actors.indexOf(actor)],y:rideViews[actors.indexOf(actor)].y-29/pitch}}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
       }
+      if(rideBond)this.drawBike64(rideBond,rideViews,state.world.bike64,this.reducedMotion);
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,...petMotion63('follow',v.moving,t,0,this.reducedMotion)});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
       if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.item==='yard_swing'?'一起荡秋千':actors[0].lifePose.item==='yard_bench'?'一起看风景':actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':actors.every(q=>q.lifePose.kind==='read')?'一起阅读':actors.every(q=>q.lifePose.kind==='rain')?(state.atmosphere?.weather==='rain'?'一起听雨':'一起休息'):actors.every(q=>q.lifePose.kind==='sleep')?'互道晚安':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+(mode==='yard60'?-4:12),'#f9db9f',12);}
       if(!battle&&!state?.party&&state?.dates57)this.drawDates(state,mode,t,actors,date);
@@ -739,6 +741,24 @@ export function createGame(readState, options = {}) {
       return true;
     }
 
+    drawBike64(bond,views,style,reduce){
+      const g=this.bike64,leader=views.find(q=>q.id===bond.leader);if(!leader)return;
+      const two=views.length===2,cx=views.reduce((n,q)=>n+q.x,0)/views.length,cy=leader.y*pitch;
+      const dir=two?(bond.offset>0?-1:1):(leader.flip?-1:1),half=two?45:29;
+      const x=u=>cx+dir*u,y=v=>cy+v;
+      const line=(a,b,c,d,w,color)=>g.lineStyle(w,color,1).lineBetween(x(a),y(b),x(c),y(d));
+      g.setDepth(leader.y+2);this.shadow(cx,leader.y,two?112:78);
+      for(const u of [-half,half]){g.lineStyle(5,0x544e48,1).strokeCircle(x(u),y(-13),13);g.lineStyle(2,0xece5d1,1).strokeCircle(x(u),y(-13),10);const spin=reduce?0:bond.distance/13;for(let j=0;j<6;j++){const a=spin+j*Math.PI/3;g.lineStyle(1,0x9bada5,1).lineBetween(x(u),y(-13),x(u)+Math.cos(a)*10,y(-13)+Math.sin(a)*10);}g.fillStyle(0xcab79d,1).fillCircle(x(u),y(-13),3);}
+      const color=({mint:0x80bca5,rose:0xd49ba6,cream:0xe5d3ac,ocean:0x89acc5})[style?.color]||0x80bca5;
+      const saddle=two?22:0,back=two?-22:0;
+      for(const [a,b,c,d] of [[-half,-13,back,-34],[back,-34,saddle,-34],[back,-34,0,-13],[0,-13,half-4,-33],[half-4,-33,half,-13],[-half,-13,0,-13],[saddle,-34,half-4,-33]]){line(a,b,c,d,5,0x5b6054);line(a,b,c,d,3,color);}
+      for(const u of new Set([back,saddle])){line(u,-33,u,-41,3,0x796958);line(u-7,-41,u+7,-41,5,0x806b56);}
+      line(half-4,-33,half-4,-47,3,0x82766a);line(half-10,-47,half+2,-47,4,0x796958);
+      g.lineStyle(2,0x9f917a,1).strokeCircle(x(0),y(-13),5);const phase=reduce?0:bond.distance/7;line(0,-13,Math.cos(phase)*7,-13+Math.sin(phase)*7,2,0x74685c);
+      if(style?.basket!==false){g.fillStyle(0x9c7855,1).fillRoundedRect(x(half+3)-8,y(-42),16,13,3);for(let i=0;i<3;i++)g.lineStyle(1,0xe0b884,1).lineBetween(x(half+3)-6,y(-39+i*4),x(half+3)+6,y(-39+i*4));for(let i=0;i<3;i++){g.fillStyle(0x71985e,1).fillCircle(x(half+3)+i*4-4,y(-44),4);g.fillStyle([0xf3c5cb,0xf9e3ab,0xd9c1e5][i],1).fillCircle(x(half+3)+i*5-5,y(-47-(i%2)*3),4);}}
+      this.label('bike64',two?'一起骑行':'自在骑行',cx,cy-112,'#ffe5b8',12);
+    }
+
     drawTraveler(actor, profile, own, now, t, dt, battle) {
       const key = `traveler-${actor.id}`;
       const v = actor.visualMotion||this.smoothed(key, actor, dt, own&&!actor.social);
@@ -814,7 +834,7 @@ export function createGame(readState, options = {}) {
       }
       if(battle){const roleColor={vanguard:0xe7b36d,ranger:0xadd18b,arcanist:0x9fb0ff,support:0x82ddc0}[actor.role]||0xffffff;this.ring(v.x,v.y,19,roleColor,.8,2);}
       if(!actor.aboard&&!paired&&!actor.sharedSeat&&!actor.sharedUmbrella)this.label(key, profile?.name || '旅人', v.x+(paired?(actor.id===0?-15:15):0), v.y * pitch - height - 10+(actor.nameOffset||0), own ? '#ffe4ad' : '#c6f9e9', 13);
-      if(living){const g=this.effects,px=v.x+11,py=v.y*pitch-(seated?27:33),u=reduce?0:Math.sin((now-living.started)*7)*2;
+      if(living&&!actor.aboard){const g=this.effects,px=v.x+11,py=v.y*pitch-(seated?27:33),u=reduce?0:Math.sin((now-living.started)*7)*2;
         if(living.kind==='read'){g.fillStyle(0xece0ba,1).fillRoundedRect(px-15,py-6,26,14,3);g.lineStyle(1,0x8a785d,1).lineBetween(px-2,py-6,px-2,py+8);}
         if(living.kind==='eat'||living.kind==='cook'){g.fillStyle(0xa6b4a2,1).fillEllipse(px,py,25,13);g.fillStyle(0xcfa476,1).fillEllipse(px,py-1,18,8);g.lineStyle(2,0xebddc2,1).lineBetween(px+4,py-2,px+12+u,py-17);}
         if(living.kind==='wash'){g.fillStyle(0x91babf,.9).fillEllipse(px,py+3,27,14);for(let j=0;j<3;j++)g.fillStyle(0xc4e7ea,.8).fillCircle(px-7+j*8,py-7+u,2);}
