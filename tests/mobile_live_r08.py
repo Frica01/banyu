@@ -12,9 +12,33 @@ def fit(page):
       return {fit:l.scrollHeight<=l.clientHeight+1&&l.scrollWidth<=l.clientWidth+1&&keys.every(k=>{const b=document.querySelector(k).getBoundingClientRect();return b.width>0&&b.height>0&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.right<=v.width+1&&b.bottom<=v.height+1}),layout:[l.clientWidth,l.clientHeight],visible:[v.width,v.height]};}""")
 def wait_zoom(page,original):
     page.wait_for_function("banyuDiagnostics().zoom>1.1&&banyuDiagnostics().cameraZoom>"+str(original*1.08),timeout=20000)
+def swipe_scroll(page,scroll,physical=False,reverse=False):
+    # Start from an actual hit-tested child rather than an empty scrollbar.
+    r=scroll.bounding_box();rotated=page.evaluate("banyuDiagnostics().rotated")
+    axis='x' if rotated and not physical else 'y'
+    sign=(-1 if reverse else 1) if axis=='x' else (1 if reverse else -1)
+    extent=r['width'] if axis=='x' else r['height']
+    distance=min(85,extent*.35)
+    cx=r['x']+r['width']/2;cy=r['y']+r['height']/2
+    if axis=='x':cx-=sign*distance/2
+    else:cy-=sign*distance/2
+    # Choose a non-form target with room to drag. Native controls retain their own gestures.
+    points=scroll.evaluate("""(el, args)=>{const [x,y,axis,d]=args,r=el.getBoundingClientRect();for(const offset of [0,15,-15,30,-30,45,-45]){const a=x+(axis==='y'?offset:0),b=y+(axis==='x'?offset:0),endX=a+(axis==='x'?d:0),endY=b+(axis==='y'?d:0);const hit=document.elementFromPoint(a,b);if(hit&&el.contains(hit)&&!hit.closest('input,select,textarea,[contenteditable],.design53-plan')&&endX>=r.left&&endX<=r.right&&endY>=r.top&&endY<=r.bottom)return [a,b];}return null;}""",[cx,cy,axis,distance*sign])
+    assert points,('no swipe target',r)
+    x,y=points;before=scroll.evaluate('el=>el.scrollTop')
+    cdp=page.context.new_cdp_session(page)
+    try:
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':31}]})
+        for i in range(1,7):
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+(distance*sign*i/6 if axis=='x' else 0),'y':y+(distance*sign*i/6 if axis=='y' else 0),'id':31}]})
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    finally:cdp.detach()
+    page.wait_for_function("""([selector,before,reverse])=>{const el=document.querySelector(selector);return reverse?el.scrollTop<before-2:el.scrollTop>before+2}""",arg=[scroll.evaluate("el=>{if(!el.id)el.id='mobile-scroll-test-'+Math.random().toString(36).slice(2);return '#'+el.id}"),before,reverse],timeout=5000)
+
 def run(browser,label,w,h,touch):
     page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
-    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    errors=[];frames=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('websocket',lambda ws:ws.on('framesent',lambda payload:frames.append(payload)))
     try:
         response=page.goto(URL,wait_until='domcontentloaded');assert 'no-cache' in response.headers.get('cache-control','')
         page.wait_for_function("window.banyuDiagnostics?.().build==='bugfix15'")
@@ -42,6 +66,11 @@ def run(browser,label,w,h,touch):
             page.wait_for_function("document.querySelector('#mapScrollR09').scrollTop>0",timeout=10000)
         else:
             scroll.hover();page.mouse.wheel(0,300);page.wait_for_function("document.querySelector('#mapScrollR09').scrollTop>0")
+        if touch:
+            scroll.evaluate('el=>el.scrollTop=0')
+            swipe_scroll(page,scroll,physical=rotated)
+            swipe_scroll(page,scroll,physical=rotated,reverse=True)
+            assert page.locator('#mapDialog').is_visible()
         page.locator('#mapCloseR09').click();assert not page.locator('#mapDialog').is_visible()
         page.wait_for_function("banyuDiagnostics().zoomAllowed")
         page.locator('#zoomPlusR08').click();wait_zoom(page,original)
@@ -103,6 +132,7 @@ def run(browser,label,w,h,touch):
         close.click();assert not page.locator('#modal').is_visible()
         # Check each ordinary modal's geometry without invoking game actions.
         # These are layout probes; the real backpack/map entry above is separate.
+        scroll_probes=0
         for dialog_id in ['bikeDialog','dateDialog','lifeDialog','collectionDialog','memory60Dialog','memoryDialog','mailDialog','wardrobeDialog','graphicsDialog','journeyDialog','npcDialog']:
             d=page.locator('#'+dialog_id);d.evaluate('el=>el.showModal()')
             try:
@@ -111,7 +141,43 @@ def run(browser,label,w,h,touch):
                 bounds=button.bounding_box()
                 assert bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=page.viewport_size['width']+1 and bounds['y']+bounds['height']<=page.viewport_size['height']+1,(label,dialog_id,bounds)
                 assert scroll.evaluate('el=>el.clientHeight>0'),(label,dialog_id)
+                if touch and scroll.evaluate('el=>el.scrollHeight>el.clientHeight+20'):
+                    swipe_scroll(page,scroll);scroll_probes+=1
             finally:d.evaluate('el=>el.close()')
+        assert not page.evaluate("performance.getEntriesByType('resource').some(r=>/\\/(rc8-battle-|v59-walk-battle-)/.test(r.name))"),label
+        if touch:
+            # Real handbook and solo expedition. Observe outgoing movement from actual touch,
+            # not synthetic combat snapshots or direct calls into game logic.
+            assert scroll_probes>=1,(label,'no overflowing ordinary dialog tested')
+            page.locator('#menu').click() if not page.locator('#menuBody').is_visible() else None
+            menu=page.locator('#menuBody')
+            assert menu.evaluate('el=>el.scrollHeight>el.clientHeight+20')
+            swipe_scroll(page,menu)
+
+            page.locator('[data-mode="dungeon"]').click()
+            page.wait_for_function("document.body.classList.contains('battle-mobile')&& !document.querySelector('[data-act=attack]').disabled",timeout=90000)
+            if menu.is_visible():page.locator('#menu').click()
+            pad=page.locator('#joystick');r=pad.bounding_box()
+            assert min(r['width'],r['height'])>=119,(label,r)
+            assert r['x']>=0 and r['y']>=0 and r['x']+r['width']<=w+1 and r['y']+r['height']<=h+1,(label,r)
+            rotated=page.evaluate('banyuDiagnostics().rotated')
+            cdp=page.context.new_cdp_session(page);x=r['x']+r['width']/2;y=r['y']+r['height']/2
+            dx,dy=(0,r['height']*.28) if rotated else (r['width']*.28,0)
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':41}]})
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx,'y':y+dy,'id':41}]})
+            page.wait_for_function("Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('#stick')).transform).m41)>12")
+            page.wait_for_timeout(300)
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});cdp.detach()
+            page.wait_for_timeout(300)
+            moves=[json.loads(f) for f in frames if isinstance(f,str) and 'combat_move' in f]
+            assert any(m.get('dx',0)>.3 for m in moves),(label,'no combat movement sent')
+            assert moves and abs(moves[-1].get('dx',1))<.01 and abs(moves[-1].get('dy',1))<.01,(label,'movement did not release')
+            page.wait_for_function("getComputedStyle(document.querySelector('#stick')).transform==='none'")
+            page.screenshot(path=str(OUT/f'mobile-combat-{label}.png'))
+            page.locator('#battleDetails').click() if not page.locator('#leave').is_visible() else None
+            page.locator('#leave').click()
+            page.wait_for_function("!document.body.classList.contains('battle-mobile')&&banyuDiagnostics().zoomAllowed",timeout=30000)
+            print('PASS mobile scroll probes, handbook, real expedition joystick:',label,scroll_probes,flush=True)
         # Verify returning to the real lobby suspends Phaser; rejoining wakes
         # the same loaded game with no battle atlases in the life scene.
         page.locator('#moreToggle').click()
@@ -120,7 +186,7 @@ def run(browser,label,w,h,touch):
         page.wait_for_function("!banyuDiagnostics().renderRunning&& !banyuDiagnostics().connection.connected")
         page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().renderRunning&&banyuDiagnostics().connection.connected&&banyuDiagnostics().zoomAllowed",timeout=60000)
-        assert not page.evaluate("performance.getEntriesByType('resource').some(r=>/\\/(rc8-battle-|v59-walk-battle-)/.test(r.name))"),label
+
         assert not errors,(label,errors)
         print('PASS actual HTTP, module loading, login, input, modal layout, render suspend/resume:',label,flush=True)
     finally:page.close()

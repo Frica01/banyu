@@ -677,3 +677,31 @@ body.hybrid-layout dialog.panel.dialog-shell-r11[open]:not(#mapDialog){padding:0
 body.hybrid-layout #guide{padding:5px 8px;max-width:100%}
 body.hybrid-layout #guideText{font-size:11px;line-height:1.35;margin:3px 0}
 body.hybrid-layout #guideClose{min-height:32px;padding:3px 8px}
+
+/* Mobile-first bugfix: the same touch scroll policy applies to native and
+   virtual landscape, including inner lists. Form controls retain native input. */
+body.hybrid-layout :is(#mapScrollR09,.dialog-scroll-r11,#inviteDialog,#menuBody,.hud-panel,#lobby,.travel-entries,.home56-feed,.home56-archive,#memory60List){
+ touch-action:none;overscroll-behavior:contain;
+}
+body.hybrid-layout :is(#mapScrollR09,.dialog-scroll-r11,#inviteDialog,#menuBody,.hud-panel,#lobby) :is(input,textarea,select,[contenteditable]){touch-action:auto}
+body.hybrid-layout :is(#mapScrollR09,.dialog-scroll-r11,#menuBody,.hud-panel,.travel-entries,.home56-feed,.home56-archive,#memory60List){-webkit-overflow-scrolling:touch}
+body.hybrid-layout :is(#menuBody,#battle,#homeStatus,#interiorStatus,#townStatus,#parkStatus,#regionStatus,#annex60Status,#yard60Status){pointer-events:auto}
+body.hybrid-layout #inviteDialog[open]{max-height:calc(var(--r08-lh,100dvh) - 18px);overflow-y:auto}
+body.hybrid-layout #mapScrollR09,body.hybrid-layout .dialog-scroll-r11{scrollbar-width:thin;scrollbar-color:#b8c9a9 #253a32}
+body.hybrid-layout #mapDialog .map-header-r09,body.hybrid-layout .dialog-shell-r11 .dialog-header-r11{flex-shrink:0}
+body.hybrid-layout #mapCloseR09,body.hybrid-layout .dialog-shell-r11 .dialog-close-r10 button{min-height:44px;min-width:72px}
+body.hybrid-layout #mapDialog .map-destination button{min-height:44px}
+body.hybrid-layout #lobby:focus-within{overflow-y:auto}
+/* Large, thumb-friendly combat joystick, based on logical screen height.
+   Keep the movement and attack regions apart on small screens. */
+body.hybrid-layout #controls{--pad-mobile:clamp(104px,calc(var(--r08-lh,100dvh) * .32),128px)}
+body.hybrid-layout.battle-mobile{--skill-mobile:clamp(48px,calc(var(--r08-lh,100dvh) * .17),66px)}
+body.hybrid-layout.battle-mobile #controls{--pad-mobile:clamp(120px,calc(var(--r08-lh,100dvh) * .43),166px);--skill-mobile:clamp(48px,calc(var(--r08-lh,100dvh) * .17),66px)}
+body.hybrid-layout #joystick{width:var(--pad-mobile);height:var(--pad-mobile);background:radial-gradient(circle,#264e51b0 0 35%,#243f48a8 36% 69%,#1b313ac9 70%);border:2px solid #c8e0d0a6;box-shadow:inset 0 0 0 6px #d7eed014,0 3px 12px #132a3388;flex-shrink:0}
+body.hybrid-layout #stick{width:42%;height:42%;left:29%;top:29%;background:#c0dacf;border:2px solid #f1f9dfb0}
+body.hybrid-layout #tapStop{left:calc(var(--pad-mobile) + 8px)}
+body.hybrid-layout.battle-mobile #controls .skills{max-width:min(calc(var(--skill-mobile) * 3 + 12px),44%);gap:5px;align-items:flex-end}
+body.hybrid-layout.battle-mobile .skills [data-act]{width:var(--skill-mobile);min-width:var(--skill-mobile);min-height:var(--skill-mobile);padding:3px}
+body.hybrid-layout.battle-mobile .skills [data-act="attack"]{border:2px solid #f6d6a2;background:linear-gradient(150deg,#a08048,#534b35);box-shadow:0 0 9px #e9c88744}
+body.hybrid-layout.battle-mobile #battle{max-height:max(60px,calc(var(--r08-lh,100dvh) - var(--skill-mobile,54px) * 2 - 80px))}
+body.hybrid-layout.battle-mobile #battleMap{width:clamp(65px,calc(var(--r08-lh,100dvh) * .24),95px);left:max(12px,env(safe-area-inset-left));top:55px}

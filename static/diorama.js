@@ -75,7 +75,7 @@ function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
   resetInput();closeDialogs();setView476(false);setZoomR07(1);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
-  retryCount=0;document.body.classList.remove('solo-play','more-open');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
+  retryCount=0;document.body.classList.remove('solo-play','more-open','battle-mobile');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
 let viewZoomR07=1,viewAnchorR09=null,pinchAnchorR09=null;const pinchR07=createPinchR07();let touchSceneR07=null,gestureBaseR07=1;
@@ -435,6 +435,7 @@ function renderStatus() {
   const t = now();
   const current=me()?.scene||'home',inside=current==='interior',inTown=current==='town',atSea=current==='sea',onIsland=current==='island';
   document.body.dataset.scene = combat?.mode || current;
+  document.body.classList.toggle('battle-mobile',!!combat);
   renderAmbient();
   renderCompanion();
   renderAreaPanel(current);
@@ -589,7 +590,7 @@ function playEffects(combat) {
 const pad = $('#joystick'), stick = $('#stick');
 let pointer = null, stickX = 0, stickY = 0;
 function moveStick(event) {
-  const rect = pad.getBoundingClientRect(), radius = 32;
+  const rect = pad.getBoundingClientRect(), radius = Math.max(12,(Math.min(rect.width,rect.height)-stick.offsetWidth)/2-4);
   const [dx,dy]=logicalDelta((event.clientX-rect.x-rect.width/2)/radius,(event.clientY-rect.y-rect.height/2)/radius);
   const length = Math.hypot(dx, dy), scale = Math.max(1, length);
   stickX = length < .14 ? 0 : dx / scale;
@@ -758,7 +759,7 @@ const pointerTouchR10=typeof window.PointerEvent==='function';
 const inputTraceR10={down:0,move:0,up:0,cancel:0,accepted:0,zoom:0,layoutReset:0};
 const inputEventsR11=[];
 function traceDownR11(e,reason){if(e.pointerType!=='touch')return;inputEventsR11.push({reason,button:e.button,primary:e.isPrimary,target:e.target?.id||e.target?.tagName||'',x:Math.round(e.clientX),y:Math.round(e.clientY)});if(inputEventsR11.length>12)inputEventsR11.shift();}
-function sceneEventR08(e){const target=e.target;return !!(target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#ambientStatus')&&(target.closest('#world')||target.closest('#hud')));}
+function sceneEventR08(e){const target=e.target;return !!(target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#ambientStatus,#menuBody')&&(target.closest('#world')||target.closest('#hud')));}
 function worldInputR07(){return connected&&!orientationBlocked&&!document.hidden&&!sceneLoading64&&!all('dialog[open]').length;}
 document.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch')inputTraceR10.down++;
@@ -1405,17 +1406,8 @@ $('#navWalk').onclick=()=>{const step=navStep();if(!connected||!step?.point||sta
 $('#worldMap').onclick=openMap;$('#navCancel').onclick=()=>{navGoal=null;renderNavigation();};$('#mapHome').onclick=()=>setNavigation('home');$('#mapPartner').onclick=()=>setNavigation('partner');$('#mapJournal').onclick=()=>{$('#mapDialog').close();openLife('journal');};$('#surveyRegion').onclick=()=>send({type:'navigation',action:'survey'});$('#mapDialog').addEventListener('close',resetInput);
 $('#mapCloseR09').onclick=()=>$('#mapDialog').close();
 // A rotated top-layer modal needs logical-axis drag, not physical vertical scroll.
-const mapScrollR09=$('#mapScrollR09');let mapDragR09=null,mapSuppressR09=0;
-mapScrollR09.addEventListener('pointerdown',e=>{if(!virtualLandscape()||e.pointerType==='mouse')return;mapDragR09={id:e.pointerId,x:e.clientX,y:e.clientY,top:mapScrollR09.scrollTop,drag:false};});
-mapScrollR09.addEventListener('pointermove',e=>{
- const d=mapDragR09;if(!d||d.id!==e.pointerId)return;
- const [,dy]=logicalDelta(e.clientX-d.x,e.clientY-d.y);
- if(Math.abs(dy)>8&&!d.drag){d.drag=true;try{mapScrollR09.setPointerCapture(e.pointerId);}catch{}}
- if(d.drag){e.preventDefault();mapScrollR09.scrollTop=d.top-dy;}
-},{passive:false});
-for(const type of ['pointerup','pointercancel','lostpointercapture'])mapScrollR09.addEventListener(type,e=>{if(mapDragR09?.id===e.pointerId){if(mapDragR09.drag)mapSuppressR09=performance.now()+400;mapDragR09=null;}});
-mapScrollR09.addEventListener('click',e=>{if(performance.now()<mapSuppressR09){e.preventDefault();e.stopPropagation();}},true);
-$('#mapDialog').addEventListener('close',()=>{mapDragR09=null;mapSuppressR09=0;});
+const mapScrollR09=$('#mapScrollR09');
+
 
 $('#islandGuide').onclick=()=>{navGoal='home';renderNavigation();};
 
@@ -1817,25 +1809,69 @@ $('#memory60Dialog').addEventListener('close',()=>{resetInput();clearTimeout(mem
 
 // R11: fixed modal header and a single explicit scroll viewport. Preserve
 // existing element IDs, forms, event listeners and invite consent semantics.
-function installScrollR11(scroll,dialog){
- let drag=null,suppress=0;
- scroll.addEventListener('pointerdown',e=>{
-   if(!virtualLandscape()||e.pointerType==='mouse'||e.target.closest('input,textarea,select,[contenteditable=true],.design53-plan'))return;
-   drag={id:e.pointerId,x:e.clientX,y:e.clientY,top:scroll.scrollTop,moved:false};
- });
- scroll.addEventListener('pointermove',e=>{
-   if(!drag||drag.id!==e.pointerId)return;
-   const [,dy]=logicalDelta(e.clientX-drag.x,e.clientY-drag.y);
-   if(Math.abs(dy)>8&&!drag.moved){drag.moved=true;try{scroll.setPointerCapture(e.pointerId);}catch{}}
-   if(drag.moved){e.preventDefault();scroll.scrollTop=drag.top-dy;}
- },{passive:false});
- for(const type of ['pointerup','pointercancel','lostpointercapture'])scroll.addEventListener(type,e=>{
-   if(drag?.id!==e.pointerId)return;
-   if(drag.moved)suppress=performance.now()+300;drag=null;
- });
- scroll.addEventListener('click',e=>{if(performance.now()<suppress){e.preventDefault();e.stopPropagation();}},true);
- dialog.addEventListener('close',()=>{drag=null;suppress=0;scroll.scrollTop=0;});
+// Mobile-first scrolling: one native TouchEvent path for all scrollable UI,
+// including rotated top-layer dialogs and nested lists. Never capture world gestures.
+const scrollRootMobile='#mapScrollR09,.dialog-scroll-r11,#inviteDialog,#menuBody,.hud-panel,#lobby';
+const scrollExcludeMobile='input,textarea,select,[contenteditable],.design53-plan';
+let scrollDragMobile=null,scrollClickMobile=null;
+function scrollChainMobile(target,root){
+ const chain=[];
+ for(let el=target;el instanceof Element;el=el.parentElement){
+   if(el.scrollHeight>el.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY))chain.push(el);
+   if(el===root)break;
+ }
+ return chain;
 }
+function scrollMobileDelta(chain,delta){
+ for(const el of chain){
+   if(!el.isConnected)continue;
+   const before=el.scrollTop;el.scrollTop=before+delta;delta-=el.scrollTop-before;
+   if(Math.abs(delta)<.5)break;
+ }
+}
+document.addEventListener('touchstart',e=>{
+ scrollClickMobile=null;
+ if(!hybridControls()||e.touches.length!==1){scrollDragMobile=null;return;}
+ const t=e.changedTouches[0],target=t?.target;
+ if(!(target instanceof Element)||target.closest(scrollExcludeMobile))return;
+ const root=target.closest(scrollRootMobile);
+ if(!root||!root.getClientRects().length)return;
+ // The nearest HUD panel may be nested inside the handbook; use its outer scrollport too.
+ const outer=root.closest('#menuBody')||root;
+ const chain=scrollChainMobile(target,outer);if(!chain.length)return;
+ scrollDragMobile={id:t.identifier,root:outer,chain,x:t.clientX,y:t.clientY,last:0,axis:null,rotated:virtualLandscape()};
+},{capture:true,passive:true});
+document.addEventListener('touchmove',e=>{
+ const d=scrollDragMobile;if(!d)return;
+ if(e.touches.length!==1||!d.root.isConnected||!d.root.getClientRects().length||d.rotated!==virtualLandscape()){scrollDragMobile=null;return;}
+ const t=[...e.changedTouches].find(t=>t.identifier===d.id);if(!t)return;
+ const dx=t.clientX-d.x,dy=t.clientY-d.y;
+ if(!d.axis){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
+   // On an automatically rotated phone, accept both the visible panel's
+   // vertical swipe (physical X) and a conventional physical up/down swipe.
+   if(d.rotated)d.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';
+   else if(Math.abs(dy)>=Math.abs(dx))d.axis='y';
+   else {scrollDragMobile=null;return;}
+ }
+ const pos=d.axis==='x'?dx:-dy;
+ if(e.cancelable)e.preventDefault();
+ scrollMobileDelta(d.chain,pos-d.last);d.last=pos;
+},{capture:true,passive:false});
+function finishScrollMobile(e){
+ const d=scrollDragMobile;if(!d||![...e.changedTouches].some(t=>t.identifier===d.id))return;
+ scrollDragMobile=null;
+ if(d.axis){scrollClickMobile={root:d.root,until:performance.now()+450};if(e.cancelable)e.preventDefault();}
+}
+document.addEventListener('touchend',finishScrollMobile,{capture:true,passive:false});
+document.addEventListener('touchcancel',finishScrollMobile,{capture:true,passive:false});
+document.addEventListener('click',e=>{
+ const s=scrollClickMobile;if(s&&performance.now()<s.until&&s.root.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();scrollClickMobile=null;}
+},true);
+function clearScrollMobile(){scrollDragMobile=null;scrollClickMobile=null;}
+addEventListener('blur',clearScrollMobile);addEventListener('resize',clearScrollMobile);
+document.addEventListener('visibilitychange',clearScrollMobile);
+for(const dialog of all('dialog'))dialog.addEventListener('close',()=>{clearScrollMobile();const el=dialog.querySelector('#mapScrollR09,.dialog-scroll-r11');if(el)el.scrollTop=0;});
 for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
  const form=d.querySelector(':scope > form[method=dialog]');if(!form)continue;
  const heading=document.createElement('header');heading.className='dialog-header-r11';
@@ -1844,7 +1880,7 @@ for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
  const scroll=document.createElement('div');scroll.className='dialog-scroll-r11';scroll.tabIndex=0;
  for(const child of [...d.childNodes])if(child!==form)scroll.append(child);
  heading.append(title,form);d.append(heading,scroll);d.classList.add('dialog-shell-r11');
- installScrollR11(scroll,d);
+ // Unified document touch handler covers this scrollport and nested lists.
 }
 // Re-evaluate logical geometry before an open dialog can receive focus.
 // Dynamic headings remain inside the existing content; static header is a return bar.
