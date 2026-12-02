@@ -23,3 +23,11 @@
 - 真实双 WebSocket `network60a8.py`：通过共享回忆导出、私信隔离、节流与连接回归；未新测睡眠协议（本轮不改后端）。
 - Chromium/Phaser：桌面 1440×900、手机模拟横屏 844×390（减少动态效果），双人床正/侧向、混合休息、结束动作恢复原人物均通过。使用构造状态，不代表真机或完整端到端验收。
 - GitHub 分支为 beta3-animation，尚未合并 main；远端 Beta 1/2 尚未同步。闭眼/完整躺卧美术、全量动作重制仍待完成。
+
+
+### Beta 3 第三轮动作预览
+
+- 本地 Python unittest 316/316 通过；Node 11/11 通过（3个既有入口、8项动作测试）；`node --check static/engine.js` 与 `static/diorama.js` 通过。
+- `python tests/network60a8.py` 通过：双连接、回忆导出、隐私及节流回归；未修改服务端协议。
+- `python tests/render60b3.py`：1440×900 桌面与844×390减少动态效果横屏通过。验证正向/侧向床铺、两种自定义造型闭眼（含蝴蝶结与眼镜）、单人退出、纹理恢复、经典正/侧面闭眼纹理、普通待机眨眼及再次睁眼、减少动态效果、牵手共享帧与翻转及结束状态。为实际 Phaser + 构造状态测试，不代表手机真机或浏览器端到端联机。素材回退规则与全部服装组合未逐项主观验收。
+- GitHub 直接提交至 beta3-animation；本地与远端 engine.js、动作单元测试的 Git blob SHA 一致。远端 Actions 尚未核实结果；main、Beta 1/2 仍未同步，不标记完整 Beta 3。
