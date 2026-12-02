@@ -1,4 +1,4 @@
-import {createGame} from './engine.js?v=60.8-motion3';
+import {createGame} from './engine.js?v=60.8-romance1';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8';
 
@@ -18,7 +18,7 @@ const roles = {
 };
 const buffNames={regen:'回春',barrier:'护盾',guard:'减伤',power:'鼓舞',haste:'迅捷',taunt:'嘲讽'};
 const partyNames={kitchen:'双人餐厅',race:'环岛竞速',arena:'宝石竞技',puzzle:'默契遗迹'};
-const inviteNames={date_sunset:"去海边看日落",date_garden:"去花园赏花",date_stars:"去山顶观星",date_picnic:"一起林间野餐",date_fishing:"一起湖边垂钓",party_kitchen:'双人餐厅',party_race:'环岛竞速',party_arena:'宝石竞技',party_puzzle:'默契遗迹',hug:'拥抱',hand:'牵手',dance:'共舞',ride:'双人乘车',sail:'双人出海',dungeon:'地下遗迹',defense:'守卫水晶',leave:'结束远征'};
+const inviteNames={date_sunset:"去海边看日落",date_garden:"去花园赏花",date_stars:"去山顶观星",date_picnic:"一起林间野餐",date_fishing:"一起湖边垂钓",party_kitchen:'双人餐厅',party_race:'环岛竞速',party_arena:'宝石竞技',party_puzzle:'默契遗迹',hug:'拥抱',hand:'牵手',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱',ride:'双人乘车',sail:'双人出海',dungeon:'地下遗迹',defense:'守卫水晶',leave:'结束远征'};
 const audio = new Map();
 let ambientEnabled=localStorage.getItem('banyu-ambient')==='on',ambientTrack=null,ambientKey='',ambientBlocked='',ambientFades=new Map();
 const guidePreference = 'banyu-guide-seen';
@@ -1248,17 +1248,17 @@ for(const event of ['pointerdown','keydown'])document.addEventListener(event,e=>
 $('#ambientAudio').setAttribute('aria-pressed',String(ambientEnabled));$('#ambientAudio').onclick=()=>{ambientEnabled=!ambientEnabled;localStorage.setItem('banyu-ambient',ambientEnabled?'on':'off');$('#ambientAudio').setAttribute('aria-pressed',String(ambientEnabled));updateAmbientAudio(true);};document.addEventListener('visibilitychange',()=>updateAmbientAudio());
 
 // Contextual social actions work independently of the expedition handbook.
-const socialModes={hand:'牵手同行',hug:'拥抱',dance:'共舞'};
+const socialModes={hand:'牵手同行',hug:'拥抱',dance:'共舞',pat:'摸摸头',cuddle:'温柔依偎',goodnight:'晚安拥抱'};
 function renderCompanion(){
  const own=me(),other=state?.players.find(p=>p.id!==id),bond=state?.bond,active=!!socialModes[bond?.mode];
  const near=!!own&&!!other&&(own.scene||'home')===(other.scene||'home')&&['home','interior','bedroom','kitchen60','town','forest','mountain','island','cave','yard60'].includes(own.scene||'home')&&Math.hypot(own.x-other.x,own.y-other.y)<=85;
  const visible=connected&&!state?.dates57?.active&&!state?.combat&&!state?.party&&!state?.activity&&!state?.race&&(active||near&&!bond);
- const toggle=$('#companionToggle'),panel=$('#companionPanel');toggle.hidden=!visible;toggle.textContent=active?'同行中':'伙伴互动';
+ const toggle=$('#companionToggle'),panel=$('#companionPanel');toggle.hidden=!visible;toggle.textContent=active?'互动中':'伙伴互动';
  if(!visible||state?.invite){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}
  toggle.disabled=!!state?.invite;
  $('#companionName').textContent=other?.name||'伙伴';$('#companionChoices').hidden=active;$('#companionEnd').hidden=!active;
- $('#companionHint').textContent=active?(bond.mode==='hand'?(bond.leader===id?'你带路，伙伴可随时独立移动':'伙伴带路 · 移动即可松手'):`${socialModes[bond.mode]} · ${Math.max(0,Math.ceil(bond.until-now()))} 秒 · 移动可结束`):'靠近伙伴，选择一个互动。双方同意后开始。';
- for(const b of all('[data-companion]'))b.disabled=!near||!!state?.invite||!!bond;
+ $('#companionHint').textContent=active?(bond.mode==='hand'?(bond.leader===id?'你带路，伙伴可随时独立移动':'伙伴带路 · 移动即可松手'):`${socialModes[bond.mode]} · 随时可以结束`):'靠近伙伴，选择一个互动。双方同意后开始。';
+ for(const b of all('[data-companion]')){b.hidden=b.dataset.companion==='goodnight'&&own?.scene!=='bedroom';b.disabled=!near||!!state?.invite||!!bond;}
 }
 $('#companionToggle').onclick=()=>{const panel=$('#companionPanel');panel.hidden=!panel.hidden;$('#companionToggle').setAttribute('aria-expanded',String(!panel.hidden));};
 $('#companionClose').onclick=()=>{$('#companionPanel').hidden=true;$('#companionToggle').setAttribute('aria-expanded','false');};
