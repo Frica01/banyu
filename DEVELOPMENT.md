@@ -618,3 +618,8 @@ RELEASE 06 补充：90c93e4 的 visual artifact 15584438387 已获取，46张PNG
 ## R07 手机适配与手势缩放
 
 基线4da04e1四项CI通过。手机入口使用 body.hybrid-layout 横向双栏，原虚拟横屏 CSS 单位转换继续生效，软键盘/极短视口允许滚动。createPinchR07 按pointerId管理触点，12 CSS px单击阈值，多指序列直到全部释放均不产生tap，pointercancel/lostcapture/blur/切屏清理；物理触点距离不依赖旋转。wheelZoomR07 归一化deltaMode，Safari gesturechange作为补充。viewZoomR07仅本地镜头，范围0.75–2倍，放大跟随自己而非双指中心；复位恢复原镜头，自动双人镜头在手动缩放时暂停，战斗/挑战/Three.js不允许缩放。原坐标变换worldPoint使用实时camera，无服务器/存档/资源变更。新增3项Node测试及三视口浏览器手势/小屏表单断言；真机Safari和触控板兼容仍需验证。
+
+
+## R08 实际部署回归
+
+基线5a44e08四项CI通过但用户反馈无效；main仍d2f66a7，若部署main则没有R07。不能确认用户实际运行分支。R08更新版本标识、入口缓存策略、visualViewport尺寸和原生touch/文档wheel输入，缩放按钮常驻可用生活场景。diagnostics只读且不含房间身份/令牌。新增真实HTTP/WS浏览器测试 tests/mobile_live_r08.py，独立临时SQLite，非用户真实设备。保留旧fixture；真实iOS和线上代理缓存未验证。未改游戏规则与存档。

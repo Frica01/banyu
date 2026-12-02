@@ -562,3 +562,29 @@ body.hybrid-layout .entry #error{grid-column:2;margin:0;min-height:0;font-size:1
 body.hybrid-layout .entry #error:empty{display:none}
 @media(max-height:280px) and (orientation:landscape){body.hybrid-layout #lobby{overflow:auto}body.hybrid-layout .entry{align-self:start}}
 #zoomResetR07{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);font-size:11px;padding:5px 10px;min-height:30px;background:#182b25d9;color:#f5e6c4;white-space:nowrap;pointer-events:auto}
+
+/* R08: real visual viewport instead of browser toolbar-inclusive legacy vh. */
+html.virtual-landscape body{left:var(--r08-pw,100vw);width:var(--r08-ph,100vh);height:var(--r08-pw,100vw)}
+body.hybrid-layout #lobby{position:absolute;inset:0 auto auto 0;width:var(--r08-lw,100%);height:var(--r08-lh,100%);max-width:100%;max-height:100%;overflow:hidden}
+body.hybrid-layout .entry{width:min(680px,100%);grid-template-columns:minmax(92px,.65fr) minmax(0,1.35fr);padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));gap:3px 12px}
+body.hybrid-layout #entryForm{grid-template-columns:auto minmax(0,1fr);gap:4px;align-items:center}
+body.hybrid-layout #entryForm>label{white-space:nowrap}
+body.hybrid-layout #entryForm .entry-modes,body.hybrid-layout #duoFields,body.hybrid-layout #soloHint,body.hybrid-layout #join{grid-column:1/-1}
+body.hybrid-layout #duoFields{grid-template-columns:auto minmax(0,1fr);align-items:center}
+body.hybrid-layout #duoFields .join-hint{grid-column:1/-1}
+body.hybrid-layout .entry input{min-height:34px;padding:4px 6px}
+body.hybrid-layout .entry .wordmark{font-size:9px}
+body.hybrid-layout .entry h1{font-size:clamp(30px,7dvh,48px)}
+body.hybrid-layout .entry .primary{min-height:36px}
+#buildR08{color:#c4cbbb;font-size:10px;display:block;margin:3px 0}
+html.lobby-tight-r08 body.hybrid-layout .entry .intro,html.lobby-tight-r08 body.hybrid-layout .entry .cover-note-r03{display:none}
+html.lobby-tight-r08 body.hybrid-layout .entry .join-hint{display:none}
+html.lobby-tight-r08 body.hybrid-layout .entry #soloHint{font-size:10px}
+html.lobby-tight-r08 body.hybrid-layout .entry .subtitle{margin:3px 0}
+html.lobby-tight-r08 body.hybrid-layout .entry #entryForm{gap:3px}
+html.lobby-tight-r08 body.hybrid-layout .entry #duoFields{gap:3px}
+body.hybrid-layout #lobby:focus-within{overflow:auto}
+#zoomControlsR08{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);display:flex;gap:2px;pointer-events:auto;background:#182b25e8;border:1px solid #bcb99560;border-radius:8px;padding:2px}
+#zoomControlsR08 button{position:static;transform:none;min-height:32px;min-width:34px;padding:3px 7px;font-size:12px;background:#263c32;color:#f5e6c4;white-space:nowrap}
+#zoomControlsR08 #zoomResetR07{min-width:49px}
+body.hybrid-layout #zoomControlsR08{bottom:48px}

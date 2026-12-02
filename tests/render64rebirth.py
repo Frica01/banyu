@@ -127,7 +127,7 @@ with sync_playwright() as p:
   page.screenshot(path=str(out/f'zoom-r07-{label}.png'))
   page.locator('#zoomResetR07').click()
   page.wait_for_function("viewZoomR07===1&&Math.abs(rc().cameras.main.zoom-"+str(original_zoom)+")<.05")
-  assert page.locator('#zoomResetR07').is_hidden()
+  assert page.locator('#zoomResetR07').inner_text()=='100%'
   # Optional player-first activity entry: works in solo and restores normal HUD on close.
   page.locator('#todayR02').click();assert page.locator('#journeyDialog').is_visible();assert page.locator('[data-idea=date]').is_visible();assert page.locator('[data-journey=together]').is_hidden()
   page.screenshot(path=str(out/f'today-r02-{label}.png'))

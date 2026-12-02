@@ -1,6 +1,6 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-mobile07';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-mobile07';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-mobile07';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-mobile08';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-mobile08';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-mobile08';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -22,14 +22,14 @@ const inviteNames={date_sunset:"去海边看日落",date_garden:"去花园赏花
 const audio = new Map();
 let ambientEnabled=localStorage.getItem('banyu-ambient')==='on',ambientTrack=null,ambientKey='',ambientBlocked='',ambientFades=new Map();
 const guidePreference = 'banyu-guide-seen';
-const touchControls = matchMedia('(pointer: coarse), (max-width: 760px)');
+const touchControls = matchMedia('(any-pointer: coarse), (pointer: coarse), (max-width: 760px)');
 const landscapeTouch = matchMedia('(orientation: landscape)');
-const hybridControls=()=>touchControls.matches;
+const hybridControls=()=>touchControls.matches||(navigator.maxTouchPoints>0&&Math.min(innerWidth,innerHeight)<=600);
 let entryMode='duo',roomMode='duo';
 const soloPlay=()=>state?.world?.mode==='solo';
 const soloKey='banyu-solo-room-v1';
 const randomHex=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
-function virtualLandscape(){return touchControls.matches&&!landscapeTouch.matches;}
+function virtualLandscape(){return hybridControls()&&!landscapeTouch.matches;}
 function logicalPoint(e,rect){return virtualLandscape()?[(e.clientY-rect.top)/rect.height,1-(e.clientX-rect.left)/rect.width]:[(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height];}
 function logicalDelta(dx,dy){return virtualLandscape()?[dy,-dx]:[dx,dy];}
 function syncVirtualLandscape(){
@@ -47,6 +47,18 @@ function syncVirtualLandscape(){
  }else if(!rotated&&style){style._source.disabled=false;style.remove();}
 }
 syncVirtualLandscape();
+function syncViewportR08(){
+ const vv=window.visualViewport,normal=!vv||Math.abs(vv.scale-1)<.025;
+ const w=Math.max(1,Math.floor(normal&&vv?Math.min(innerWidth,vv.width):innerWidth));
+ const h=Math.max(1,Math.floor(normal&&vv?Math.min(innerHeight,vv.height):innerHeight));
+ const rotated=virtualLandscape(),root=document.documentElement;
+ root.style.setProperty('--r08-pw',w+'px');root.style.setProperty('--r08-ph',h+'px');
+ root.style.setProperty('--r08-lw',(rotated?h:w)+'px');root.style.setProperty('--r08-lh',(rotated?w:h)+'px');
+ root.classList.toggle('lobby-tight-r08',(rotated?w:h)<340);
+}
+syncViewportR08();
+window.visualViewport?.addEventListener('resize',syncViewportR08);
+window.addEventListener('resize',syncViewportR08);
 let state, id, socket, room, stateAt, retry, noticeTimer, lastEvent;
 let guideMode = localStorage.getItem(guidePreference) ? null : 'move';
 let guideOrigin, gardenAttempt;
@@ -71,7 +83,7 @@ let heard = new Set();
 
 const now = () => state ? state.now + (performance.now() - stateAt) / 1000 : Date.now() / 1000;
 const me = () => state?.players.find(player => player.id === id);
-const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:touchControls.matches, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
+const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:hybridControls(), tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
 let game=null,gameReady64=false,sceneLoading64=false,sceneLoadingFailed64=false;
 let quiet64=localStorage.getItem('banyu-quiet64')!=='off',view476=false;
 function setView476(value){
@@ -392,7 +404,7 @@ function drawRadar(fight, ownId){
 }
 
 function renderStatus() {
-  const resetZoom=$('#zoomResetR07');resetZoom.hidden=viewZoomR07===1||!canZoomR07();
+  updateZoomControlsR08();
   if (!state) return;
   ensureGame64();
   const {world, players, combat, bond} = state;
@@ -585,7 +597,7 @@ function stopStick() {
 }
 let aimPointer=null, aimX=0, aimY=0, mouseHeld=false, autoHeld=false, buttonHeld=false, mouseAim=null, attackPointer=null;
 function blockingInvite(){return $('#inviteDialog').open && state?.invite?.kind!=='leave';}
-function resetInput() { pinchR07.reset();touchSceneR07=null;clearTap(); keys.clear(); stopStick(); const old=aimPointer;aimPointer=null;if(old!==null&&aimPad.hasPointerCapture(old))aimPad.releasePointerCapture(old); aimX=aimY=0; mouseAim=null;mouseHeld=autoHeld=buttonHeld=false; attackPointer=null; $('#aimStick').style.transform=''; if(state?.combat){send({type:'combat_aim',hold:false});send({type:'combat_move',dx:0,dy:0});} }
+function resetInput() { pinchR07.reset();activeTouchesR08.clear();touchSceneR07=null;clearTap(); keys.clear(); stopStick(); const old=aimPointer;aimPointer=null;if(old!==null&&aimPad.hasPointerCapture(old))aimPad.releasePointerCapture(old); aimX=aimY=0; mouseAim=null;mouseHeld=autoHeld=buttonHeld=false; attackPointer=null; $('#aimStick').style.transform=''; if(state?.combat){send({type:'combat_aim',hold:false});send({type:'combat_move',dx:0,dy:0});} }
 function aimMessage() {
   const manual=aimPointer!==null || mouseHeld;
   const [ax,ay]=aimPointer!==null?[aimX,aimY/.72]:(mouseAim||[0,0]);
@@ -688,21 +700,29 @@ function tapMovement(){
   const [x,y]=goal.path[goal.index],dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy),scale=Math.max(22,d);return [dx/scale,dy/scale];
 }
 function canZoomR07(){return !!(connected&&state&&gameReady64&&!sceneLoading64&&!document.hidden&&!orientationBlocked&&!state.combat&&!state.party&&!state.activity&&!state.race&&!all('dialog[open]').length&&$('#world').dataset.renderer!=='three');}
-function setZoomR07(v){
-  viewZoomR07=clampViewZoomR07(v);
-  const button=$('#zoomResetR07');button.hidden=viewZoomR07===1||!canZoomR07();button.textContent=Math.round(viewZoomR07*100)+'% · 复位';
+function updateZoomControlsR08(){
+  const allowed=canZoomR07(),group=$('#zoomControlsR08');
+  group.hidden=!allowed;$('#zoomResetR07').textContent=Math.round(viewZoomR07*100)+'%';
+  $('#zoomMinusR08').disabled=viewZoomR07<=.75;$('#zoomPlusR08').disabled=viewZoomR07>=2;
 }
+function setZoomR07(v){viewZoomR07=clampViewZoomR07(v);updateZoomControlsR08();}
 $('#zoomResetR07').onclick=()=>setZoomR07(1);
+$('#zoomMinusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07-.15);};
+$('#zoomPlusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07+.15);};
+// Read-only build and camera status, without room code, user identity or token.
+window.banyuDiagnostics=()=>({build:'mobile08',ready:gameReady64,zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
 function touchTapR07(e){
   const pt=worldPoint(e);if(!pt)return;e.preventDefault();
   if(state?.combat){const actor=tapActor();if(!actor||actor.hp<=0||state.combat.pausedAt||state.combat.phase!=='playing')return;const enemy=state.combat.enemies.filter(v=>v.hp>0&&Math.abs(v.x-pt.x)<42&&pt.y<=v.y+15&&pt.y>=v.y-112).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y-35)-Math.hypot(b.x-pt.x,b.y-pt.y-35))[0];if(enemy){clearTap();send({type:'combat_lock',target:enemy.id});send({type:'combat_attack'});return;}startTap(pt);return;}
   startTap(pt,tapHit(pt));
 }
 const worldR07=$('#world');
+let nativeTouchR08=false;
+function sceneEventR08(e){const target=e.target;return !!(target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#ambientStatus')&&(target.closest('#world')||target.closest('#hud')));}
 function worldInputR07(){return connected&&!orientationBlocked&&!document.hidden&&!sceneLoading64&&!all('dialog[open]').length;}
 worldR07.addEventListener('pointerdown',e=>{
-  if(!worldInputR07()||e.button!==0)return;
-  if(e.pointerType==='mouse'&&!touchControls.matches){if(state?.combat){mouseHeld=true;mouseDirection(e);send({type:'combat_attack',...aimMessage()});}return;}
+  if(!worldInputR07()||e.button!==0||e.pointerType==='touch'&&e.isTrusted&&nativeTouchR08)return;
+  if(e.pointerType==='mouse'&&!hybridControls()){if(state?.combat){mouseHeld=true;mouseDirection(e);send({type:'combat_attack',...aimMessage()});}return;}
   if(e.pointerType==='mouse'){touchTapR07(e);return;}
   if(!worldPoint(e))return;
   e.preventDefault();
@@ -713,12 +733,12 @@ worldR07.addEventListener('pointerdown',e=>{
   try{worldR07.setPointerCapture(e.pointerId);}catch{}
 });
 worldR07.addEventListener('pointermove',e=>{
-  if(e.pointerType==='mouse')return;
+  if(e.pointerType==='mouse'||e.pointerType==='touch'&&e.isTrusted&&nativeTouchR08)return;
   const zoom=pinchR07.move(e.pointerId,e.clientX,e.clientY);
   if(zoom!==null&&canZoomR07()){e.preventDefault();setZoomR07(zoom);}
 });
 function finishTouchR07(e,cancel=false){
-  if(e.pointerType==='mouse')return;
+  if(e.pointerType==='mouse'||e.pointerType==='touch'&&e.isTrusted&&nativeTouchR08)return;
   const same=touchSceneR07===tapScene();
   const tap=pinchR07.up(e.pointerId,e.clientX,e.clientY,cancel);
   if(!pinchR07.active)touchSceneR07=null;
@@ -726,10 +746,42 @@ function finishTouchR07(e,cancel=false){
 }
 worldR07.addEventListener('pointerup',e=>finishTouchR07(e));
 for(const type of ['pointercancel','lostpointercapture'])worldR07.addEventListener(type,e=>finishTouchR07(e,true));
-worldR07.addEventListener('wheel',e=>{
-  if(!canZoomR07())return;
+// Native touch events are authoritative for touch screens; pointer events are
+// retained for pen/mouse and synthetic fixtures. Prevent duplicate tap paths.
+const activeTouchesR08=new Set();
+document.addEventListener('touchstart',e=>{
+ if(!worldInputR07()||!sceneEventR08(e))return;
+ if(!nativeTouchR08){nativeTouchR08=true;pinchR07.reset();}
+ if(!activeTouchesR08.size)touchSceneR07=tapScene();
+ for(const t of e.changedTouches){
+  activeTouchesR08.add(t.identifier);
+  if(pinchR07.down(t.identifier,t.clientX,t.clientY,viewZoomR07)){clearTap();send({type:state?.combat?'combat_move':'move',dx:0,dy:0,autoPortal:false});}
+ }
+ if(e.cancelable)e.preventDefault();
+},{capture:true,passive:false});
+document.addEventListener('touchmove',e=>{
+ if(!activeTouchesR08.size)return;
+ for(const t of e.changedTouches){if(!activeTouchesR08.has(t.identifier))continue;const z=pinchR07.move(t.identifier,t.clientX,t.clientY);if(z!==null&&canZoomR07())setZoomR07(z);}
+ if(e.cancelable)e.preventDefault();
+},{capture:true,passive:false});
+function finishNativeR08(e,cancel){
+ if(!activeTouchesR08.size)return;
+ for(const t of e.changedTouches){
+  if(!activeTouchesR08.delete(t.identifier))continue;
+  const tap=pinchR07.up(t.identifier,t.clientX,t.clientY,cancel);
+  if(tap&&touchSceneR07===tapScene()&&worldInputR07())touchTapR07({clientX:t.clientX,clientY:t.clientY,preventDefault(){}});
+ }
+ if(!activeTouchesR08.size){pinchR07.reset();touchSceneR07=null;}
+ if(e.cancelable)e.preventDefault();
+}
+document.addEventListener('touchend',e=>finishNativeR08(e,false),{capture:true,passive:false});
+document.addEventListener('touchcancel',e=>finishNativeR08(e,true),{capture:true,passive:false});
+// Document capture handles the actual hit target even when a transparent HUD
+// layer sits over the canvas. Never hijack UI controls or modal scrolling.
+document.addEventListener('wheel',e=>{
+  if(!canZoomR07()||!sceneEventR08(e))return;
   e.preventDefault();setZoomR07(wheelZoomR07(viewZoomR07,e.deltaY,e.deltaMode));
-},{passive:false});
+},{capture:true,passive:false});
 // Safari trackpad pinch (nonstandard gesture events); touch pinch uses Pointer Events.
 worldR07.addEventListener('gesturestart',e=>{if(!canZoomR07()||pinchR07.active)return;e.preventDefault();gestureBaseR07=viewZoomR07;},{passive:false});
 worldR07.addEventListener('gesturechange',e=>{if(!canZoomR07()||pinchR07.active)return;e.preventDefault();setZoomR07(gestureBaseR07*e.scale);},{passive:false});
@@ -815,7 +867,7 @@ $('#guideClose').onclick = () => setGuide(null);
 $('#guideMap').onclick=()=>openMap();
 $('#guideJourney').onclick=()=>openJourney();
 $('#journeyOpen').onclick=()=>openJourney();
-function syncTouchLayout(){resetInput();document.body.classList.toggle('touch-layout',touchControls.matches);document.body.classList.toggle('hybrid-layout',hybridControls());syncOrientationGate();renderGuide();}
+function syncTouchLayout(){resetInput();document.body.classList.toggle('touch-layout',hybridControls());document.body.classList.toggle('hybrid-layout',hybridControls());syncOrientationGate();syncViewportR08();renderGuide();}
 touchControls.addEventListener('change',syncTouchLayout);landscapeTouch.addEventListener('change',syncTouchLayout);window.addEventListener('resize',syncTouchLayout);syncTouchLayout();
 $('#moreToggle').onclick=()=>{const open=$('#moreToggle').getAttribute('aria-expanded')!=='true';$('#moreToggle').setAttribute('aria-expanded',String(open));document.body.classList.toggle('more-open',open);};
 for(const button of all('#moreActions button'))button.addEventListener('click',()=>{document.body.classList.remove('more-open');$('#moreToggle').setAttribute('aria-expanded','false');});
