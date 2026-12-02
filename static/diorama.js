@@ -1,4 +1,4 @@
-import {createGame} from './engine.js?v=60.8-calm5';
+import {createGame} from './engine.js?v=60.8-studio6';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
 
