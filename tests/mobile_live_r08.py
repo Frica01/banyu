@@ -271,6 +271,7 @@ def run(browser,label,w,h,touch):
             assert close.is_visible()
         close.click();assert not page.locator('#modal').is_visible()
         page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
+        page.locator('#zoomControlsR08').wait_for(state='visible',timeout=5000)
         assert page.locator('#zoomControlsR08').is_visible(),(label,'zoom controls not restored after modal')
         # Check each ordinary modal's geometry without invoking game actions.
         # These are layout probes; the real backpack/map entry above is separate.
@@ -390,6 +391,7 @@ def run(browser,label,w,h,touch):
             page.screenshot(path=str(OUT/f'mobile-object-{label}.png'))
             page.locator('#lifeDialog .dialog-close-r10 button').click()
             page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
+            page.locator('#zoomControlsR08').wait_for(state='visible',timeout=5000)
             assert page.locator('#zoomControlsR08').is_visible(),(label,'life modal did not restore controls')
             # Prepare NPC test through real map navigation, never mutate game state.
             page.locator('#worldMap').click()
@@ -405,6 +407,7 @@ def run(browser,label,w,h,touch):
             page.screenshot(path=str(OUT/f'mobile-npc-{label}.png'))
             page.locator('#npcDialog .dialog-close-r10 button').click()
             page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
+            page.locator('#zoomControlsR08').wait_for(state='visible',timeout=5000)
             assert page.locator('#zoomControlsR08').is_visible(),(label,'NPC modal did not restore controls')
             page.locator('#worldMap').click()
             page.locator('#mapDestinations .map-destination').filter(has_text='海岸家园').get_by_role('button',name='快旅').click()

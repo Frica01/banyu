@@ -1982,7 +1982,18 @@ document.addEventListener('click',e=>{
 function clearScrollMobile(){scrollDragMobile=null;scrollClickMobile=null;}
 addEventListener('blur',clearScrollMobile);addEventListener('resize',clearScrollMobile);
 document.addEventListener('visibilitychange',clearScrollMobile);
-for(const dialog of all('dialog'))dialog.addEventListener('close',()=>{if(dialog.open)return;if(scrollDragMobile&&dialog.contains(scrollDragMobile.root))clearScrollMobile();if(scrollClickMobile&&dialog.contains(scrollClickMobile.root))scrollClickMobile=null;const el=dialog.querySelector('#mapScrollR09,.dialog-scroll-r11');if(el)el.scrollTop=0;if(!blockingDialogR10()){keys.clear();clearTap();updateZoomControlsR08();}});
+for(const dialog of all('dialog'))dialog.addEventListener('close',()=>{if(dialog.open)return;if(scrollDragMobile&&dialog.contains(scrollDragMobile.root))clearScrollMobile();if(scrollClickMobile&&dialog.contains(scrollClickMobile.root))scrollClickMobile=null;const el=dialog.querySelector('#mapScrollR09,.dialog-scroll-r11');if(el)el.scrollTop=0;});
+// Dialog.close() clears the open attribute before its queued close event.
+// Synchronize HUD state with that actual DOM transition, not the next snapshot.
+let dialogWasBlocking=blockingDialogR10();
+const modalControlsObserver=new MutationObserver(()=>{
+ const blocked=blockingDialogR10();
+ if(blocked&&!dialogWasBlocking)resetInput();
+ else if(!blocked&&dialogWasBlocking){keys.clear();clearTap();}
+ dialogWasBlocking=blocked;
+ updateZoomControlsR08();
+});
+for(const dialog of all('dialog'))modalControlsObserver.observe(dialog,{attributes:true,attributeFilter:['open']});
 for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
  const form=d.querySelector(':scope > form[method=dialog]');if(!form)continue;
  const heading=document.createElement('header');heading.className='dialog-header-r11';
