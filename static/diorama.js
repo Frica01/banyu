@@ -71,7 +71,7 @@ let heard = new Set();
 const now = () => state ? state.now + (performance.now() - stateAt) / 1000 : Date.now() / 1000;
 const me = () => state?.players.find(player => player.id === id);
 const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:touchControls.matches, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
-let game=null,gameReady64=false,sceneLoading64=false;
+let game=null,gameReady64=false,sceneLoading64=false,sceneLoadingFailed64=false;
 let quiet64=localStorage.getItem('banyu-quiet64')!=='off';
 function applyQuiet64(){document.body.classList.toggle('quiet64',quiet64);$('#quiet64').setAttribute('aria-pressed',String(quiet64));$('#quiet64').textContent=quiet64?'静享：开':'静享：关';}
 $('#quiet64').onclick=()=>{quiet64=!quiet64;localStorage.setItem('banyu-quiet64',quiet64?'on':'off');applyQuiet64();if(state){areaScene='';renderStatus();}};applyQuiet64();
@@ -80,7 +80,7 @@ function ensureGame64(){
  const host=$('#world'),loading=$('#assetLoading64'),wasHidden=host.hidden;host.hidden=false;
  if(game){loading.hidden=gameReady64;if(wasHidden&&gameReady64&&host.clientWidth&&host.clientHeight){const ratio=Math.min(window.devicePixelRatio||1,2);game.scale.resize(Math.round(host.clientWidth*ratio),Math.round(host.clientHeight*ratio));}return game;}
  loading.hidden=false;
- game=createGame(readRenderState,{renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;},onSceneLoading:value=>{if(sceneLoading64===value)return;sceneLoading64=value;$('#sceneLoading64').hidden=!value;if(value)resetInput();}});
+ game=createGame(readRenderState,{renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;},onSceneLoading:(value,failed=false)=>{if(sceneLoading64===value&&sceneLoadingFailed64===failed)return;const changed=sceneLoading64!==value;sceneLoading64=value;sceneLoadingFailed64=failed;$('#sceneLoading64').hidden=!value;$('#sceneLoading64 p').textContent=failed?'暂时无法加载地图，请重试或返回首页。':'正在准备下一处风景…';$('#sceneLoadingRetry64').hidden=!failed;if(value&&changed)resetInput();}});
  if(typeof setupRenderModes==='function')setupRenderModes(game,readRenderState);return game;
 }
 
@@ -748,7 +748,7 @@ $('#random').onclick = () => {
   $('#room').value = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
 };
 $('#entryForm').onsubmit = event => { event.preventDefault(); if(entryMode==='duo'&&!$('#room').value.trim())$('#random').click();connect(); };
-$('#returnLobby').onclick=()=>returnToLobby();$('#sceneLoadingExit64').onclick=returnToLobby;
+$('#returnLobby').onclick=()=>returnToLobby();$('#sceneLoadingExit64').onclick=returnToLobby;$('#sceneLoadingRetry64').onclick=()=>game?.scene?.getScenes(true)[0]?.retryScenic64();
 $('#invite').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); notice('邀请链接已复制。'); }
   catch { prompt('复制邀请链接', location.href); }
