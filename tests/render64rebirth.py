@@ -239,6 +239,33 @@ with sync_playwright() as p:
   assert page.evaluate("rc().ensureBattleR14(performance.now())===true")
   (out/f'texture-r14-{label}.json').write_text(json.dumps(page.evaluate("rc().performanceR05()"),indent=2),encoding='utf-8')
   if label!='desktop':
+   # Scan every option control, including fields hidden by the current game mode.
+   assert page.evaluate("all('select,input[type=date],input[type=datetime-local]').every(s=>s.dataset.landscapeSource==='true'&&s.nextElementSibling?.classList.contains('landscape-choice-trigger'))")
+   page.evaluate("$('#memoryDialog').showModal();$('#memoryDate').hidden=false;$('#memoryDateLabel').hidden=false;$('#memoryDate').required=true;$('#memoryDate').value='2027-02-28';syncExpeditionChoices()")
+   page.locator('#memoryDateChoice').click()
+   assert page.locator('#expeditionChoiceDialog').is_visible()
+   page.locator('#expeditionChoiceOptions input[aria-label="日"]').fill('30')
+   page.locator('#landscapeDateApply').click()
+   assert page.locator('#landscapeChoiceError').is_visible() and page.locator('#memoryDate').input_value()=='2027-02-28'
+   page.locator('#expeditionChoiceOptions input[aria-label="日"]').fill('27')
+   page.screenshot(path=str(out/f'all-options-date-{label}.png'))
+   page.locator('#landscapeDateApply').click()
+   assert page.locator('#memoryDate').input_value()=='2027-02-27' and page.locator('#memoryDialog').is_visible()
+   page.evaluate("$('#memoryDialog').close();$('#memory60Dialog').showModal();$('#memory60Letter').hidden=false;$('#memory60When').value='2027-03-01T19:20';syncExpeditionChoices()")
+   page.locator('#memory60WhenChoice').click()
+   page.locator('#expeditionChoiceOptions input[aria-label="分"]').fill('35')
+   page.screenshot(path=str(out/f'all-options-datetime-{label}.png'))
+   page.locator('#landscapeDateApply').click()
+   assert page.locator('#memory60When').input_value()=='2027-03-01T19:35'
+   page.evaluate("$('#memory60Dialog').close();$('#lifeDialog').showModal();const s=document.createElement('select');s.id='choiceFixture';s.add(new Option('甲','a'));s.add(new Option('乙','b'));s.add(new Option('不可选','c'));s.options[2].disabled=true;$('#lifeDialog .dialog-scroll-r11').append(s)")
+   page.locator('#choiceFixtureChoice').click()
+   assert page.locator('#expeditionChoiceOptions [data-value=c]').is_disabled()
+   page.locator('#expeditionChoiceOptions [data-value=b]').click()
+   assert page.locator('#choiceFixture').input_value()=='b'
+   page.locator('#choiceFixtureChoice').click()
+   page.evaluate("$('#choiceFixture').remove()")
+   page.locator('#expeditionChoiceDialog').wait_for(state='hidden')
+   page.evaluate("$('#lifeDialog').close()")
    # Explicit terminal-state fixture, separate from the real four-room network gate.
    terminal_room={'world':{'mode':'duo','gear':{}},'players':{str(q['id']):{**q,'scene':'home'} for q in players}}
    assert combat.start(terminal_room,'dungeon',time.time(),difficulty='normal')

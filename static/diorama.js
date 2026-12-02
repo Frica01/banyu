@@ -583,6 +583,7 @@ function renderStatus() {
     $('#upgradeGear').disabled = !connected || !!combat || level >= 5 || world.coins < coins || world.materials < materials;
     renderEquipment(world,!!combat||!!state.invite||!!state.activity||!!state.race||!!state.party||!connected);
   }
+  syncExpeditionChoices();
 }
 
 function playEffects(combat) {
@@ -1086,33 +1087,118 @@ $('#build').onclick = () => send({type:'combat_build',kind:$('#towerKind').value
 $('#sellTower').onclick=()=>send({type:'combat_sell_tower'});
 $('#upgradeTower').onclick = () => send({type:'combat_upgrade_tower'});
 $('#upgradeGear').onclick = () => send({type:'combat_upgrade_gear'});
-// Keep the original select values and change events as the single source of truth.
+// One logical-landscape picker for all mobile options, including late-created controls.
+// Native fields remain the sole form values and retain their existing event handlers.
 const expeditionChoices=['soloRole','difficulty','expeditionRoute'];
+const choiceSelector='select:not([multiple]),input[type=date],input[type=datetime-local],input[type=time]';
 const expeditionTriggers=new Map();
+let choiceSource=null,choiceOwner=null,choiceTrigger=null,choiceSerial=0;
+const choiceDialog=$('#expeditionChoiceDialog'),choiceOptions=$('#expeditionChoiceOptions');
+const isDateChoice=el=>el.tagName==='INPUT';
+function choiceLabel(el){
+ const label=el.labels?.[0];
+ const copy=label?[...label.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim():'';
+ return el.getAttribute('aria-label')||copy||el.title||el.previousElementSibling?.matches('label,span,strong')&&el.previousElementSibling.textContent.trim()||'选择选项';
+}
+function choiceText(el){return isDateChoice(el)?el.value.replace('T',' ')||'选择日期 / 时间':el.selectedOptions[0]?.textContent||'请选择';}
+function closeLandscapeChoice(){if(choiceDialog.open)choiceDialog.close();}
 function syncExpeditionChoices(){
- for(const [select,button] of expeditionTriggers){
-  button.textContent=select.selectedOptions[0]?.textContent||'请选择';
-  button.disabled=select.disabled;
+ for(const [source,button] of expeditionTriggers){
+  if(!source.isConnected){button.remove();expeditionTriggers.delete(source);}
  }
-}
-for(const key of expeditionChoices){
- const select=$('#'+key),button=document.createElement('button');
- button.type='button';button.className='expedition-choice-trigger';button.id=key+'Choice';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','expeditionChoiceDialog');button.setAttribute('aria-label',select.labels[0]?.textContent||key);
- select.after(button);expeditionTriggers.set(select,button);
- select.addEventListener('change',syncExpeditionChoices);
- button.onclick=()=>{
-  if(select.disabled||all('dialog[open]').length)return;
-  resetInput();
-  $('#expeditionChoiceTitle').textContent=select.labels[0]?.textContent||'远征选项';
-  const options=$('#expeditionChoiceOptions');options.replaceChildren();
-  for(const opt of select.options){
-   const choice=document.createElement('button');choice.type='button';choice.textContent=opt.textContent;choice.dataset.value=opt.value;choice.disabled=opt.disabled;choice.setAttribute('aria-pressed',String(opt.selected));
-   choice.onclick=()=>{select.value=opt.value;select.dispatchEvent(new Event('change',{bubbles:true}));$('#expeditionChoiceDialog').close();};
-   options.append(choice);
+ for(const source of all(choiceSelector)){
+  if(choiceDialog.contains(source))continue;
+  let button=expeditionTriggers.get(source);
+  if(!button){
+   button=document.createElement('button');button.type='button';button.className='landscape-choice-trigger';
+   if(expeditionChoices.includes(source.id))button.classList.add('expedition-choice-trigger');
+   button.id=source.id?source.id+'Choice':'landscapeChoice'+(++choiceSerial);
+   button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','expeditionChoiceDialog');
+   source.dataset.landscapeSource='true';source.after(button);expeditionTriggers.set(source,button);
+   button.onclick=()=>openLandscapeChoice(source,button);
   }
-  $('#expeditionChoiceDialog').showModal();
- };
+  if(button.previousElementSibling!==source)source.after(button);
+  const text=choiceText(source),label=choiceLabel(source);
+  if(button.textContent!==text)button.textContent=text;
+  if(button.getAttribute('aria-label')!==label+'：'+text)button.setAttribute('aria-label',label+'：'+text);
+  const disabled=source.matches(':disabled'),hidden=source.hidden;
+  if(button.disabled!==disabled)button.disabled=disabled;
+  if(button.hidden!==hidden)button.hidden=hidden;
+ }
+ if(choiceDialog.open&&(!hybridControls()||!choiceSource?.isConnected||choiceSource.matches(':disabled')||!choiceTrigger?.getClientRects().length||choiceOwner&&!choiceOwner.open))closeLandscapeChoice();
 }
+function commitLandscapeChoice(source,value){
+ if(source!==choiceSource||!source.isConnected||source.matches(':disabled')||choiceOwner&&!choiceOwner.open){closeLandscapeChoice();return;}
+ if(!isDateChoice(source)&&![...source.options].some(o=>o.value===value&&!o.disabled&&!o.closest('optgroup[disabled]')))return;
+ const previous=source.value;source.value=value;
+ if(isDateChoice(source)&&((value&&source.value!==value)||!source.validity.valid)){
+  source.value=previous;const error=$('#landscapeChoiceError');error.textContent='日期或时间无效，请检查填写范围。';error.hidden=false;return;
+ }
+ closeLandscapeChoice();
+ if(source.value!==previous){
+  source.dispatchEvent(new Event('input',{bubbles:true}));
+  source.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ syncExpeditionChoices();
+}
+function renderDateChoice(source){
+ const date=source.type!=='time',time=source.type!=='date',now=new Date();
+ const pad=n=>String(n).padStart(2,'0');
+ const local=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'T'+pad(now.getHours())+':'+pad(now.getMinutes());
+ const raw=source.value||(date?(time?local:local.slice(0,10)):local.slice(11));
+ const parts=raw.split(/[-T:]/),fields=[];
+ const row=document.createElement('div');row.className='landscape-date-fields';
+ const field=(label,value,min,max,digits)=>{
+  const wrap=document.createElement('label');wrap.textContent=label;
+  const input=document.createElement('input');input.type='text';input.inputMode='numeric';input.maxLength=digits;input.value=value||'';input.setAttribute('aria-label',label);
+  wrap.append(input);row.append(wrap);fields.push({input,min,max,digits});
+ };
+ if(date){field('年',parts[0],1,9999,4);field('月',parts[1],1,12,2);field('日',parts[2],1,31,2);}
+ if(time){const i=date?3:0;field('时',parts[i],0,23,2);field('分',parts[i+1],0,59,2);}
+ choiceOptions.append(row);
+ const apply=document.createElement('button');apply.type='button';apply.id='landscapeDateApply';apply.textContent='确认日期 / 时间';
+ apply.onclick=()=>{
+  const valid=fields.every(({input,min,max})=>/^\d+$/.test(input.value)&&+input.value>=min&&+input.value<=max);
+  const error=$('#landscapeChoiceError');
+  if(!valid){error.textContent='请输入有效的数字日期和时间。';error.hidden=false;return;}
+  const values=fields.map(({input,digits})=>String(+input.value).padStart(digits,'0'));
+  const value=date?values.slice(0,3).join('-')+(time?'T'+values.slice(3).join(':'):''):values.join(':');
+  commitLandscapeChoice(source,value);
+ };
+ choiceOptions.append(apply);
+ if(!source.required){const clear=document.createElement('button');clear.type='button';clear.textContent='清空';clear.onclick=()=>commitLandscapeChoice(source,'');choiceOptions.append(clear);}
+}
+function openLandscapeChoice(source,button){
+ if(!hybridControls()||!source.isConnected||source.matches(':disabled')||!button.getClientRects().length||choiceDialog.open)return;
+ const owner=source.closest('dialog');
+ if(owner&&!owner.open||all('dialog[open]').some(d=>d!==owner))return;
+ resetInput();choiceSource=source;choiceOwner=owner;choiceTrigger=button;
+ $('#expeditionChoiceTitle').textContent=choiceLabel(source);
+ $('#landscapeChoiceError').hidden=true;choiceOptions.replaceChildren();
+ if(isDateChoice(source))renderDateChoice(source);
+ else for(const opt of source.options){
+  const choice=document.createElement('button');choice.type='button';choice.textContent=opt.textContent;choice.dataset.value=opt.value;choice.disabled=opt.disabled||!!opt.closest('optgroup[disabled]');choice.setAttribute('aria-pressed',String(opt.selected));
+  choice.onclick=()=>commitLandscapeChoice(source,opt.value);choiceOptions.append(choice);
+ }
+ choiceDialog.showModal();
+}
+choiceDialog.addEventListener('close',()=>{
+ if(choiceDialog.open)return;
+ const button=choiceTrigger;choiceSource=choiceOwner=choiceTrigger=null;
+ if(button?.isConnected&&button.getClientRects().length&&!button.disabled)button.focus({preventScroll:true});
+});
+// Explicit labels must not invoke the hidden native picker on phones.
+document.addEventListener('click',e=>{
+ if(!hybridControls()||e.target.closest('button,input,select,textarea,a'))return;
+ const source=e.target.closest('label')?.control,button=expeditionTriggers.get(source);
+ if(button){e.preventDefault();openLandscapeChoice(source,button);}
+},true);
+document.addEventListener('invalid',e=>{
+ const button=expeditionTriggers.get(e.target);
+ if(hybridControls()&&button?.getClientRects().length){e.preventDefault();openLandscapeChoice(e.target,button);}
+},true);
+document.addEventListener('change',e=>{if(expeditionTriggers.has(e.target))syncExpeditionChoices();});
+syncExpeditionChoices();
 function renderRoutePreview(){const classic=$('#difficulty').value==='classic',random=$('#expeditionRoute').value==='random';$('#expeditionRoute').disabled=classic;$('#routeClassic').hidden=!classic;$('#routeRooms').hidden=classic;$('#routeVariant').hidden=classic||!random;syncExpeditionChoices();}
 $('#difficulty').addEventListener('change',renderRoutePreview);$('#expeditionRoute').addEventListener('change',renderRoutePreview);renderRoutePreview();
 for (const button of modeButtons) button.onclick = () => {if(hybridControls()){$('#expeditions').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}const difficulty=$('#difficulty').value;send({type:'combat_start', mode:button.dataset.mode,...(soloPlay()?{role:$('#soloRole').value}:{}),...(button.dataset.mode==='dungeon'&&difficulty!=='classic'?{difficulty,route:$('#expeditionRoute').value}:{})});};
@@ -1143,7 +1229,7 @@ function renderInvite(){
   const inv=state?.invite, dialog=$('#inviteDialog');
   if(!connected||orientationBlocked||!inv){if(dialog.open)dialog.close();shownInvite=null;return;}
   if(shownInvite!==inv.id){resetInput();shownInvite=inv.id;if(sound&&inv.by!==id)new Audio('/art/v25/skill.ogg').play().catch(()=>{});}
-  if(!dialog.open){if($('#actionDialog').open)$('#actionDialog').close();if($('#dateDialog').open)$('#dateDialog').close();if($('#npcDialog').open)$('#npcDialog').close();if($('#memoryDialog').open)$('#memoryDialog').close();if($('#mailDialog').open)$('#mailDialog').close();if($('#graphicsDialog').open)$('#graphicsDialog').close();if($('#mapDialog').open)$('#mapDialog').close();if($('#modal').open)$('#modal').close();if($('#lifeDialog').open)$('#lifeDialog').close();if(inv.kind==='leave')dialog.show();else dialog.showModal();}
+  if(!dialog.open){closeLandscapeChoice();if($('#actionDialog').open)$('#actionDialog').close();if($('#dateDialog').open)$('#dateDialog').close();if($('#npcDialog').open)$('#npcDialog').close();if($('#memoryDialog').open)$('#memoryDialog').close();if($('#mailDialog').open)$('#mailDialog').close();if($('#graphicsDialog').open)$('#graphicsDialog').close();if($('#mapDialog').open)$('#mapDialog').close();if($('#modal').open)$('#modal').close();if($('#lifeDialog').open)$('#lifeDialog').close();if(inv.kind==='leave')dialog.show();else dialog.showModal();}
   const seconds=Math.max(0,Math.ceil(inv.until-now())), own=inv.by===id, ready=inv.phase==='ready', pending=inv.phase==='pending', countdown=inv.phase==='countdown';
   $('#inviteTitle').textContent=countdown?`远征即将开始 · ${seconds}`:ready?'远征准备':inviteNames[inv.kind]||'双人邀请';
   $('#inviteText').textContent=pending?(own?`等待伙伴确认 · ${seconds} 秒`:`${inv.name} 邀请你${inviteNames[inv.kind]} · ${seconds} 秒`):ready?`选择职业，双方准备后开始 · ${seconds} 秒`:'双方已准备，准备出发！';
@@ -2062,3 +2148,10 @@ for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
 }
 // Re-evaluate logical geometry before an open dialog can receive focus.
 // Dynamic headings remain inside the existing content; static header is a return bar.
+
+// Detect dynamic life/wardrobe/collection fields and changing visibility/options.
+const landscapeChoiceObserver=new MutationObserver(records=>{
+ if(records.some(r=>r.type==='attributes'?r.target.matches(choiceSelector+',dialog')||r.attributeName==='hidden'&&r.target.querySelector?.(choiceSelector):r.target.matches?.('select,optgroup,option')||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches(choiceSelector)||n.querySelector(choiceSelector)))))syncExpeditionChoices();
+});
+landscapeChoiceObserver.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','disabled','hidden','selected','value']});
+addEventListener('resize',syncExpeditionChoices);

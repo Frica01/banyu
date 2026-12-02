@@ -304,21 +304,21 @@ def run(browser,label,w,h,touch):
                         page.keyboard.type('mobile check');assert editor.input_value()=='mobile check'
                         editor.fill('');editor.evaluate('el=>el.blur()')
                     elif dialog_id=='mailDialog' and page.evaluate('banyuDiagnostics().rotated'):
-                        # Exercise the real failed control, not a nearby label.
-                        gift=d.locator('#mailGift');value=gift.input_value()
+                        # Drag from the new game-owned gift trigger; no native picker or value change.
+                        gift=d.locator('#mailGift');trigger=d.locator('#mailGiftChoice');value=gift.input_value()
                         before_trace=page.evaluate('banyuScrollDiagnostics()')
-                        swipe_scroll(page,scroll,start_selector='#mailGift')
+                        swipe_scroll(page,scroll,start_selector='#mailGiftChoice')
                         trace=page.evaluate('banyuScrollDiagnostics()')
-                        assert trace['start']>before_trace['start'] and trace['move']>before_trace['move'] and trace['last']['hitId']=='mailGift',trace
-                        assert gift.input_value()==value,(label,'swipe changed gift selection')
-                        assert not gift.evaluate('el=>document.activeElement===el'),(label,'swipe focused select')
-                        # A new actual tap must still reach the native control.
-                        gift.scroll_into_view_if_needed();gift.tap()
-                        assert gift.evaluate('el=>document.activeElement===el'),(label,'select lost tap-to-focus')
-                        gift.evaluate('el=>el.blur()')
-                        assert gift.input_value()==value,(label,'tap unexpectedly selected gift')
-                        assert d.evaluate('el=>el.open'),(label,'picker dismissed mail dialog')
-                        print('PASS rotated gift select drag and tap:',label,flush=True)
+                        assert trace['start']>before_trace['start'] and trace['move']>before_trace['move'] and trace['last']['hitId']=='mailGiftChoice',trace
+                        assert gift.input_value()==value and not page.locator('#expeditionChoiceDialog').is_visible(),(label,'swipe opened picker')
+                        trigger.scroll_into_view_if_needed();trigger.tap()
+                        picker=page.locator('#expeditionChoiceDialog')
+                        assert picker.is_visible() and not gift.is_visible()
+                        page.locator('#expeditionChoiceOptions [data-value="flower"]').click()
+                        assert gift.input_value()=='flower' and d.evaluate('el=>el.open')
+                        trigger.tap();page.locator('#expeditionChoiceOptions [data-value="'+value+'"]').click()
+                        assert gift.input_value()==value and d.evaluate('el=>el.open')
+                        print('PASS rotated gift trigger drag and landscape choice:',label,flush=True)
                     else:swipe_scroll(page,scroll)
                     scroll_probes+=1
             except Exception:
@@ -326,6 +326,54 @@ def run(browser,label,w,h,touch):
                 raise
             finally:
                 d.evaluate('el=>el.close()');page.wait_for_timeout(100)
+        # A source-less picker is intentionally rejected by the game. Verify the guard,
+        # then open it via real option triggers (not an empty showModal probe).
+        page.locator('#expeditionChoiceDialog').evaluate('el=>el.showModal()')
+        page.locator('#expeditionChoiceDialog').wait_for(state='hidden')
+        if not touch:
+            owner=page.locator('#bikeDialog');owner.evaluate('el=>el.showModal()')
+            assert page.locator('#bikeColor').is_visible() and not page.locator('#bikeColorChoice').is_visible(),(label,'desktop native choice regression')
+            owner.evaluate('el=>el.close()')
+        if touch:
+            # Open each picker through its real source; no save/apply actions.
+            def pick(key,value,screen=False):
+                source=page.locator('#'+key);trigger=page.locator('#'+key+'Choice')
+                trigger.click()
+                picker=page.locator('#expeditionChoiceDialog')
+                assert picker.is_visible() and not source.is_visible(),(label,key)
+                assert picker.evaluate('el=>el.offsetWidth>el.offsetHeight'),(label,key,'not landscape')
+                b=picker.bounding_box()
+                assert b['x']>=-1 and b['y']>=-1 and b['x']+b['width']<=w+1 and b['y']+b['height']<=h+1,(label,key,b)
+                bar=picker.locator('.dialog-header-r11');close=bar.locator('button');scroll=picker.locator('.dialog-scroll-r11')
+                assert close.is_visible() and scroll.is_visible() and scroll.evaluate('el=>el.clientHeight>0'),(label,key,'picker scroll/header')
+                assert bar.locator('.dialog-title-r11').inner_text().strip(),(label,key,'picker title')
+                bounds=close.bounding_box()
+                assert bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=w+1 and bounds['y']+bounds['height']<=h+1,(label,key,bounds)
+                if screen:page.screenshot(path=str(OUT/f'all-options-{key}-{label}.png'))
+                page.locator('#expeditionChoiceOptions [data-value="'+value+'"]').click()
+                assert source.input_value()==value and not picker.is_visible(),(label,key)
+            for dialog_id,options in [('bikeDialog',[('bikeColor','rose')]),('graphicsDialog',[('graphicsMode','canvas'),('graphicsQuality476','economy'),('graphicsDetail','high')]),('mailDialog',[('mailGift','shell')])]:
+                owner=page.locator('#'+dialog_id);owner.evaluate('el=>el.showModal()')
+                for key,value in options:
+                    old_value=page.locator('#'+key).input_value()
+                    pick(key,value,True);assert owner.is_visible()
+                    pick(key,old_value)
+                key=options[0][0];source=page.locator('#'+key);before=source.input_value()
+                page.locator('#'+key+'Choice').click()
+                page.locator('#expeditionChoiceDialog .dialog-close-r10 button').click()
+                assert source.input_value()==before and owner.is_visible(),(label,key,'cancel mutated value or parent')
+                owner.evaluate('el=>el.close()')
+            # Dynamic clothing select uses the actual wardrobe renderer.
+            page.locator('#look').evaluate('el=>el.click()')
+            page.locator('#wardrobeCustomTab').click()
+            hair=page.locator('#wardrobeControls60 select[data-appearance=hair]')
+            hair.wait_for(state='attached')
+            hair.locator('xpath=following-sibling::button[1]').click()
+            assert page.locator('#expeditionChoiceDialog').is_visible()
+            page.screenshot(path=str(OUT/f'all-options-wardrobe-{label}.png'))
+            page.locator('#expeditionChoiceOptions [data-value="bob"]').click()
+            assert hair.input_value()=='bob'
+            page.locator('#wardrobeDialog').evaluate('el=>el.close()')
         assert not page.evaluate("performance.getEntriesByType('resource').some(r=>/\\/(rc8-battle-|v59-walk-battle-)/.test(r.name))"),label
         if touch:
             # Real handbook and solo expedition. Observe outgoing movement from actual touch,
