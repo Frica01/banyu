@@ -132,3 +132,6 @@
 ## FINAL PATCH · 恰到好处
 
 新增 mobile_live_r08 实际 HTTP/Chromium 手册三个选项选择与恢复、两个 WebP 解码和尺寸断言及截图；render64rebirth 添加 won/lost 终态构造状态的实际浏览器布局断言和截图，以及恢复家园截图。终态渲染 fixture 不等于真实手机通关；真实四房网络回归继续使用现有 network_gate_feedback.py。新提交 CI 尚待结果；不借用上一版成功结果替代本次验收。
+
+
+FINAL PATCH 补充：mobile_live_r08 检查闲置轮盘不可见、按下实际浮动、第二指攻击不改变原点且继续发送移动、释放和取消；render64rebirth 清场构造状态验证出口按钮、路径无障碍、取消与房间变化，真实服务端四房仍由 network_gate_feedback 验收。上述新测试尚待 CI，不能将构造状态视为真机通关。

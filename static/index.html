@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#142721">
   <title>伴屿 · Together Isle Beta 4.7.6</title>
-  <link rel="stylesheet" href="/diorama.css?v=60.8-final-patch">
+  <link rel="stylesheet" href="/diorama.css?v=60.8-final-patch-float">
 </head>
 <body data-scene="home">
   <div id="world" hidden></div>
@@ -83,7 +83,7 @@
       <header class="battle-heading"><h2 id="battleTitle"></h2><button id="battleDetails" type="button" aria-expanded="false">详情</button></header>
       <p id="battleRole"></p>
       <div id="roomRoute" hidden aria-label="远征进度"></div><div id="partyBars"></div><p id="bossBar" hidden></p><progress id="bossHealth" hidden aria-label="首领生命值"></progress><p id="battleStats"></p><p id="linkStatus" hidden></p>
-      <p id="battleStatus"></p><p id="adventureLoot" hidden></p><p id="combatScore" hidden></p><button id="roomGate" hidden>确认进入下一房间</button>
+      <p id="battleStatus"></p><p id="adventureLoot" hidden></p><p id="combatScore" hidden></p><button id="roomGate" hidden>确认进入下一房间</button><button id="autoGate" type="button" hidden aria-pressed="false">自动前往</button>
       <button id="leave">返回家园</button>
     </section>
 
@@ -105,7 +105,7 @@
     <div id="controls">
       <div id="zoomControlsR08" hidden role="group" aria-label="镜头缩放"><button id="zoomMinusR08" type="button" aria-label="缩小镜头">−</button><button id="zoomResetR07" type="button" aria-label="恢复默认镜头缩放">100%</button><button id="zoomPlusR08" type="button" aria-label="放大镜头">＋</button></div>
       <button id="tapStop" hidden aria-label="停止自动移动">停止行走</button>
-      <div id="joystick" aria-label="触屏移动摇杆"><div id="stick"></div></div>
+      <div id="joystickZone" aria-label="左侧浮动移动区"><div id="joystick" aria-hidden="true"><div id="stick"></div></div></div>
       <p id="keyboardHint">W A S D 移动</p>
       <div id="aimPad" hidden aria-label="攻击瞄准摇杆"><div id="aimStick"></div><span>瞄准</span></div><div class="skills">
         <button data-act="attack" hidden><img class="ability-icon" alt=""><span class="ability-name">普攻</span><span class="ability-meta">普攻 <kbd>J</kbd></span><span class="ability-cooldown" hidden></span></button>
@@ -191,6 +191,6 @@
   </div>
   <aside id="connectionPanel" hidden aria-label="连接状态"><p id="connectionText" role="status" aria-live="polite"></p><div><button id="connectionRetry">立即重连</button><button id="connectionExit">返回登录</button></div></aside>
   <script src="/vendor/phaser.min.js" defer></script>
-  <script type="module" src="/diorama.js?v=60.8-final-patch"></script>
+  <script type="module" src="/diorama.js?v=60.8-final-patch-float"></script>
 </body>
 </html>

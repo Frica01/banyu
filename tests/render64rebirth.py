@@ -242,7 +242,23 @@ with sync_playwright() as p:
    # Explicit terminal-state fixture, separate from the real four-room network gate.
    terminal_room={'world':{'mode':'duo','gear':{}},'players':{str(q['id']):{**q,'scene':'home'} for q in players}}
    assert combat.start(terminal_room,'dungeon',time.time(),difficulty='normal')
-   fight=terminal_room['combat'];fight['phase']='won';fight['returnAt']=time.time()+18
+   fight=terminal_room['combat']
+   fight['adventure']['gateOpen']=True;fight['enemies']=[]
+   page.evaluate("fight=>{state.combat=fight;renderStatus()}",fight)
+   assert page.locator('#autoGate').is_visible()
+   page.locator('#autoGate').click()
+   page.wait_for_function("tapGoal?.autoGate&&tapGoal.path.length>=2")
+   assert page.evaluate("tapGoal.path.slice(1).every((p,i)=>segmentClear(tapGeometry(),tapGoal.path[i],p))")
+   page.screenshot(path=str(out/f'final-patch-autogate-{label}.png'))
+   page.locator('#autoGate').click()
+   assert page.evaluate("!tapGoal")
+   page.locator('#autoGate').click()
+   page.evaluate("keys.add('w');clearTap();keys.clear()")
+   assert page.evaluate("!tapGoal")
+   page.locator('#autoGate').click()
+   page.evaluate("state.combat.adventure.index++;state.combat.adventure.gateOpen=false;renderStatus()")
+   assert page.evaluate("!tapGoal") and not page.locator('#autoGate').is_visible()
+   fight['phase']='won';fight['returnAt']=time.time()+18
    fight['reward']={'coins':35,'materials':5}
    page.evaluate("fight=>{state.combat=fight;renderStatus()}",fight)
    assert page.locator('#battle').is_visible() and page.locator('#leave').is_visible()
