@@ -2,10 +2,14 @@
 import math
 import atmosphere, exploration, life
 
-MODES={'hand','hug','dance'}
+MODES={'hand','hug','dance','pat','cuddle','goodnight'}
+CLOSE_MODES={'hug','cuddle','goodnight'}
 SCENES={'home','interior','town','forest','mountain','island','cave','bedroom','kitchen60','yard60'}
-NAMES={'hand':'牵手同行','hug':'拥抱','dance':'双人共舞'}
-DURATION={'hug':4.0,'dance':8.0}
+NAMES={'hand':'牵手同行','hug':'拥抱','dance':'双人共舞','pat':'摸摸头','cuddle':'温柔依偎','goodnight':'晚安拥抱'}
+DURATION={'hug':4.0,'dance':8.0,'pat':4.0,'cuddle':12.0,'goodnight':6.0}
+
+def mode_allowed(mode,scene):
+    return mode in MODES and scene in SCENES and (mode!='goodnight' or scene=='bedroom')
 
 def available(r,p,q):
     return (life.scene(p)==life.scene(q) and life.scene(p) in SCENES
@@ -19,17 +23,19 @@ def segment(r,scene,a,b,home_valid):
 def start(r,leader,mode,t,home_valid):
     people=list(r['players'].values());a=next((p for p in people if p['id']==leader),None);b=next((p for p in people if p['id']!=leader),None)
     if not a or not b or not available(r,a,b):return '请两人靠近并结束当前挑战'
-    scene=life.scene(a);center=((a['x']+b['x'])/2,(a['y']+b['y'])/2);gap=42 if mode=='hand' else 36
+    if not mode_allowed(mode,life.scene(a)):return '晚安拥抱请在卧室进行'
+    if r.get('bond') or r.get('date57'):return '请先结束当前互动'
+    scene=life.scene(a);center=((a['x']+b['x'])/2,(a['y']+b['y'])/2);gap=42 if mode in ('hand','pat') else 36
     # Try both sides and nearby axes, never move through an obstacle.
     choices=[]
     for dx,dy in [(gap,0),(-gap,0),(0,gap),(0,-gap)]:
         pa=(center[0]-dx/2,center[1]-dy/2);pb=(center[0]+dx/2,center[1]+dy/2)
         if segment(r,scene,(a['x'],a['y']),pa,home_valid) and segment(r,scene,(b['x'],b['y']),pb,home_valid):
             if mode=='dance' and not all(atmosphere.valid(r,scene,center[0]+math.cos(i*math.pi/16)*32,center[1]+math.sin(i*math.pi/16)*32,home_valid) for i in range(32)):continue
-            if mode=='hug' and not all(segment(r,scene,pos,(center[0]+(pos[0]-center[0])*.72,center[1]+(pos[1]-center[1])*.72),home_valid) for pos in (pa,pb)):continue
+            if mode in CLOSE_MODES and not all(segment(r,scene,pos,(center[0]+(pos[0]-center[0])*.72,center[1]+(pos[1]-center[1])*.72),home_valid) for pos in (pa,pb)):continue
             choices.append((math.dist((a['x'],a['y']),pa)+math.dist((b['x'],b['y']),pb),pa,pb))
     if not choices:return '这里空间不足，请到开阔处互动'
-    _,pa,pb=min(choices,key=lambda x:x[0]);a.update(x=pa[0],y=pa[1]);b.update(x=pb[0],y=pb[1]);a.pop('scenic',None);b.pop('scenic',None)
+    _,pa,pb=min(choices,key=lambda x:x[0]);a.update(x=pa[0],y=pa[1]);b.update(x=pb[0],y=pb[1]);a.pop('scenic',None);b.pop('scenic',None);a.pop('lifePose',None);b.pop('lifePose',None)
     r['bond']={'mode':mode,'leader':leader,'scene':scene,'started':t,'until':t+DURATION[mode] if mode in DURATION else None,'offset':[pb[0]-pa[0],pb[1]-pa[1]],'center':list(center),'distance':0,'remembered':False,'poseVersion':1}
     return None
 
@@ -70,10 +76,12 @@ def tick(r,t,home_valid):
         if not bond['remembered'] and bond['distance']>=100 and t-bond['started']>=3:
             bond['remembered']=True;return remember(r,bond,t)
         return False
-    if mode=='hug':
+    if mode=='pat' and not all(segment(r,bond['scene'],(q['x'],q['y']),(q['x'],q['y']),home_valid) for q in (a,b)):
+        r['bond']=None;return False
+    if mode in CLOSE_MODES:
         # Shared choreography: approach, hold, release. No client-owned positions.
-        phase=max(0,min(1,(t-bond['started'])/DURATION['hug']))
-        f=min(1,phase/.22,(1-phase)/.22);f=f*f*(3-2*f)
+        phase=max(0,min(1,(t-bond['started'])/DURATION[mode]))
+        edge=min(.22,1.1/DURATION[mode]);f=min(1,phase/edge,(1-phase)/edge);f=f*f*(3-2*f)
         cx,cy=bond['center'];ox,oy=bond['offset'];scale=1-.28*f
         dest=[(cx-ox*scale/2,cy-oy*scale/2),(cx+ox*scale/2,cy+oy*scale/2)]
         if not all(segment(r,bond['scene'],(q['x'],q['y']),pos,home_valid) for q,pos in zip((a,b),dest)):
