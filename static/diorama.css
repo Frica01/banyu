@@ -1018,3 +1018,6 @@ body.hybrid-layout #regionDialog[open]{width:min(720px,calc(var(--r08-lw,100vw) 
 
 /* REBIRTH V: fourth tab and bounded journal cards. */
 #regionTabs{gap:4px}#regionTabs button{min-width:0;padding-inline:4px;font-size:12px}.region-card[data-secret][data-found=true]{border-color:#a5c49a8c}.region-card[data-secret][data-found=false]{border-style:dashed}
+
+/* REBIRTH VI: growth journal and compact skill meters. */
+#prosperityOpen{min-height:40px;margin-bottom:7px}#regionTabs{flex-wrap:wrap}#regionTabs button{flex:1 1 17%;min-width:58px}.prosperity-heading{grid-column:1/-1}.prosperity-heading progress,.prosperity-skills progress{width:100%;height:7px;accent-color:#c3ae72}.prosperity-skills{display:grid;gap:5px}.prosperity-skills span{font-size:11px;display:block;color:#e4d9bc}.region-card[data-claimed=true]{border-color:#8da9828c}.farm-card-actions{flex-wrap:wrap;justify-content:flex-end}

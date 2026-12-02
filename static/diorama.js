@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-v';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-vi';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -235,7 +235,7 @@ function connect(reconnecting=false) {
       $('#hud').hidden = false;
       $('#lobby').hidden = true;
       // No gameplay input until the first authoritative snapshot arrives.
-    } else if(message.type==='story_rebirth_result'||message.type==='coastfarm_result'||message.type==='region_journey_result'||message.type==='wildjourney_result'){notice(message.message);}
+    } else if(message.type==='story_rebirth_result'||message.type==='coastfarm_result'||message.type==='region_journey_result'||message.type==='wildjourney_result'||message.type==='prosperity_result'){notice(message.message);}
     else if (message.type === 'state' && welcomed && Array.isArray(message.players) && message.players.some(p=>p.id===id) && message.world) {
       const fresh=!connected;
       if(fresh){connected=true;joining=false;retryCount=0;clearTimeout(attemptTimer);connectionStatus('',false);$('#error').textContent='';resetInput();}
@@ -2290,7 +2290,7 @@ function renderCoastFarm(){
  const boardNear=here&&nearLife(575,405,65),boardGo=()=>farmNavigate({scene:'coastfarm',point:[575,405],radius:55,label:'居民委托栏'});
  if(farmTab==='trade'){
   for(const q of f.targets.filter(q=>q.kind==='animal')){const v=f.animals[q.id];make(q.id,q.product,v.stock+'份库存 · '+v.sale+'金币 / 份',
-   [button('前往交易',boardGo,busy||boardNear),button('出售1份',()=>send({type:'coastfarm',action:'sell',target:q.id}),busy||!boardNear||!v.stock)]);}
+   [button('前往交易',boardGo,busy||boardNear),button('出售1份',()=>send({type:'coastfarm',action:'sell',target:q.id}),busy||!boardNear||!v.stock),button('出售5份',()=>send({type:'coastfarm',action:'sell',target:q.id,amount:5}),busy||!boardNear||v.stock<5)]);}
   const hint=document.createElement('p');hint.className='muted';hint.textContent='也可以带产物回厨房制作远征餐盒，或在委托栏完成供货委托。';root.append(hint);return;
  }
  if(farmTab==='quests'){
@@ -2349,9 +2349,10 @@ function regionButton(label,fn,disabled=false){const b=conversationButton(label,
 function renderRegionJourney(){
  if(!$('#regionDialog').open||!state?.region_journey)return;
  const f=state.region_journey,busy=memoryBusy()||!!state.bond||!!state.dates57?.active;
- const sig=JSON.stringify([regionTab,f,busy,me()?.scene,regionTab==='wild'?state.wildjourney:null,regionTab==='wild'?(state.wildjourney?.targets||[]).map(q=>me()?.scene===q.scene&&nearLife(...q.point,65)):null,regionTab==='wild'&&state.wildjourney?.event?me()?.scene===state.wildjourney.event.scene&&nearLife(...state.wildjourney.event.point,65):null]);if(sig===regionSignature)return;regionSignature=sig;
+ const sig=JSON.stringify([regionTab,f,busy,me()?.scene,regionTab==='prosperity'?state.prosperity:null,regionTab==='wild'?state.wildjourney:null,regionTab==='wild'?(state.wildjourney?.targets||[]).map(q=>me()?.scene===q.scene&&nearLife(...q.point,65)):null,regionTab==='wild'&&state.wildjourney?.event?me()?.scene===state.wildjourney.event.scene&&nearLife(...state.wildjourney.event.point,65):null]);if(sig===regionSignature)return;regionSignature=sig;
  for(const b of all('[data-region-tab]'))b.setAttribute('aria-pressed',String(b.dataset.regionTab===regionTab));
  const root=$('#regionContent');root.replaceChildren();
+ if(regionTab==='prosperity'){renderProsperity(root,busy);return;}
  if(regionTab==='wild'){renderWildJourney(root,busy);return;}
  if(regionTab==='chapter'){
   const q=f.chapter;regionCard(root,q.title,q.unlocked?'进度 '+q.done+'/'+q.total:'完成第一卷后领取第二卷剧情奖励；探索及居民故事始终开放。');
@@ -2399,5 +2400,25 @@ function renderWildJourney(root,busy){
   }
   const card=regionCard(root,(item.found?'✓ ':'○ ')+item.name,placeName(item.scene)+' · '+item.hint+(q?.shared?' · 双人房间共同开启':''),actions);
   card.dataset.secret=item.id;card.dataset.found=String(item.found);
+ }
+}
+
+$('#prosperityOpen').onclick=()=>{const d=$('#storyDialog');d.addEventListener('close',()=>openRegionJourney('prosperity'),{once:true});d.close();};
+$('#prosperityMore').onclick=()=>openRegionJourney('prosperity');
+function renderProsperity(root,busy){
+ const f=state.prosperity;if(!f)return;
+ const head=regionCard(root,'家园 Lv.'+f.level+' · '+f.title,'建设成就 '+f.points+'/'+f.milestones.length+' · '+(f.next===null?'已达最高等级':'下一等级需要 '+f.next+' 项成就')+'。自然游玩即可成长，不需要消耗金币升级。');
+ head.classList.add('prosperity-heading');
+ const progress=document.createElement('progress');progress.max=f.milestones.length;progress.value=f.points;head.append(progress);
+ for(const slot of (f.solo?[0]:[id,1-id])){
+  const name=slot===id?'我的熟练度':'伙伴的熟练度',card=regionCard(root,name,'仅记录成长系统上线后的真实个人操作；既有共享成就保留。');
+  const grid=document.createElement('div');grid.className='prosperity-skills';
+  for(const skill of f.skills[slot]||[]){const row=document.createElement('div');const label=document.createElement('span');label.textContent=skill.name+' Lv.'+skill.level+' · '+skill.count+'/'+skill.max;const bar=document.createElement('progress');bar.max=skill.max;bar.value=skill.count;row.append(label,bar);grid.append(row);}
+  card.append(grid);
+ }
+ for(const q of f.milestones){
+  const actions=q.done&&!q.claimed?[regionButton('领取 '+q.reward+'金币',()=>send({type:'prosperity',action:'claim',target:q.id}),busy)]:[];
+  const card=regionCard(root,(q.done?'✓ ':'○ ')+q.name,q.description+' · '+q.count+'/'+q.total+' · '+(q.claimed?'纪念已领取':'一次性奖励 '+q.reward+'金币'),actions);
+  card.dataset.milestone=q.id;card.dataset.claimed=String(q.claimed);
  }
 }

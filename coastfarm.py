@@ -127,9 +127,11 @@ def handle(r,p,m,t):
         v['members'].append({'id':len(v['members'])+1,'variety':code,'born_at':t,'mature_at':t+MATURE_SECONDS})
         return True,('全新发现 · ' if first else '新生伙伴 · ')+name+' · 3分钟后成年'
     if action=='sell':
-        if v['stock']<1:return False,'产物不足'
-        group(w,key)['stock']-=1;w['coins']=w.get('coins',0)+SALE[key]
-        return True,'出售'+target['product']+' · +'+str(SALE[key])+'金币'
+        amount=m.get('amount',1)
+        if type(amount) is not int or amount not in (1,5):return False,'请选择出售1份或5份'
+        if v['stock']<amount:return False,'产物不足'
+        group(w,key)['stock']-=amount;w['coins']=w.get('coins',0)+SALE[key]*amount
+        return True,'出售'+target['product']+' ×'+str(amount)+' · +'+str(SALE[key]*amount)+'金币'
     if action in ('order_accept','order_complete'):
         status=w.get('coastfarm',{}).get('orders',{}).get(key,'new');name,need,reward=ORDERS[key]
         if action=='order_accept':
