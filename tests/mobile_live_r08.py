@@ -14,6 +14,8 @@ def wait_zoom(page,original):
     page.wait_for_function("banyuDiagnostics().zoom>1.1&&banyuDiagnostics().cameraZoom>"+str(original*1.08),timeout=20000)
 def swipe_scroll(page,scroll,physical=False,reverse=False):
     # Start from an actual hit-tested child rather than an empty scrollbar.
+    if not reverse:scroll.evaluate('el=>el.scrollTop=0')
+    page.wait_for_timeout(120)
     r=scroll.bounding_box();rotated=page.evaluate("banyuDiagnostics().rotated")
     axis='x' if rotated and not physical else 'y'
     sign=(-1 if reverse else 1) if axis=='x' else (1 if reverse else -1)
@@ -23,7 +25,7 @@ def swipe_scroll(page,scroll,physical=False,reverse=False):
     if axis=='x':cx-=sign*distance/2
     else:cy-=sign*distance/2
     # Choose a non-form target with room to drag. Native controls retain their own gestures.
-    points=scroll.evaluate("""(el, args)=>{const [x,y,axis,d]=args,r=el.getBoundingClientRect();for(const offset of [0,15,-15,30,-30,45,-45]){const a=x+(axis==='y'?offset:0),b=y+(axis==='x'?offset:0),endX=a+(axis==='x'?d:0),endY=b+(axis==='y'?d:0);const hit=document.elementFromPoint(a,b);const nested=hit&&(()=>{for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))return true;return false;})();if(hit&&el.contains(hit)&&!nested&&!hit.closest('input,select,textarea,[contenteditable],.design53-plan')&&endX>=r.left&&endX<=r.right&&endY>=r.top&&endY<=r.bottom)return [a,b];}return null;}""",[cx,cy,axis,distance*sign])
+    points=scroll.evaluate("""(el,args)=>{const [axis,d]=args,r=el.getBoundingClientRect();for(let y=r.top+8;y<r.bottom-8;y+=12)for(let x=r.left+8;x<r.right-8;x+=12){const ex=x+(axis==='x'?d:0),ey=y+(axis==='y'?d:0);if(ex<r.left+3||ex>r.right-3||ey<r.top+3||ey>r.bottom-3)continue;const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit)||hit.closest('input,select,textarea,[contenteditable],.design53-plan'))continue;let nested=false;for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))nested=true;if(!nested)return [x,y];}return null;}""",[axis,distance*sign])
     assert points,('no swipe target',r)
     x,y=points;before=scroll.evaluate('el=>el.scrollTop')
     cdp=page.context.new_cdp_session(page)
@@ -33,7 +35,10 @@ def swipe_scroll(page,scroll,physical=False,reverse=False):
             cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+(distance*sign*i/6 if axis=='x' else 0),'y':y+(distance*sign*i/6 if axis=='y' else 0),'id':31}]})
         cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
     finally:cdp.detach()
-    page.wait_for_function("""([selector,before,reverse])=>{const el=document.querySelector(selector);return reverse?el.scrollTop<before-2:el.scrollTop>before+2}""",arg=[scroll.evaluate("el=>{if(!el.id)el.id='mobile-scroll-test-'+Math.random().toString(36).slice(2);return '#'+el.id}"),before,reverse],timeout=5000)
+    try:
+        page.wait_for_function('([el,before,reverse])=>reverse?el.scrollTop<before-2:el.scrollTop>before+2',arg=[scroll.element_handle(),before,reverse],timeout=5000)
+    except Exception:
+        print('SCROLL FAILURE',scroll.evaluate("el=>({dialog:el.closest('dialog')?.id,id:el.id,top:el.scrollTop,client:el.clientHeight,height:el.scrollHeight,touch:getComputedStyle(el).touchAction})"),'before',before,'start',points,'axis',axis,flush=True);raise
 
 def run(browser,label,w,h,touch):
     page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
@@ -104,7 +109,23 @@ def run(browser,label,w,h,touch):
         except Exception:
             print('INPUT DIAGNOSTICS',label,json.dumps(page.evaluate('banyuDiagnostics()'),ensure_ascii=False),flush=True)
             page.screenshot(path=str(OUT/f'failed-r10-zoom-{label}.png'));raise
-        assert page.evaluate('!!banyuDiagnostics().anchor');page.screenshot(path=str(OUT/f'live-r08-zoom-{label}.png'))
+        assert page.evaluate('!!banyuDiagnostics().anchor')
+        if touch:
+            # A one-finger scene drag at zoomed scale must update the anchor,
+            # without issuing a nonzero world move or opening a modal.
+            corridor=page.evaluate("""()=>{for(let y=innerHeight*.2;y<innerHeight*.8;y+=12)for(let x=innerWidth*.2;x<innerWidth*.8;x+=12){const dx=innerWidth>innerHeight?42:0,dy=innerWidth>innerHeight?0:42;if([0,.5,1].every(k=>document.elementFromPoint(x+dx*k,y+dy*k)?.closest('#world')))return [x,y,dx,dy];}return null;}""")
+            assert corridor,(label,'no pan corridor')
+            x,y,dx,dy=corridor;old=page.evaluate("banyuDiagnostics().input.pan||0");frame_start=len(frames)
+            cdp=page.context.new_cdp_session(page)
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':12}]})
+            for i in range(1,6):cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx*i/5,'y':y+dy*i/5,'id':12}]})
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});cdp.detach()
+            page.wait_for_function("(old)=>(banyuDiagnostics().input.pan||0)>old",arg=old)
+            page.wait_for_timeout(250)
+            assert page.evaluate("!document.querySelector('dialog[open]')&&document.querySelector('#tapStop').hidden"),(label,'pan became click')
+            recent=[json.loads(f) for f in frames[frame_start:] if isinstance(f,str) and '"move"' in f]
+            assert not any(m.get('dx',0) or m.get('dy',0) for m in recent if m.get('type')=='move'),(label,'camera drag moved player')
+        page.screenshot(path=str(OUT/f'live-r08-zoom-{label}.png'))
         page.locator('#zoomResetR07').click();page.wait_for_function("banyuDiagnostics().zoom===1&&banyuDiagnostics().anchor===null")
         # Reopen ordinary UI and verify visible return, no keyboard movement
         # through a modal, and no stale zoom state after returning to lobby.
@@ -142,8 +163,10 @@ def run(browser,label,w,h,touch):
                 assert bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=page.viewport_size['width']+1 and bounds['y']+bounds['height']<=page.viewport_size['height']+1,(label,dialog_id,bounds)
                 assert scroll.evaluate('el=>el.clientHeight>0'),(label,dialog_id)
                 if touch and scroll.evaluate('el=>el.scrollHeight>el.clientHeight+20'):
+                    print('SCROLL PROBE',label,dialog_id,flush=True)
                     swipe_scroll(page,scroll);scroll_probes+=1
-            finally:d.evaluate('el=>el.close()')
+            finally:
+                d.evaluate('el=>el.close()');page.wait_for_timeout(100)
         assert not page.evaluate("performance.getEntriesByType('resource').some(r=>/\\/(rc8-battle-|v59-walk-battle-)/.test(r.name))"),label
         if touch:
             # Real handbook and solo expedition. Observe outgoing movement from actual touch,
@@ -169,8 +192,11 @@ def run(browser,label,w,h,touch):
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':41}]})
             cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx,'y':y+dy,'id':41}]})
             page.wait_for_function("Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('#stick')).transform).m41)>12")
-            page.wait_for_timeout(300)
+            ar=attack.bounding_box();ax=ar['x']+ar['width']/2;ay=ar['y']+ar['height']/2
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x+dx,'y':y+dy,'id':41},{'x':ax,'y':ay,'id':42}]})
+            page.wait_for_timeout(400)
             cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});cdp.detach()
+            assert any(isinstance(f,str) and 'combat_attack' in f for f in frames),(label,'no simultaneous attack')
             page.wait_for_timeout(300)
             moves=[json.loads(f) for f in frames if isinstance(f,str) and 'combat_move' in f]
             assert any(m.get('dx',0)>.3 for m in moves),(label,'no combat movement sent')
