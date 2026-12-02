@@ -615,6 +615,9 @@ class CachedArtFiles(StaticFiles):
         response=await super().get_response(path,scope)
         if path.startswith('art/') and response.status_code in (200,304):
             response.headers['Cache-Control']='public, max-age=3600'
+        elif path in ('','.','index.html') or path.endswith(('.js','.css')) or response.headers.get('content-type','').startswith('text/html'):
+            # The entry document must not pin a previous asset query string.
+            response.headers['Cache-Control']='no-cache, must-revalidate'
         return response
 
 app.mount('/',CachedArtFiles(directory=ROOT/'static',html=True),name='static')

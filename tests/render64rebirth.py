@@ -96,16 +96,46 @@ second=fixture['players'][1];fixture['players']=fixture['players'][:1];fixture['
 
 client=client.replace("'/art/v25/'+spot.coverArt+'.webp'","ART[spot.coverArt]")
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swshader'])
+ browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None),args=['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swshader'])
  for label,w,h in [('portrait',390,844),('landscape',844,390),('desktop',1440,900)]:
   page=browser.new_page(viewport={'width':w,'height':h},has_touch=label!='desktop',device_scale_factor=1,reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html);page.add_script_tag(path=str(root/'vendor'/'phaser.min.js'));page.add_script_tag(content='const store=new Map();const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};const ART='+json.dumps(assets)+';'+world+'\n'+engine+'\n'+modes+'\n'+client)
   assert page.evaluate("game===null && $('#world').hidden && $('#assetLoading64').hidden")
-  page.locator('#soloMode').click();assert page.evaluate("game===null");page.screenshot(path=str(out/f'lobby-{label}.png'))
+  # Real login layout: both modes, including small landscape/virtual landscape.
+  def assert_lobby_fit():
+   assert page.evaluate("(()=>{const l=$('#lobby'),r=l.getBoundingClientRect();return l.scrollHeight<=l.clientHeight+1&&l.scrollWidth<=l.clientWidth+1&&['#name','#join','#soloMode','#duoMode',...($('#duoFields').hidden?[]:['#room','#random'])].every(k=>{const b=$(k).getBoundingClientRect();return b.width>0&&b.height>0&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1;});})()")
+  if label!='desktop':
+   page.locator('#duoMode').click();assert_lobby_fit();page.screenshot(path=str(out/f'lobby-duo-r07-{label}.png'))
+   page.set_viewport_size({'width':320 if label=='portrait' else 568,'height':568 if label=='portrait' else 320})
+   page.wait_for_timeout(180);assert_lobby_fit();page.locator('#soloMode').click();assert_lobby_fit()
+   page.set_viewport_size({'width':w,'height':h});page.wait_for_timeout(180)
+  page.locator('#soloMode').click();assert page.evaluate("game===null")
+  if label!='desktop': assert_lobby_fit()
+  page.screenshot(path=str(out/f'lobby-{label}.png'))
   page.evaluate("id=0;connected=true;sound=false;guideMode=null;state="+json.dumps(fixture)+";state.world.mode='solo';window.secondLook64="+json.dumps(second)+";state.players=state.players.slice(0,1);state.players[0].scene='interior';state.players[0].x=578;state.players[0].y=415;stateAt=performance.now();$('#lobby').hidden=true;$('#hud').hidden=false;window.sentRC=[];socket={readyState:WebSocket.OPEN,bufferedAmount:0,send:s=>sentRC.push(JSON.parse(s)),close(){}};window.rc=()=>game?.scene?.getScenes(true)[0];lastPacket=performance.now();setInterval(()=>lastPacket=performance.now(),500);renderGuide();renderStatus();")
   page.wait_for_function("gameReady64&&rc()?.mode==='interior'&&rc().entities.get('traveler-0')?.visible",timeout=25000)
   assert page.locator('#assetLoading64').is_hidden();assert page.evaluate("game.canvas.width>game.canvas.height")
   assert page.evaluate("rc().entities.get('traveler-0').texture.key.startsWith('person67-')")
   assert page.evaluate("rc().entities.get('interior-0').texture.key.startsWith('prop67-')")
+  original_zoom=page.evaluate("rc().cameras.main.zoom")
+  if label=='desktop':
+   page.evaluate("$('#world').dispatchEvent(new WheelEvent('wheel',{deltaY:-200,bubbles:true,cancelable:true}))")
+  else:
+   page.evaluate("(()=>{const el=$('#world'),emit=(type,id,x,y)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,pointerType:'touch',clientX:x,clientY:y,button:0,bubbles:true,cancelable:true}));emit('pointerdown',41,100,100);emit('pointerdown',42,180,100);emit('pointermove',42,240,100);emit('pointerup',42,240,100);emit('pointerup',41,100,100);})()")
+   assert page.evaluate("tapGoal===null&&!pinchR07.active")
+  page.wait_for_function("viewZoomR07>1&&rc().cameras.main.zoom>"+str(original_zoom*1.1))
+  assert page.locator('#zoomResetR07').is_visible()
+  page.screenshot(path=str(out/f'zoom-r07-{label}.png'))
+  page.locator('#zoomResetR07').click()
+  page.wait_for_function("viewZoomR07===1&&Math.abs(rc().cameras.main.zoom-"+str(original_zoom)+")<.05")
+  assert page.locator('#zoomResetR07').inner_text()=='100%'
+  # Optional player-first activity entry: works in solo and restores normal HUD on close.
+  page.locator('#todayR02').click();assert page.locator('#journeyDialog').is_visible();assert page.locator('[data-idea=date]').is_visible();assert page.locator('[data-journey=together]').is_hidden()
+  page.screenshot(path=str(out/f'today-r02-{label}.png'))
+  page.locator('[data-idea=date] button').click();assert page.locator('#dateDialog').is_visible();page.locator('#dateDialog form button').click()
+  page.evaluate("state.homecoming={pending:[{kind:'home',title:'家园近况',at:now()}]};renderStatus()")
+  assert page.locator('#todayR02').inner_text()=='今天 · 1';page.locator('#todayR02').click();assert page.locator('[data-idea=welcome]').is_visible();page.locator('#journeyDialog form button').click()
+  page.evaluate("state.homecoming={pending:[]};renderStatus()")
+  if label=='desktop': assert page.evaluate("Math.abs(rc().cameras.main.zoom/game.pixelRatio476-indoorFrameR02(1440,900).zoom)<.06")
   page.evaluate("state.atmosphere.hour=14;state.atmosphere.phase='day';state.atmosphere.weather='clear';renderStatus()")
   page.wait_for_timeout(350);page.screenshot(path=str(out/f'living-{label}.png'))
   page.locator('#dateOpen').click();assert page.locator('.date57-grid .date57-card').count()==len(dates57.SPOTS)
@@ -129,6 +159,7 @@ with sync_playwright() as p:
   assert page.evaluate("!rc().textures.exists('rc5-rc2-town')")
   page.evaluate("state.dates57.active=null;state.players.forEach(q=>{q.scene='town';q.x=650;q.y=435});renderStatus()")
   page.wait_for_function("rc().mode==='town'&&rc().textures.exists('rc5-rc2-town')&&$('#sceneLoading64').hidden",timeout=15000)
+  assert page.evaluate("rc().land.texture.key.startsWith('land474-town-')&&rc().entities.get('forge').texture.key.startsWith('nature474-town-')")
   page.evaluate("window.townTexture64=rc().textures.get('rc5-rc2-town');state.players.forEach(q=>q.scene='interior');renderStatus()")
   page.wait_for_function("rc().mode==='interior'")
   page.evaluate("state.players.forEach(q=>q.scene='town');renderStatus()")
@@ -140,7 +171,41 @@ with sync_playwright() as p:
   assert page.locator('#moreToggle').is_visible();assert not page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click();assert page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click()
   page.screenshot(path=str(out/f'classic-{label}.png'))
   assert page.evaluate("rc().land.texture.key.startsWith('room67-interior-')")
+  page.wait_for_function("(()=>{const s=rc(),q=[...s.entities].filter(([k,v])=>k.startsWith('curtain-r04-')&&v.visible);return q.length===4&&q.every(([k,v])=>v.angle===0&&v.originY===0);})()")
+  assert page.evaluate("rc().motionR04.hz===0")
+  page.locator('#view476').click();assert page.locator('#view476').get_attribute('aria-pressed')=='true';assert not page.locator('#stats').is_visible()
+  page.wait_for_function("rc().viewR03&&[...rc().labels.values()].every(l=>!l.visible)")
+  assert page.locator('#navigationStrip').is_hidden()
+  page.screenshot(path=str(out/f'view476-{label}.png'))
+  page.locator('#view476').click();assert page.locator('#stats').is_visible()
+  page.wait_for_function("!rc().viewR03&&rc().labels.get('traveler-0')?.visible")
+  assert page.evaluate("rc().labels.get('traveler-0').displayHeight*rc().cameras.main.zoom/game.pixelRatio476<40")
+  assert page.evaluate("rc().entities.get('collection58-shelf').displayWidth===100&&rc().entities.get('collection58-photo').displayWidth===80")
+  page.screenshot(path=str(out/f'normal-r03-{label}.png'))
+  assert page.evaluate("game.pixelRatio476>0&&game.pixelRatio476<=1.5")
+  page.wait_for_function("rc().performanceR05().samples>=15")
+  stats=page.evaluate("rc().performanceR05()")
+  assert stats['fps']>0 and stats['p95Ms']>0 and stats['updateMs']>=0 and stats['target']==60 and stats['limit']==0
+  assert page.evaluate("game.loop.fpsLimit===0")
+  (out/f'performance-r05-{label}.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
+  # Separate steady-state observation from screenshot/action latency.
+  # This still uses headless Chromium with SwiftShader and reduced motion, not hardware FPS.
+  page.wait_for_timeout(500)
+  page.evaluate("rc().perfR05.reset()")
+  page.wait_for_timeout(5000)
+  steady=page.evaluate("({...rc().performanceR05(),renderer:game.renderer.type===Phaser.WEBGL?'WebGL':'Canvas',reducedMotion:rc().reducedMotion})")
+  assert steady['samples']>0 and steady['fps']>0
+  steady.update({'windowMs':5000,'environment':'headless Chromium / SwiftShader requested','fixture':True})
+  (out/f'performance-steady-r06-{label}.json').write_text(json.dumps(steady,indent=2),encoding='utf-8')
+  # Render the four light/weather moods without changing the world clock implementation.
+  for hour,phase,weather in [(6.5,'dawn','clear'),(18.5,'dusk','clear'),(22,'night','clear'),(12,'day','rain')]:
+   page.evaluate("([hour,phase,weather])=>{Object.assign(state.atmosphere,{hour,phase,weather});renderStatus()}",[hour,phase,weather]);page.wait_for_timeout(120)
+   assert page.evaluate("rc().light475&&rc().weather475&&Number.isFinite(rc().ambientShade)")
+   page.screenshot(path=str(out/f'light475-{phase}-{weather}-{label}.png'))
+  assert page.evaluate("(()=>{const s=rc();return s.room67('interior',{wall:'inherit'},'sage')===s.room67('interior',{wall:'sage'},'cream')&&roomWindows473().every(w=>w.glass.length===4);})()")
   assert page.evaluate("[24,29,34,55].every(f=>rc().wardrobe67(state.players[0].appearance60.config,f)?.width===224)")
+  # Six pair actions use the same adult art; only the reaching arm is replaced.
+  assert page.evaluate("""(()=>{const s=rc(),q=state.players[0],p=state.players[1];if(!p)return false;for(const mode of ['hand','hug','dance','pat','cuddle','goodnight']){const time=now(),bond={mode,leader:q.id,started:time-1,until:time+3};for(const [i,a,b] of [[0,q,p],[1,p,q]]){const x=580+i*42;const v={...a,x,y:330,moving:false,stride:0,direction:'side',flip:i===1};s.drawTraveler({...a,lifePose:null,scenic:false,visualMotion:v,social:bond,partnerX:580+(1-i)*42,partnerY:330},a,i===0,time,1,.016,false);const sprite=s.entities.get('traveler-'+a.id);if(!sprite.texture.key.startsWith('person67-472-')||!sprite.pair472)return false;if(!!sprite.pair472.arm!==(mode!=='pat'||i===0))return false;}s.pairArms.clear();s.drawPairContact([q,p],{x:580,y:330},{x:622,y:330},bond,1);}return true;})()""")
   for room in ['bedroom','kitchen60']:
    page.evaluate("room=>{state.players.forEach(q=>{q.scene=room;q.x=590+q.id*50;q.y=420});renderStatus()}",room)
    page.wait_for_function("room=>rc().mode===room&&rc().land.texture.key.startsWith('room67-'+room+'-')",arg=room)
@@ -149,8 +214,12 @@ with sync_playwright() as p:
   page.wait_for_function("rc().mode==='interior'")
   if label=='desktop':
    page.emulate_media(reduced_motion='no-preference')
+   page.wait_for_function("rc().motionR04.hz===15")
+   assert page.evaluate("(()=>{const s=rc(),v=s.entities.get('curtain-r04-0--1');s.drawCurtainsR04(state,'interior',1);const a=v.angle;s.drawCurtainsR04(state,'interior',3);return Math.abs(v.angle-a)>.001&&Math.abs(v.angle)<=1;})()")
+   page.screenshot(path=str(out/f'curtains-r04-{label}.png'))
    assert page.evaluate("(()=>{const s=rc(),q=state.players[0],v={...q,moving:true,stride:36,direction:'side',flip:false};s.drawTraveler({...q,visualMotion:v},q,true,now(),1,.016,false);const e=s.entities.get('traveler-0');return e.texture.key.startsWith('person67-')&&e.texture.key.includes('-side-3-0-0')})()")
    assert page.evaluate("(()=>{const s=rc(),q=state.players[0],v={...q,moving:false,stride:0,direction:'front',flip:false};s.drawTraveler({...q,visualMotion:v},q,true,now(),4.6,.016,false);return s.entities.get('traveler-0').texture.key.startsWith('person67-')&&s.entities.get('traveler-0').texture.key.endsWith('-1')})()")
    page.emulate_media(reduced_motion='reduce')
+   page.wait_for_function("rc().motionR04.hz===0&&rc().breezeTickR04===null&&rc().entities.get('curtain-r04-0--1').angle===0")
   assert not errors,errors;page.close();print('PASS',label,flush=True)
  browser.close()

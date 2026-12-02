@@ -49,3 +49,28 @@ export function terrainRoute(g,start,end,boat=false){
     for(const i of neighbors){const c=cost.get(id)+dist(nodes[id],nodes[i]);if(c<(cost.get(i)??Infinity)){cost.set(i,c);prev.set(i,id);open.add(i);}}
   }return null;
 }
+
+// RELEASE 02: optional ideas derived only from the current authoritative snapshot.
+export function todayIdeasR02(state,id){
+  const own=state?.players?.find(p=>p.id===id);
+  if(!own||state.combat||state.party||state.activity||state.race||state.invite)return [];
+  const solo=state.world?.mode==='solo',partner=!solo&&state.players.some(p=>p.id!==id);
+  const inside=['interior','bedroom','kitchen60'].includes(own.scene);
+  const rain=state.atmosphere?.weather==='rain';
+  const pending=state.homecoming?.pending?.length||0;
+  const active=!!state.dates57?.active,ideas=[];
+  const add=(key,title,desc)=>{if(!ideas.some(q=>q.key===key))ideas.push({key,title,desc});};
+  if(active)add('date','继续这一刻','不赶时间，回到正在进行的赏景或约会。');
+  if(pending)add('welcome','回家看看',`有 ${pending} 条家园近况，随时查看，不会错过。`);
+  if(!active&&state.dates57&&(solo||partner))add('date',solo?'去喜欢的地方坐坐':'挑个地方约会',rain?'下雨了，试试室内影院或晚餐。':'海边、花园、影院、晚餐，按今天的心情选择。');
+  if(!solo&&!partner)add('welcome','给伙伴留点心意','伙伴暂时不在线，可以先看看家园或留下心意。');
+  if(inside)add('hearth',rain?'在家听雨':'享受小屋时光','泡茶、阅读、休息，或准备一顿家常饭。');
+  else if(!active)add('garden',solo?'看看自己的花园':'看看共同花园','照顾鲜花，或只是走一走；没有每日任务。');
+  add('memory',solo?'翻翻个人手账':'翻翻共同手账','回忆、纪念卡与日常记录，没有连续签到要求。');
+  if(ideas.length<3)add('journey','随心探索','查看可自由前往的生活与探索地点。');
+  return ideas.slice(0,3);
+}
+export function indoorFrameR02(width,height){
+  // Painted room footprint x=240..960, y=66..399; keep a margin for interaction labels.
+  return {zoom:Math.min(width/820,height/433,1.85),x:600,y:232};
+}
