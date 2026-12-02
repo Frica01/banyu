@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.window={devicePixelRatio:1};
-const {clampViewZoomR07,wheelZoomR07,cameraBoundsR07,createPinchR07,anchoredCenterR09,nameplateLift}=await import('../static/engine.js');
+const {clampViewZoomR07,wheelZoomR07,cameraBoundsR07,createPinchR07,anchoredCenterR09,nameplateLift,foregroundOverlap}=await import('../static/engine.js');
 test('wheel and pinch zoom stay within 75–200 percent',()=>{
  assert.equal(clampViewZoomR07(NaN),1);assert.equal(clampViewZoomR07(.1),.75);assert.equal(clampViewZoomR07(99),2);
  assert.ok(wheelZoomR07(1,-100)>1);assert.ok(wheelZoomR07(1,100)<1);
@@ -34,4 +34,11 @@ test('nameplate collision only moves an overlapping partner above the local name
  const lift=nameplateLift(a,b);assert.equal(lift,18);assert.equal(nameplateLift({...a,top:a.top-lift,bottom:a.bottom-lift},b),0);
  assert.equal(nameplateLift(a,{...b,left:110,right:200}),0);
  assert.equal(nameplateLift(a,{...b,top:60,bottom:78}),0);
+});
+
+test('foreground fade requires meaningful actual traveler overlap',()=>{
+ const person={left:10,right:50,top:10,bottom:90};
+ assert.equal(foregroundOverlap({left:0,right:15,top:0,bottom:100},person),false);
+ assert.equal(foregroundOverlap({left:0,right:35,top:20,bottom:80},person),true);
+ assert.equal(foregroundOverlap({left:60,right:90,top:20,bottom:80},person),false);
 });

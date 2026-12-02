@@ -20,6 +20,12 @@ export function nameplateLift(a,b,pad=4){
   if(a.right+pad<=b.left||b.right+pad<=a.left||a.bottom+pad<=b.top||b.bottom+pad<=a.top)return 0;
   return Math.max(0,a.bottom-b.top+pad);
 }
+export function foregroundOverlap(prop,person,minFraction=.18){
+  const w=Math.max(0,Math.min(prop.right,person.right)-Math.max(prop.left,person.left));
+  const h=Math.max(0,Math.min(prop.bottom,person.bottom)-Math.max(prop.top,person.top));
+  const area=(person.right-person.left)*(person.bottom-person.top);
+  return area>0&&w*h/area>=minFraction;
+}
 // Touch contacts only; a multi-touch sequence can never become a single tap on release.
 // A world-space point stays at the requested normalized viewport position.
 export function anchoredCenterR09(anchor,width,height,zoom){
@@ -853,12 +859,13 @@ export function createGame(readState, options = {}) {
         g.fillStyle(0xd5f5d3,.13).fillEllipse(x,py,42,17);
         g.lineStyle(2,0xcdf6da,.88).lineBetween(x-10,py+9,x-4,py+12).lineBetween(x-4,py+12,x+4,py+12).lineBetween(x+4,py+12,x+10,py+9);
       }
-      if(!this.viewR03&&!this.pairFocus&&(active||(sign&&distance<(calm?105:175))||(!focus&&distance<90))){
+      if(!this.viewR03&&!this.pairFocus&&(active||(sign&&distance<(calm?105:kind==='npc'?135:175))||(!focus&&distance<90))){
         const labelId='rc1-label-'+id;
         const text=active?this.interaction.label:name;
         this.label(labelId,text,x+dx,y*pitch+dy*pitch-lift-size-7-labelLift,active?'#fff9e9':'#e3f3e8',active?13:11);
         const label=this.labels.get(labelId);
         if(!label.rc1Styled){label.setPadding(7,4,7,4).setStroke('#152b28',0);label.rc1Styled=true;}
+        if(kind==='npc'&&!active&&[...this.labels].some(([key,l])=>key.startsWith('traveler-')&&l.visible&&nameplateLift(label.getBounds(),l.getBounds(),3)>0)){label.setVisible(false);return;}
         const w=label.displayWidth,h=label.displayHeight,g=this.markerLabels;g.fillStyle(0x142a32,.22).fillRoundedRect(label.x-w/2+1,label.y-h/2+3,w,h,7);g.fillStyle(active?0x294a4b:0x304b4d,.96).fillRoundedRect(label.x-w/2,label.y-h/2,w,h,7);g.lineStyle(1,active?0xd0eacb:0x9cb9b5,active?.85:.35).strokeRoundedRect(label.x-w/2,label.y-h/2,w,h,7);
       }
     }
@@ -1067,7 +1074,7 @@ export function createGame(readState, options = {}) {
       if(!battle&&!state?.party&&state?.atmosphere){this.drawAtmosphere(state,mode,t,dt);this.drawUmbrellas(actors,state,mode);}
       else {this.land.clearTint();this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;}
       if(mode==='sea'&&me){const leader=actors.find(p=>p.id===state.bond?.leader);if(leader)this.label('boat-label','双人航行 · '+leader.name+' 掌舵',leader.x+11,leader.y*pitch-91,'#ffe5ad',12);}
-      if(!battle&&me)this.applyOcclusion(me,dt);
+      if(!battle&&me)this.applyOcclusion(actors,id,dt);
       this.drawCurtainsR04(state,mode,t);
       this.drawLivingWorld(state,mode,t,dt,!!battle);
       this.pairArms.clear();
@@ -1177,15 +1184,17 @@ export function createGame(readState, options = {}) {
         }
       }
     }
-    applyOcclusion(me,dt){
-      // Only existing solid scenery fades, never interaction markers or combat telegraphs.
-      const v=this.motion.get('traveler-'+me.id)||me;
+    applyOcclusion(actors,ownId,dt){
+      // Fade only scenery in front of a genuinely covered traveler. Markers,
+      // interaction hitboxes and simulation coordinates remain untouched.
+      const travelers=actors.map(a=>({id:a.id,sprite:this.entities.get('traveler-'+a.id)})).filter(a=>a.sprite?.visible).map(a=>({...a,bounds:a.sprite.getBounds()}));
       for(const [key,sprite] of this.entities){
-        if(!sprite.visible||!(/^(cottage|lodge|grove(?:-.*)?|region-obs-\d+|forge|market|inn|interior-\d+)$/.test(key)))continue;
-        if(/(?:^|-)rug(?:-side)?$/.test(sprite.texture.key))continue;
-        const b=sprite.getBounds(),feet=v.y*pitch;
-        const overlap=v.y<sprite.depth&&v.x>b.left-12&&v.x<b.right+12&&feet>b.top+8&&feet-46<b.bottom;
-        const target=overlap?.36:1,prev=this.occlusion.get(key)??1;
+        if(!sprite.visible||!(/^(cottage|lodge|grove(?:-.*)?|park-tree\d+|region-obs-\d+|forge|market|inn|interior-\d+|home44-tree)$/.test(key)))continue;
+        if(sprite.depth<0||/(?:^|-)rug(?:-side)?$/.test(sprite.texture.key))continue;
+        const bounds=sprite.getBounds();
+        const covered=travelers.filter(a=>a.sprite.depth<sprite.depth&&foregroundOverlap(bounds,a.bounds));
+        const target=covered.some(a=>a.id===ownId)?.40:covered.length?.64:1;
+        const prev=this.occlusion.get(key)??1;
         const alpha=this.reducedMotion?target:prev+(target-prev)*(1-Math.exp(-dt*12));
         this.occlusion.set(key,alpha);sprite.setAlpha(alpha);
       }
@@ -1284,7 +1293,7 @@ export function createGame(readState, options = {}) {
       const eco=a.ecology;
       for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
       for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen)this.landmark('eco-wild-'+v.id,v.name,x,y,'observe',{size:25,dx:15,lift:31,badge:true});}
-      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,n.routine!=='rest'&&n.moving&&v.moving&&!reduce?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:n.moving&&v.moving&&!reduce?walkFrame(v.direction,v.stride):directionFrame(v.direction,false,0)});this.landmark('npc-'+n.id,n.name+(n.routineLabel?' · '+n.routineLabel:''),n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});}
+      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,n.routine!=='rest'&&n.moving&&v.moving&&!reduce?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:n.moving&&v.moving&&!reduce?walkFrame(v.direction,v.stride):directionFrame(v.direction,false,0)});this.landmark('npc-'+n.id,n.name,n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});}
       const pet=a.pet;if(pet?.scene===mode){const v=this.smoothed('ambient-pet',pet,dt);const growth=state.world.life?.pet_affection||0,scale=growth>=30?1.12:growth>=10?1:growth>=3?.92:.84;this.shadow(v.x,v.y,27);this.sprite('ambient-pet',this.petAsset58(state,pet.mode==='rest'),v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,0,reduce)});if(pet.mode==='play'){const tx=v.x+26,ty=v.y*pitch-3;this.effects.fillStyle(0x608d7b,.25).fillEllipse(tx,ty+3,12,5);this.effects.fillStyle(0xc7a789,1).fillCircle(tx,ty,5);this.effects.lineStyle(1,0xf8ead3,1).lineBetween(tx-4,ty-2,tx+4,ty+2);}this.label('ambient-pet',`${state.world.life?.pet_name||'小橘'} · ${ {rest:'休息',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       for(const pet of a.pets60||[]){if(pet.scene!==mode)continue;const key='pet60-'+pet.id,v=this.smoothed(key,pet,dt),scale=pet.affection>=30?1.1:pet.affection>=10?1:pet.affection>=3?.92:.85,sleep=pet.mode==='rest'||pet.mode==='sun',suffix=sleep?'-sleep':'',asset='v58-pet-'+pet.accessory+'-'+pet.species+suffix;this.shadow(v.x,v.y,26);if(sleep)this.sprite(key+'-nest','v54-nest-'+pet.nest,v.x,v.y+3,22,{width:48,depth:v.y-3});this.sprite(key,this.textures.exists(asset)?asset:'v54-pet-'+pet.species+suffix,v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,Number(pet.id)||0,reduce)});if(pet.mode==='play')this.sprite(key+'-toy','v58-toy',v.x+24,v.y+4,17,{width:17});this.label(key,`${pet.gift?'♡ ':''}${pet.name} · ${{rest:'休息',sun:'晒太阳',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接',social:'一起玩'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       const spot=a.scenic?.[mode];if(spot){const {x,y,name}=spot;if(mode==='forest'){this.sprite('scenic-fire','campfire39',x,y+5,44,{width:50,depth:y-4});const glow=reduce ? .58 : .58+.09*Math.sin(t*3);this.warmPool(x,y,57,glow+night*.35);if(!reduce)for(let j=0;j<5;j++){const a=(t*.7+j*.21)%1;layer.fillStyle(0xffd697,(1-a)*.75).fillCircle(x+Math.sin(t*2+j)*7,y*pitch-22-a*22,1.2);}}else{this.sprite('scenic-bench','bench',x,y,32,{width:76,depth:y-5});}if(!state.dates57?.active||state.dates57.active.scene!==mode||Math.hypot(state.dates57.active.point[0]-x,state.dates57.active.point[1]-y)>80)this.landmark('scenic',name,x,y,'seat',{size:41,dx:31,sign:true});}

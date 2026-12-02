@@ -2,6 +2,7 @@
 No seeded combat state, damage injection or combat_gate messages.
 """
 import asyncio, json, math, tempfile, time
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 import network58 as net
 import combat
@@ -18,8 +19,40 @@ async def login(ws,mode,token):
 def battle(s):
     return s.get('combat') or {}
 
+class LiveState:
+    """Continuously drain every client; retain only the newest server snapshot."""
+    def __init__(self,ws):
+        self.ws=ws;self.latest=None;self.task=asyncio.create_task(self.receive())
+    async def receive(self):
+        async for raw in self.ws:
+            m=json.loads(raw)
+            if m.get('type')=='state':self.latest=m
+    async def send(self,raw):
+        await self.ws.send(raw)
+    async def wait(self,pred):
+        async with asyncio.timeout(12):
+            while True:
+                if self.task.done():
+                    self.task.result()
+                    raise RuntimeError('state stream ended')
+                if self.latest and pred(self.latest):return self.latest
+                await asyncio.sleep(.02)
+    async def close(self):
+        self.task.cancel()
+        with suppress(asyncio.CancelledError):await self.task
+
+@asynccontextmanager
+async def live_connection(code,mode,token,slot):
+    async with websockets.connect(BASE+code,max_queue=32) as ws:
+        assert await login(ws,mode,token)==slot
+        client=LiveState(ws)
+        try:yield client
+        finally:await client.close()
+
 async def tick(ws,s):
-    return await net.wait(ws,lambda v:v['now']>s['now'])
+    fresh=await ws.wait(lambda v:v['now']>s['now'])
+    assert abs(time.time()-fresh['now'])<3,('stale live snapshot',fresh['now'],time.time())
+    return fresh
 
 async def clear_room(ws,clients,s):
     end=time.monotonic()+80
@@ -72,39 +105,36 @@ async def walk_gate(ws,clients,s,i,expect_transition):
     raise AssertionError(('live gate movement timed out',i,battle(s)))
 
 async def run():
-    async with websockets.connect(BASE+'S-'+'F'*32,max_queue=None) as a:
-        assert await login(a,'solo','a')==0
+    async with live_connection('S-'+'F'*32,'solo','a',0) as a:
         await net.send(a,'combat_start',mode='dungeon',difficulty='casual',route='standard',role='ranger')
-        s=await net.wait(a,lambda v:bool(v.get('combat')))
+        s=await a.wait(lambda v:bool(v.get('combat')))
         assert not battle(s)['adventure']['gateOpen']
         s=await clear_room(a,[a],s)
         s=await walk_gate(a,[a],s,0,True)
         assert battle(s)['adventure']['index']==1 and not battle(s)['adventure']['gateOpen']
         print('PASS real solo first-room clear and automatic gate',flush=True)
-    async with websockets.connect(BASE+'GATEIII',max_queue=None) as a,websockets.connect(BASE+'GATEIII',max_queue=None) as b:
-        assert await login(a,'duo','b')==0
-        assert await login(b,'duo','c')==1
-        await net.wait(a,lambda v:len(v['players'])==2)
+    async with live_connection('GATEIII','duo','b',0) as a,live_connection('GATEIII','duo','c',1) as b:
+        await a.wait(lambda v:len(v['players'])==2)
         await net.send(a,'combat_start',mode='dungeon',difficulty='casual',route='standard')
-        s=await net.wait(a,lambda v:bool(v.get('invite')))
+        s=await a.wait(lambda v:bool(v.get('invite')))
         inv=s['invite']['id']
         await net.send(b,'invite_accept',id=inv)
-        await net.wait(a,lambda v:(v.get('invite') or {}).get('phase')=='ready')
+        await a.wait(lambda v:(v.get('invite') or {}).get('phase')=='ready')
         await net.send(a,'invite_role',id=inv,role='ranger')
         await net.send(b,'invite_role',id=inv,role='ranger')
-        await net.wait(a,lambda v:all(x=='ranger' for x in (v.get('invite') or {}).get('roles',{}).values()) and bool(v.get('invite')))
+        await a.wait(lambda v:all(x=='ranger' for x in (v.get('invite') or {}).get('roles',{}).values()) and bool(v.get('invite')))
         await net.send(a,'invite_ready',id=inv)
         await net.send(b,'invite_ready',id=inv)
-        s=await net.wait(a,lambda v:bool(v.get('combat')))
+        s=await a.wait(lambda v:bool(v.get('combat')))
         s=await clear_room(a,[a,b],s)
         s=await walk_gate(a,[a,b],s,0,False)
         assert battle(s)['adventure']['ready']==[0]
-        until=time.monotonic()+1
-        while time.monotonic()<until:
+        until=s['now']+1
+        while s['now']<until:
             s=await tick(a,s)
-            assert battle(s)['adventure']['index']==0
+            assert battle(s)['adventure']['index']==0 and battle(s)['adventure']['ready']==[0]
         s=await walk_gate(a,[a,b],s,1,True)
-        peer=await net.wait(b,lambda v:(battle(v).get('adventure') or {}).get('index')==1)
+        peer=await b.wait(lambda v:(battle(v).get('adventure') or {}).get('index')==1)
         assert battle(peer)['adventure']['name']==battle(s)['adventure']['name']
         print('PASS real duo first-room clear, first player waits, second arrives, both observe automatic gate',flush=True)
 

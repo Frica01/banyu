@@ -854,3 +854,22 @@ body.hybrid-layout .dialog-shell-r11 .dialog-scroll-r11>h2{font-size:18px;line-h
 body.hybrid-layout .dialog-shell-r11 .dialog-scroll-r11>p.muted{line-height:1.55}
 body.hybrid-layout .dialog-shell-r11 :is(input,select,textarea){border-radius:8px}
 body.hybrid-layout .dialog-header-r11{background:#203a32}
+
+/* Feedback IV: no duplicated visible headings, hierarchy without extra controls.
+   Keep headings accessible to assistive technology and existing aria-labelledby. */
+body.hybrid-layout #lifeDialog .dialog-scroll-r11>#lifeTitle,
+body.hybrid-layout #npcDialog .npc-intro #npcName{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;border:0!important}
+body.hybrid-layout #lifeDialog #lifeHint{margin:0 0 7px;line-height:1.4}
+body.hybrid-layout #npcDialog .dialog-header-r11{background:#e7e8d5;color:#385749;border-color:#a9ba9c}
+body.hybrid-layout #npcDialog .npc-intro{grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:center}
+body.hybrid-layout #npcDialog #npcPortrait{height:83px}
+body.hybrid-layout #npcDialog #npcTitle{display:block;margin-bottom:3px;font-weight:600}
+body.hybrid-layout #npcDialog #npcLine{font-size:13px;line-height:1.6;min-height:0}
+body.hybrid-layout #npcDialog #npcOptions{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+body.hybrid-layout #npcDialog #npcOptions button{min-width:0;white-space:normal;line-height:1.35}
+body.hybrid-layout #npcDialog .npc-farewell{background:transparent;border-color:#b9c5ae;color:#5b7161}
+body.hybrid-layout #npcDialog .npc-quest-action:enabled{background:#52745e;color:#fff8e7;border-color:#52745e}
+body.hybrid-layout #npcDialog #npcQuest:empty{display:none}
+body.hybrid-layout #lifeBody .life-row{gap:6px;margin:7px 0}
+body.hybrid-layout #lifeBody .life-grid{gap:6px;margin:8px 0}
+body.hybrid-layout #lifeBody button[aria-pressed=true]{border-color:#d9bb7c;background:#506e59;color:#fff5d8}
