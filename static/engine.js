@@ -652,7 +652,7 @@ export function rainPoint475(i,t,w,h){
 const furniture = ['flowers', 'bench', 'lamp'];
 // Scenic background textures are not needed on the coast or in the house.
 const remoteLand64=new Set(['rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon'].map(coastalArt));
-const land64=(mode,battle,party,island)=>coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home:'court39',yard60:'v60a3-yard-spring',interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior',town:'rc2-town',forest:'rc2-forest',mountain:'rc2-mountain',cave:'cave41',park:'party34-'+party,sea:'sea32',island:'island33-'+island,dungeon:'ruins',defense:'rampart'}[mode]);
+const land64=(mode,battle,party,island)=>coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home:'court39',coastfarm:'coastfarm-ground',yard60:'v60a3-yard-spring',interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior',town:'rc2-town',forest:'rc2-forest',mountain:'rc2-mountain',cave:'cave41',park:'party34-'+party,sea:'sea32',island:'island33-'+island,dungeon:'ruins',defense:'rampart'}[mode]);
 
 export function createGame(readState, options = {}) {
   const host=globalThis.document?.getElementById('world');
@@ -869,7 +869,7 @@ export function createGame(readState, options = {}) {
         const w=label.displayWidth,h=label.displayHeight,g=this.markerLabels;g.fillStyle(0x142a32,.22).fillRoundedRect(label.x-w/2+1,label.y-h/2+3,w,h,7);g.fillStyle(active?0x294a4b:0x304b4d,.96).fillRoundedRect(label.x-w/2,label.y-h/2,w,h,7);g.lineStyle(1,active?0xd0eacb:0x9cb9b5,active?.85:.35).strokeRoundedRect(label.x-w/2,label.y-h/2,w,h,7);
       }
     }
-    gateKind(to){return ({home:'home',yard60:'plant',interior:'home',bedroom:'home',kitchen60:'kitchen',town:'town',park:'park',cave:'cave',forest:'trail',mountain:'mountain'})[to]||'flag';}
+    gateKind(to){return ({home:'home',yard60:'plant',coastfarm:'plant',interior:'home',bedroom:'home',kitchen60:'kitchen',town:'town',park:'park',cave:'cave',forest:'trail',mountain:'mountain'})[to]||'flag';}
 
     shadow(x, y, width) {
       const py=y*pitch;
@@ -909,6 +909,7 @@ export function createGame(readState, options = {}) {
     }
 
     ensureLand64(key,ms){
+      if(key==='coastfarm-ground'&&!this.textures.exists(key))this.createCoastFarmArt();
       if(!remoteLand64.has(key)||this.textures.exists(key)){options.onSceneLoading?.(false);return true;}
       this.loadingLandKey64=key;
       this.attemptLand64??={};
@@ -957,7 +958,7 @@ export function createGame(readState, options = {}) {
         this.land.setTexture(!battle?this.landscape474(mode,land):land);
         this.land.clearTint();
         if (battle) this.land.setPosition(500, 293 * pitch).setDisplaySize(1140, 937 * pitch);
-        else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
+        else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60','coastfarm'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
         else this.land.setPosition(600, 277 * pitch).setDisplaySize(1370, 1080 * pitch);
         this.drawGroundDetail(mode);this.breezeTickR04=null;this.breezeR04.clear();this.airR04.clear();
         this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;
@@ -986,7 +987,7 @@ export function createGame(readState, options = {}) {
       this.pairFocus=!battle&&actors.length===2&&(date||socialModes64.slice(1).includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<160;
       const width = camera.width / pixelRatio, height = camera.height / pixelRatio;
       const compact = width < 760;
-      const scenicRegion = !battle && ['forest','mountain','cave'].includes(mode);
+      const scenicRegion = !battle && ['forest','mountain','cave','coastfarm'].includes(mode);
       // Larger, player-following camera in the scenic regions; no change to simulation coordinates.
       let zoom = scenicRegion ? (compact ? Phaser.Math.Clamp(width / 350, .95, 1.35) : Math.max(width / 1000,height / (600*pitch))) : compact ? Phaser.Math.Clamp(width / (battle?440:470), .76, battle?1.13:1.08) :
         mode==='yard60'?Math.min(width/1030,height/470):indoor60(mode) ? Math.min(width / 1010, height / 560) : mode==='town' ? Math.min(width / 1080, height / 600) :
@@ -1034,6 +1035,7 @@ export function createGame(readState, options = {}) {
       else if(mode==='island')this.drawIsland(state,now,t,island);
       else if(['forest','mountain','cave'].includes(mode))this.drawRegion(state,mode,t);
       else if(mode==='yard60')this.drawYard60(state,now,t);
+      else if(mode==='coastfarm')this.drawCoastFarm(state,now,t);
       else this.drawHome(state, now, t, guideGarden);
       if(!battle&&!state?.party&&state?.collections58)this.drawCollection58(state,mode);
       if(!battle&&!state?.party&&state?.navigation){this.drawGates(state,mode,t);if(nav?.point&&me)this.drawNavigation(me,nav,t);}
@@ -1585,6 +1587,81 @@ export function createGame(readState, options = {}) {
       if(!this.reducedMotion&&weather==='clear'&&!night){for(let i=0;i<18;i++){const x=240+(i*137+t*10)%720,y=100+(i*31+t*5)%265;const color=yard.season==='winter'?0xf9f7ed:yard.season==='autumn'?0xd69e65:0xf4c1c9;this.effects.fillStyle(color,.48).fillEllipse(x,y,4,2.4);}}
       this.label('yard-name',({spring:'春日花信',summer:'夏日绿荫',autumn:'秋日暖阳',winter:'冬日静雪'})[yard.season]||'四季小院',600,94,'#fff3d9',15);
     }
+    createCoastFarmArt(){
+      // Original, small cached canvases: no new first-screen requests and no per-frame texture generation.
+      const make=(key,w,h,paint)=>{const texture=this.textures.createCanvas(key,w,h);paint(texture.context,w,h);texture.refresh();};
+      const path=(ctx,d,fill,stroke,width=1)=>{const p=new Path2D(d);if(fill){ctx.fillStyle=fill;ctx.fill(p);}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(p);}};
+      const oval=(ctx,x,y,rx,ry,fill)=>{ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
+      make('coastfarm-ground',1000,432,(ctx)=>{
+        const sea=ctx.createLinearGradient(0,0,1000,432);sea.addColorStop(0,'#86b7ae');sea.addColorStop(1,'#416f77');ctx.fillStyle=sea;ctx.fillRect(0,0,1000,432);
+        path(ctx,'M44 24 Q280 -6 492 19 Q710 1 959 38 L983 329 Q941 397 765 405 Q584 432 427 408 Q224 429 36 377Z','#e2d4a9','#eff1cb',5);
+        const grass=ctx.createLinearGradient(0,0,0,432);grass.addColorStop(0,'#9fb687');grass.addColorStop(.6,'#8ca87b');grass.addColorStop(1,'#789a76');
+        path(ctx,'M60 43 Q280 12 492 37 Q710 20 943 55 L959 322 Q915 375 761 384 Q584 411 427 386 Q224 408 57 360Z',grass);
+        // Deliberate shore and walking corridors; ponds align with authoritative circles.
+        path(ctx,'M500 377 Q490 337 500 286 Q482 247 440 232 Q390 211 264 232 M500 286 Q557 259 675 274 L830 277 M500 286 Q449 301 150 309 M500 234 Q490 170 384 157 Q464 136 550 139 Q685 125 794 192',null,'#d0bf97',24);
+        path(ctx,'M500 377 Q490 337 500 286 Q482 247 440 232 Q390 211 264 232 M500 286 Q557 259 675 274 L830 277 M500 286 Q449 301 150 309 M500 234 Q490 170 384 157 Q464 136 550 139 Q685 125 794 192',null,'#e4d4b1',17);
+        for(const [x,y,rx,ry] of [[550,187,90,64],[775,274,77,55]]){
+          oval(ctx,x,y,rx+8,ry+6,'#698b75');oval(ctx,x,y,rx,ry,'#b9c9ae');oval(ctx,x,y,rx-5,ry-4,'#689a9a');oval(ctx,x,y+8,rx-12,ry-14,'#53868d');
+          for(let i=0;i<8;i++){const a=i*1.37,px=x+Math.cos(a)*(rx-9),py=y+Math.sin(a)*(ry-5);oval(ctx,px,py,6,3,'#a0bc81');if(i%2===0)oval(ctx,px,py-1,2,2,'#e4d1a1');}
+          for(let i=0;i<5;i++){const px=x-30+i*14,py=y-12+i%2*13;path(ctx,'M'+px+' '+py+'q10 -5 20 0',null,'#b4d5c6',1);}
+        }
+        // Stable seeded texture, reeds, clover and scattered stones.
+        let seed=381;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+        for(let i=0;i<410;i++){const x=70+rand()*855,y=56+rand()*289;if(Math.hypot((x-550)/90,(y-187)/64)<1.13||Math.hypot((x-775)/77,(y-274)/55)<1.1)continue;oval(ctx,x,y,1+rand()*3,1, i%7===0?'#e4d1ab':'#78966e');}
+        for(let i=0;i<24;i++){const x=65+i*36,y=52+Math.sin(i*1.6)*8;oval(ctx,x,y,15,7,'#688969');oval(ctx,x-5,y-4,12,9,'#759768');}
+        for(let i=0;i<18;i++){const x=65+i*50,y=361+Math.sin(i)*10;oval(ctx,x,y,11,5,'#b2ad90');}
+      });
+      make('coastfarm-coop',160,132,ctx=>{
+        oval(ctx,81,120,65,9,'#526a53');path(ctx,'M25 52H132V116H25Z','#c5ab80','#776d55',3);
+        for(let y=65;y<115;y+=12)path(ctx,'M28 '+y+'H129',null,'#9d8968',2);
+        path(ctx,'M11 55L78 9L146 55L132 63L78 27L24 63Z','#9b6951','#654f40',3);
+        for(let i=0;i<5;i++)path(ctx,'M'+(78-i*10)+' '+(16+i*7)+'L'+(140-i*10)+' '+(57-i*1.3),null,'#c08a65',2);
+        path(ctx,'M63 117V81Q78 61 95 81V117Z','#5c5546','#e0c197',3);
+        path(ctx,'M63 115L51 130H98L94 115Z','#a88d68','#73604e',2);
+        path(ctx,'M35 76H52V91H35Z','#719a9a','#e0c59c',3);
+        path(ctx,'M108 76H121V91H108Z','#719a9a','#e0c59c',3);
+      });
+      make('coastfarm-lighthouse',88,150,ctx=>{
+        oval(ctx,44,143,34,6,'#526a53');path(ctx,'M24 141L31 51H57L64 141Z','#e2d6b8','#6e827b',3);
+        path(ctx,'M29 75H59L61 95H27Z','#b17c61');
+        path(ctx,'M24 48H64V60H24Z','#777a67','#5c655d',2);
+        path(ctx,'M31 23H57V48H31Z','#8eb8b7','#4d706c',3);path(ctx,'M44 24V47',null,'#4d706c',2);
+        path(ctx,'M23 24L44 6L65 24Z','#9d6954','#645749',2);
+        path(ctx,'M38 140V122Q44 115 50 122V140Z','#655d4a');
+      });
+      make('coastfarm-board',96,91,ctx=>{
+        oval(ctx,48,86,35,5,'#516d55');path(ctx,'M17 40V86H24V40M72 40V86H79V40','#8c7554','#675b48',2);
+        path(ctx,'M9 20H87V64H9Z','#795f47','#514b3b',2);
+        path(ctx,'M14 24H82V60H14Z','#b49a72');
+        path(ctx,'M23 28H50V54H23Z M56 32H76V54H56Z','#e2d2a4');
+        for(let i=0;i<3;i++)path(ctx,'M27 '+(34+i*6)+'H45',null,'#9d8b70',1);
+        path(ctx,'M5 20L48 6L91 20Z','#a47759','#6c5746',2);
+      });
+      for(const kind of ['chicken','duck'])make('coastfarm-'+kind,58,52,ctx=>{
+        const duck=kind==='duck',base=duck?'#c8ad78':'#f2e7cc',shade=duck?'#a88b59':'#d3c6a6';
+        oval(ctx,27,46,21,4,'#567057');
+        if(!duck){path(ctx,'M13 30L5 17L15 21L19 14L25 28Z','#a18a65','#7d7055',1);}
+        oval(ctx,27,32,17,12,base);oval(ctx,25,32,10,7,shade);oval(ctx,39,22,9,10,base);
+        if(!duck)path(ctx,'M34 14L34 7L39 11L44 7L45 15Z','#ad6452');
+        path(ctx,duck?'M46 22L55 24L47 28Z':'M46 21L53 24L46 27Z','#c18d51');oval(ctx,42,20,1.8,1.8,'#3a4740');
+        if(!duck){path(ctx,'M23 42V47M32 42V47M20 47H26M29 47H35',null,'#b78850',2);}
+      });
+      make('coastfarm-fish',56,28,ctx=>{path(ctx,'M10 14Q26 0 43 14Q27 28 10 14L2 5V23Z','#d8b77e','#997c57',1.5);oval(ctx,37,12,2,2,'#465451');path(ctx,'M23 7Q28 14 23 21',null,'#b49564',1.5);});
+    }
+    drawCoastFarm(state,now,t){
+      const f=state.coastfarm;if(!f)return;
+      this.sprite('coastfarm-coop','coastfarm-coop',350,235,132,{width:160});
+      this.sprite('coastfarm-lighthouse','coastfarm-lighthouse',920,205,145,{width:86});
+      this.sprite('coastfarm-board','coastfarm-board',575,405,86,{width:91});
+      for(let i=0;i<2;i++){const phase=this.reducedMotion?0:t*.65+i*2.7;const x=324+i*46+Math.sin(phase)*13,y=277+i*11+Math.cos(phase)*5;this.sprite('farm-chicken-'+i,'coastfarm-chicken',x,y,36,{width:40,flip:Math.cos(phase)<0});}
+      for(let i=0;i<2;i++){const phase=this.reducedMotion?i*2:t*.5+i*2.8;this.sprite('farm-duck-'+i,'coastfarm-duck',650+Math.cos(phase)*37,260+Math.sin(phase)*34,34,{width:40,flip:Math.sin(phase)>0});}
+      for(let i=0;i<3;i++){const phase=this.reducedMotion?i*2:t*.7+i*2;this.sprite('farm-fish-'+i,'coastfarm-fish',875+Math.cos(phase)*35,380+Math.sin(phase)*26,16,{width:30,alpha:.8,flip:Math.sin(phase)>0});}
+      this.sprite('farm-shell','v58-shell',250,430,27,{width:31});
+      for(let i=0;i<4;i++)this.sprite('farm-meadow-'+i,'crop32-herb',468+i*11,211+i%2*14,29,{width:23});
+      for(const q of f.targets){const [x,y]=q.point,v=f.animals[q.id],ready=v?.ready_at&&v.ready_at<=now,found=f.found.includes(q.id);
+       this.landmark(q.id,q.name+(ready?' · 可收获':found?' · 已发现':''),x,y,q.kind==='board'?'flag':q.id==='fish'?'fish':q.kind==='animal'?'plant':'observe',{size:35,sign:true,muted:found});
+      }
+    }
     drawHome(state, now, t, guideGarden) {
       const world = state?.world;
       const h=world?.home44||{},tree=h.tree||{contributors:[],planted_at:null};
@@ -1597,6 +1674,7 @@ export function createGame(readState, options = {}) {
       this.shadow(850, 225, 108);
       this.sprite('cottage', 'cottage', 360, 230, 171 + (world?.decor || 0) * 4);
       this.sprite('lodge', 'lodge', 850, 225, 140);
+      if(state.coastfarm)this.landmark('farm-entrance','海岸牧场 · 新区域',230,340,'plant',{size:45,sign:true});
       this.sprite('merchant',dailyOutfit('warden-alt'),780,260,70);this.landmark('home-merchant','海滨商人',780,260,'market',{size:48,dx:-34,sign:true});
       const [gx, gy] = spots.garden;
       if (guideGarden) this.landmark('garden-guide','共育花圃',gx,gy,'flag',{size:38,dx:-53,sign:true,focus:false});

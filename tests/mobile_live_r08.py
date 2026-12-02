@@ -555,6 +555,25 @@ def run(browser,label,w,h,touch):
         page.wait_for_function("banyuDiagnostics().renderRunning&&banyuDiagnostics().connection.connected&&banyuDiagnostics().zoomAllowed",timeout=60000)
         assert '1/6' in page.locator('#storyOpen').get_attribute('aria-label'),(label,'story progress lost after reconnect')
 
+        # Real connected home district: no fixture or teleport, actual map route and farm panel.
+        page.locator('#worldMap').click();page.locator('#worldChart [aria-label="海岸牧场"]').click();page.locator('#atlasAuto').click()
+        page.wait_for_function("banyuDiagnostics().player?.scene==='coastfarm'&&banyuDiagnostics().zoomAllowed",timeout=60000)
+        page.screenshot(path=str(OUT/f'rebirth-ii-farm-{label}.png'))
+        if not page.locator('#farmOpen').is_visible():page.locator('#moreToggle').click()
+        page.locator('#farmOpen').click();assert page.locator('#farmDialog').is_visible()
+        page.locator('#farmContent [data-farm=chicken]').get_by_role('button',name='自动前往').click()
+        page.wait_for_function("(()=>{const p=banyuDiagnostics().player;return p.scene==='coastfarm'&&Math.hypot(p.x-350,p.y-320)<=55&&document.querySelector('#tapStop').hidden})()",timeout=30000)
+        if not page.locator('#farmOpen').is_visible():page.locator('#moreToggle').click()
+        page.locator('#farmOpen').click()
+        chicken=page.locator('#farmContent [data-farm=chicken]')
+        chicken.get_by_role('button',name='投喂').click()
+        page.wait_for_function("document.querySelector('#farmContent [data-farm=chicken]').textContent.includes('成长中')",timeout=10000)
+        page.screenshot(path=str(OUT/f'rebirth-ii-feed-{label}.png'))
+        page.locator('[data-farm-tab=quests]').click();assert page.locator('#farmContent [data-farm=fisher]').count()==1
+        page.screenshot(path=str(OUT/f'rebirth-ii-quests-{label}.png'))
+        page.locator('#farmDialog .dialog-close-r10 button').click()
+        page.locator('#worldMap').click();page.locator('#worldChart [aria-label="海岸家园"]').click();page.locator('#atlasAuto').click()
+        page.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=60000)
         if touch:
             samples=[]
             for i in range(7):
