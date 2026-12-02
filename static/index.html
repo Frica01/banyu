@@ -25,7 +25,7 @@
       </div>
       <button id="view476" type="button" aria-pressed="false" title="仅隐藏非必要界面，保留移动及退出">观景</button><button id="quiet64" aria-pressed="true">静享：开</button><button id="fullscreen" aria-pressed="false" aria-label="切换全屏">全屏</button>
       <button id="moreToggle" aria-expanded="false" aria-controls="moreActions">更多</button>
-      <div id="moreActions"><button id="returnLobby" type="button">返回首页</button><button id="bikeOpen" aria-haspopup="dialog">骑行</button><button id="farmOpen" type="button" aria-haspopup="dialog">海岸牧场</button><button id="prosperityMore" type="button" aria-haspopup="dialog">家园成长</button><button id="sound" aria-pressed="true">音效</button>
+      <div id="moreActions"><button id="returnLobby" type="button">返回首页</button><button id="bikeOpen" aria-haspopup="dialog">骑行</button><button id="farmOpen" type="button" aria-haspopup="dialog">海岸牧场</button><button id="prosperityMore" type="button" aria-haspopup="dialog">家园成长</button><button id="sound" aria-pressed="true">音效</button><button id="bgmToggle" type="button" aria-pressed="true">背景音乐</button>
       <button id="guideToggle" aria-controls="guide" aria-expanded="false">玩法</button>
       <button id="invite">邀请伙伴</button><button id="wardrobeOpen60" aria-haspopup="dialog">换装</button><button id="pets60Open" aria-haspopup="dialog">小伙伴</button><button id="hearth60Open" aria-haspopup="dialog">日常</button><button id="memory60Open" aria-haspopup="dialog">岁月</button></div><button id="todayR02" type="button" aria-haspopup="dialog">今天</button><button id="storyOpen" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4zM9 7h6M9 11h6"/></svg>任务</button><button id="worldMap" aria-haspopup="dialog">地图 <kbd>M</kbd></button><button id="dateOpen" aria-haspopup="dialog">约会</button><button id="collectionOpen" aria-haspopup="dialog">收藏·相伴</button>
     </header>
@@ -106,7 +106,6 @@
     <section id="companionPanel" class="hud-panel" hidden aria-label="伙伴互动"><div class="companion-head"><strong id="companionName">伙伴</strong><button id="companionClose" aria-label="关闭互动">×</button></div><p id="companionHint"></p><div id="companionChoices"><button data-companion="hand">牵手同行</button><button data-companion="hug">拥抱</button><button data-companion="dance">共舞</button><button data-companion="pat">摸摸头</button><button data-companion="cuddle">温柔依偎</button><button data-companion="goodnight" hidden>晚安拥抱</button></div><button id="companionEnd" hidden>结束互动</button></section>
     <div id="controls">
       <div id="zoomControlsR08" hidden role="group" aria-label="镜头缩放"><button id="zoomMinusR08" type="button" aria-label="缩小镜头">−</button><button id="zoomResetR07" type="button" aria-label="恢复默认镜头缩放">100%</button><button id="zoomPlusR08" type="button" aria-label="放大镜头">＋</button></div>
-      <button id="tapStop" hidden aria-label="停止自动移动">停止行走</button>
       <div id="joystickZone" aria-label="左侧浮动移动区"><div id="joystick" aria-hidden="true"><div id="stick"></div></div></div>
       <p id="keyboardHint">W A S D 移动</p>
       <div id="aimPad" hidden aria-label="攻击瞄准摇杆"><div id="aimStick"></div><span>瞄准</span></div><div class="skills">
@@ -118,7 +117,7 @@
         <button data-act="dash" hidden><img class="ability-icon" alt=""><span class="ability-name">闪避</span><span class="ability-meta">位移 <kbd>空格</kbd></span><span class="ability-cooldown" hidden></span></button>
         <label id="towerPicker" hidden>防御设施 <select id="towerKind" aria-label="防御塔类型"><option value="arrow">箭塔 · 2</option><option value="cannon">炮塔 · 3</option><option value="frost">冰霜塔 · 2</option><option value="life">生命塔 · 2</option></select></label><button id="build" hidden>建塔 <small>2 物资</small></button><button id="sellTower" hidden>回收塔</button>
         <button id="upgradeTower" hidden>升级塔 <small>2 物资</small></button>
-        <button id="partyBrake" hidden>刹车 <kbd>B</kbd></button><button id="partyDiscard" hidden>丢弃食材</button><button id="companionToggle" hidden aria-expanded="false">伙伴 <kbd>H</kbd></button><button id="interact">交互 <kbd>E</kbd></button>
+        <button id="partyBrake" hidden>刹车 <kbd>B</kbd></button><button id="partyDiscard" hidden>丢弃食材</button><button id="companionToggle" hidden aria-expanded="false">伙伴 <kbd>H</kbd></button><button id="interact">交互 <kbd>E</kbd></button><button id="tapStop" type="button" hidden aria-label="停止自动移动，保留导航目标">停止行走</button>
       </div>
     </div>
   </main>

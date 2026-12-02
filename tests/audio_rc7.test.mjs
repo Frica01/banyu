@@ -15,3 +15,10 @@ for(const [scene,phase,weather,key] of [['forest','night','clear','night'],['mou
 run('document.hidden=true;updateAmbientAudio()');assert.equal(run('ambientTrack'),null);assert.equal(run('ambientFades.size'),0);assert.ok(ctx.clips.every(c=>c.paused));
 run('document.hidden=false;updateAmbientAudio()');await flush();assert.equal(run('ambientKey'),'coast');run('state.combat={};updateAmbientAudio()');assert.equal(run('ambientTrack'),null);assert.ok(ctx.clips.every(c=>c.paused));
 run('state.combat=null;updateAmbientAudio()');await flush();run('sound=false;updateAmbientAudio()');assert.ok(ctx.clips.every(c=>c.paused));console.log('PASS ambient routing, autoplay rejection, gesture retry, no snapshot retry storm, hidden/combat/mute stop and fade cleanup');
+
+// The original score is real PCM, finite and quiet at the repeat seam.
+const musicCode=source.slice(source.indexOf('function buildBgmBuffer('),source.indexOf('function stopMusic('));
+const musicCtx=vm.createContext({Float32Array,Math});
+vm.runInContext(musicCode,musicCtx);
+const pcm=vm.runInContext("buildBgmBuffer({createBuffer(c,n,r){const samples=new Float32Array(n);return {duration:n/r,getChannelData:()=>samples}}})",musicCtx);
+assert.ok(pcm.duration>40&&pcm.duration<50);const samples=pcm.getChannelData(0);let peak=0,energy=0;for(const v of samples){assert.ok(Number.isFinite(v));peak=Math.max(peak,Math.abs(v));energy+=v*v;}assert.ok(peak>.5&&peak<=.83&&energy/samples.length>.0001);assert.equal(samples[0],0);assert.equal(samples.at(-1),0);console.log('PASS original island theme PCM, audible signal and loop seam');
