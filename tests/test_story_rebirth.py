@@ -48,3 +48,8 @@ class StoryRebirthTests(unittest.TestCase):
         self.assertFalse(result['ready'])
         self.assertEqual(result['done'],0)
         self.assertEqual(before,json.dumps(self.w,sort_keys=True))
+
+    def test_caught_fish_remains_a_story_fact_after_sale(self):
+        self.assertTrue(self.claim('arrival'))
+        self.w['life']={'fish':0};self.w['collection58']={'owned':{'lakefish':{'at':120,'by':0}}}
+        self.assertTrue(self.claim('fish'))

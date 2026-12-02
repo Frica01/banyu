@@ -60,6 +60,11 @@ def run(browser):
         join(a,'海边散步的旅人甲');assert sa['slot']==0
         join(b,'一起看风景的旅人乙');assert sb['slot']==1
         wait(a,lambda:len(players(sa))==len(players(sb))==2,'both clients must see both players')
+        assert a.locator('#storyTrackAction').inner_text()=='记录'
+        a.locator('#storyTrackAction').click()
+        wait(a,lambda:(sa['latest'] or {}).get('story_rebirth',{}).get('done')==1 and (sb['latest'] or {}).get('story_rebirth',{}).get('done')==1,'shared story progress not replicated')
+        assert (sa['latest'] or {})['world']['coins']==3
+        a.screenshot(path=str(OUT/'rebirth-final-shared-a.png'));b.screenshot(path=str(OUT/'rebirth-final-shared-b.png'))
         for page in (a,b):
             page.wait_for_function("window.banyuNameplates?.().length===2",timeout=30000)
             plates=page.evaluate('banyuNameplates()')

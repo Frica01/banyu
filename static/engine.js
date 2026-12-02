@@ -1609,6 +1609,41 @@ export function createGame(readState, options = {}) {
        else{for(let i=0;i<7;i++){const px=x-rad*.65+i*rad*.22,py=y+Math.sin(i)*6;path('M'+px+' '+py+'q-4 -28 5 -58',null,'#3e6850',5);for(let b=0;b<3;b++)path('M'+(px+2)+' '+(py-16-b*13)+'l'+(i%2?16:-16)+' -7',null,'#a9c58c',3);}}
       }
       for(let i=0;i<18;i++){const x=75+i*50,y=55+Math.sin(i*1.3)*9;oval(x,y,18,8,'#66896b');}
+      // FINAL: atmospheric detail is baked into the same ground texture, not new live sprites.
+      // Keep solid silhouettes inside existing obstacle footprints or outside walking bounds;
+      // all interior meadow marks, paving and sand ripples are low, passable details.
+      const tree=(x,y,h,w,tone)=>{
+        oval(x+5,y+2,w*.64,7,'#36594c55');
+        path('M'+(x-2)+' '+y+'L'+(x-4)+' '+(y-h*.7)+'L'+(x+3)+' '+(y-h*.7)+'L'+(x+4)+' '+y+'Z','#6b7453');
+        const colors=tone?['#426c59','#5b8466','#8da77b']:['#385c50','#557861','#77956a'];
+        for(let i=0;i<5;i++){const a=i*2.4;oval(x+Math.cos(a)*w*.28,y-h*.62+Math.sin(a)*h*.16,w*.43,h*.23,colors[i%3]);}
+        oval(x-w*.14,y-h*.77,w*.25,h*.12,'#a5b88a77');
+      };
+      // Soft ground variation and wild grass tufts break up the uniform green.
+      for(let i=0;i<95;i++){
+        const x=62+rand()*890,y=66+rand()*310;
+        const rr=8+rand()*22;oval(x,y,rr,rr*.28,i%3===0?'#c2bd8a32':'#557d6240');
+        if(i%4===0){for(let k=0;k<4;k++){const px=x+k*3-5;path('M'+px+' '+y+'q'+(k-2)*2+' -5 '+(k-1)+' -10',null,'#52765b99',1);}}
+      }
+      if(!bay){
+       // A layered grove beyond the upper walkable edge, with depth and varied silhouettes.
+       for(let i=0;i<24;i++){const x=45+i*40,y=77+Math.sin(i*.85)*10;tree(x,y,38+rand()*37,22+rand()*17,i%2);}
+       if(!ruins){
+        for(const [wx,wy,rad] of obstacles){const x=wx-100,y=wy*.72;for(let i=0;i<10;i++){const px=x-rad*.67+i*rad*.15,py=y+Math.sin(i*2)*5,h=52+rand()*40;path('M'+px+' '+py+'q-5 -'+(h*.58)+' 2 -'+h,null,i%2?'#526e4e':'#39644f',4);for(let k=1;k<5;k++){const yy=py-h*k/5;path('M'+px+' '+yy+'l'+(i%2?13:-13)+' -5',null,'#88aa79',2);}}}
+       }else{
+        // Worn flagstones and carved stone remains; standing pieces occupy collision circles.
+        for(let i=0;i<21;i++){const x=170+i*31,y=355-55*Math.sin(i*.21);path('M'+x+' '+y+'l13 -7 23 4 2 8 -29 3Z','#b5b9a2','#859285',1);}
+        for(const [wx,wy,rad] of obstacles){const x=wx-100,y=wy*.72;for(let i=0;i<3;i++){const px=x-18+i*18,h=32+i%2*19;path('M'+(px-8)+' '+y+'v-'+h+'l5 -4 12 3v'+(h+1)+'Z','#929e95','#566f66',2);path('M'+(px-5)+' '+(y-h+11)+'h13',null,'#c0c2a9',2);oval(px,y+1,10,4,'#536e5b55');}}
+       }
+      }else{
+       // Transparent surf, tide lines, weathered sand, reeds and coastal stones.
+       for(let k=0;k<4;k++)path('M34 '+(381+k*8)+'Q208 '+(422+k*8)+' 420 '+(407+k*7)+'T785 '+(406+k*6)+'Q910 '+(396+k*6)+' 978 '+(351+k*8),null,k%2?'#b8dbcb66':'#dbe8cd99',1.8);
+       for(let i=0;i<28;i++){const x=55+i*32,y=376+Math.sin(i*.6)*9;oval(x,y,8+rand()*7,3+rand()*2,'#8e9c8b');oval(x-2,y-1,5,2,'#c4c4a8');}
+       for(let i=0;i<16;i++){const a=i*.7,x=580+Math.cos(a)*64,y=237+Math.sin(a)*43;path('M'+x+' '+y+'q-3 -9 0 -14M'+(x+3)+' '+y+'q4 -10 2 -15',null,'#657e56',1.5);}
+       for(let i=0;i<13;i++)tree(65+i*67,77+Math.sin(i)*8,29+rand()*24,19+rand()*13,i%2);
+      }
+      // Near-entry ground details stay in the first mobile camera viewport.
+      for(let i=0;i<18;i++){const x=120+rand()*230,y=306+rand()*64;oval(x,y,5+rand()*6,2,'#c2bba17a');if(i%3===0)path('M'+x+' '+y+'q-4 -5 -3 -10M'+x+' '+y+'q4 -7 5 -11',null,bay?'#7a9369':'#557d5b',1.4);}
       tex.refresh();
       // Tiny reusable sprites for wildlife and treasure, allocated only on first entry.
       const make=(id,w,h,draw)=>{if(this.textures.exists(id))return;const v=this.textures.createCanvas(id,w,h);draw(v.context);v.refresh();};
@@ -1616,6 +1651,22 @@ export function createGame(readState, options = {}) {
       make('wild-moth',54,42,g=>{g.fillStyle='#b7cbd1';for(const x of [15,39]){g.beginPath();g.ellipse(x,17,13,11,x<27?-.6:.6,0,7);g.fill();}g.fillStyle='#e7ddae';g.fillRect(25,10,4,22);});
       make('wild-bird',62,42,g=>{g.fillStyle='#548fa5';g.beginPath();g.ellipse(28,25,17,10,-.2,0,7);g.fill();g.beginPath();g.arc(44,17,9,0,7);g.fill();g.fillStyle='#d5ae75';g.beginPath();g.moveTo(51,17);g.lineTo(61,20);g.lineTo(51,24);g.fill();g.fillStyle='#e0c6a0';g.beginPath();g.ellipse(29,29,9,5,0,0,7);g.fill();});
       make('wild-chest',68,48,g=>{g.fillStyle='#6b5c48';g.fillRect(5,19,58,25);g.fillStyle='#b79765';g.beginPath();g.roundRect(5,5,58,24,8);g.fill();g.fillStyle='#ded0a1';g.fillRect(29,22,10,12);g.strokeStyle='#806e52';g.lineWidth=3;g.strokeRect(5,19,58,25);});
+      make('wild-pavilion',142,116,g=>{
+       const p=(d,fill,stroke)=>{const s=new Path2D(d);g.fillStyle=fill;g.fill(s);if(stroke){g.strokeStyle=stroke;g.lineWidth=2;g.lineJoin='round';g.stroke(s);}};
+       p('M12 98L118 98L136 111L27 115Z','#919780','#586c5d');
+       for(const x of [29,103])p('M'+x+' 47h9v52h-9Z','#8d765b','#5d5948');
+       p('M7 49L39 21L69 5L104 23L135 49L112 54L70 30L29 54Z','#4f675c','#3b5047');
+       p('M16 47L70 18L125 47L111 47L70 31L31 48Z','#768873');
+       p('M62 40h14v9H62Z','#c7ac70');p('M67 49h4v13h-4Z','#bca56e');p('M61 62h16l-4 9H65Z','#c3ac73','#887d56');
+       p('M25 97h85v6H25Z','#b3a687','#6f7663');
+      });
+      make('wild-arch',144,126,g=>{
+       const p=(d,fill,stroke)=>{const s=new Path2D(d);g.fillStyle=fill;g.fill(s);if(stroke){g.strokeStyle=stroke;g.lineWidth=2;g.lineJoin='round';g.stroke(s);}};
+       p('M10 117L18 61L32 28L57 12L94 16L121 43L136 115L106 120L97 75L84 55L67 52L50 66L39 118Z','#80968e','#506d68');
+       p('M18 61L32 28L57 12L94 16L115 36L98 35L68 29L44 43L34 66Z','#b4b5a0','#73877b');
+       p('M11 116L19 84L30 80L24 112L39 118Z','#667e76');p('M102 82L118 61L129 101L135 115L106 120Z','#6c857c');
+       p('M38 35L57 27L84 29L94 38L77 42L54 44Z','#7d9a73');
+      });
       make('wild-stone',72,74,g=>{g.fillStyle='#a0aaa0';g.beginPath();g.moveTo(12,67);g.lineTo(19,12);g.lineTo(52,5);g.lineTo(62,67);g.closePath();g.fill();g.strokeStyle='#d4cfaf';g.lineWidth=3;for(let i=0;i<4;i++){g.beginPath();g.moveTo(27,23+i*10);g.lineTo(46,23+i*10);g.stroke();}});
     }
     drawWildJourney(state,mode,t){
@@ -1623,7 +1674,7 @@ export function createGame(readState, options = {}) {
       const assets={bamboo_deer:'wild-deer',ruins_moth:'wild-moth',bay_kingfisher:'wild-bird'};
       for(const q of f.targets){if(q.scene!==mode||!q.visible)continue;const [x,y]=q.point,phase=this.reducedMotion?0:Math.sin(t*.8);
         if(q.kind==='animal')this.sprite(q.id,assets[q.id],x+phase*9,y+phase*3,q.id==='bamboo_deer'?54:29,{width:q.id==='bamboo_deer'?63:37});
-        else this.sprite(q.id,q.kind==='treasure'?'wild-chest':'wild-stone',x,y,q.kind==='treasure'?42:64,{width:q.kind==='treasure'?58:54,alpha:q.found?.65:1});
+        else {const special=q.id==='bamboo_bell'?'wild-pavilion':q.id==='bay_arch'?'wild-arch':null;this.sprite(q.id,special||(q.kind==='treasure'?'wild-chest':'wild-stone'),x,y,special?94:q.kind==='treasure'?42:64,{width:special?118:q.kind==='treasure'?58:54,alpha:q.found?.78:1});}
         this.landmark(q.id,q.name+(q.found?' · 已发现':''),x,y,q.kind==='treasure'?'flag':q.kind==='animal'?'observe':'trail',{size:33,sign:true,muted:q.found});
       }
       const event=f.event;if(event?.scene===mode&&!event.claimed){const [x,y]=event.point;this.landmark('wild-event-'+event.id,event.name,x,y,'flag',{size:43,sign:true});if(event.id==='merchant')this.sprite('wild-merchant',dailyOutfit('mystic-alt'),x,y,64);}
