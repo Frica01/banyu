@@ -979,7 +979,7 @@ export function createGame(readState, options = {}) {
 
   return new Phaser.Game({type: rendererType, antialias: true, roundPixels: false, parent: 'world', transparent: true,
     input: {keyboard: false, mouse: false, touch: false}, audio: {noAudio: true},
-    scale: {mode: Phaser.Scale.NONE, width: Math.round(window.innerWidth * pixelRatio),
-      height: Math.round(window.innerHeight * pixelRatio)},
+    scale: {mode: Phaser.Scale.NONE, width: Math.round((globalThis.document?.getElementById('world')?.clientWidth||window.innerWidth) * pixelRatio),
+      height: Math.round((globalThis.document?.getElementById('world')?.clientHeight||window.innerHeight) * pixelRatio)},
     scene: [Isle], banner: false});
 }
