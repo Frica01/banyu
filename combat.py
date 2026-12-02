@@ -2,6 +2,7 @@
 import math
 import heapq
 import adventure
+import life
 import random
 
 GEAR_CAP = 5
@@ -92,7 +93,8 @@ def buff(a,name,t,duration): a['buffs'][name]=t+duration
 def active(a,name,t): return a.get('buffs',{}).get(name,0)>t
 
 def start(r,mode,t,roles=None,difficulty=None,route=None):
-    if mode not in ('dungeon','defense') or any(p.get('scene','home')!='home' for p in r['players'].values()) or len(r['players'])!=2 or r.get('combat') or r.get('activity') or r.get('race'): return False
+    if mode not in ('dungeon','defense') or any(p.get('scene','home')!='home' for p in r['players'].values()) or len(r['players'])!=life.required_players(r) or r.get('combat') or r.get('activity') or r.get('race'): return False
+    solo=life.solo(r)
     actors={}
     for player in r['players'].values():
         slot=player['id'];role=(roles or {}).get(str(slot),'vanguard' if slot==0 else 'support')
@@ -102,10 +104,13 @@ def start(r,mode,t,roles=None,difficulty=None,route=None):
         if meal=='hearty':bonus['hp']+=12
         elif meal=='fresh':bonus['attack']+=3
         hp=ROLES[role]['hp']+bonus['hp']
+        if solo:hp=round(hp*1.25)
         actors[str(slot)]={'id':slot,'role':role,'x':320+slot*120,'y':440,'hp':hp,'max':hp,'dx':0,'dy':0,'input':t,'attack':0,**dict.fromkeys(COOLDOWNS,0),'shield':0,'dir':[0,-1],'gear':gear_level(r['world'],slot),'buffs':{},'barrier':0,'dashUntil':0,'dashDir':[0,0],'hold':False,'aim':None,'locked':None,'regenAt':0,'online':True,'bonus':bonus}
     r['world'].get('life',{}).pop('next_meal',None)
     r['bond']=None
     r['combat']={'mode':mode,'phase':'playing','wave':0,'enemies':[],'shots':[],'fx':[],'base':100,'towers':[],'supply':6,'end':t+180,'last':t,'next':t,'actors':actors,'shotSeq':0,'obstacles':[dict(o) for o in PILLARS] if mode=='dungeon' else [],'started':t,'stats':{k:dict(damage=0,healing=0,taken=0,absorbed=0,kills=0) for k in actors}}
+    r['combat']['solo']=solo
+    if solo:r['combat']['end']+=60;r['combat']['supply']=8
     if mode=='dungeon' and isinstance(difficulty,str) and difficulty in adventure.DIFFICULTIES:
         g=r['combat'];variant=random.randrange(len(adventure.ROUTES)) if route=='random' else 0;g['adventure']={'difficulty':difficulty,'layout':random.randrange(3),'variant':variant,'route':[name for name,_ in adventure.ROUTES[variant]]};g['end']=t+(540 if difficulty=='casual' else 420);g['combos']=0;adventure.enter(g,0,t)
     return True
@@ -115,7 +120,7 @@ def hit(g,e,damage,t,source=None):
     actor=g.get('actors',{}).get(str(source))
     # Only actual hits in an expedition can create or consume a link.
     linked=False
-    if g.get('adventure') and actor and actor['hp']>0 and damage>0 and t>=e.get('linkCooldown',0):
+    if g.get('adventure') and not g.get('solo') and actor and actor['hp']>0 and damage>0 and t>=e.get('linkCooldown',0):
         mark=e.get('link')
         if mark and mark['until']>t and mark['slot']!=source:
             linked=True;damage*=1.25;e.pop('link',None);e['linkCooldown']=t+2.5;g['combos']=g.get('combos',0)+1
@@ -140,12 +145,13 @@ def update_sigils(g,e,t):
     if not e.get('sigilsDone') and e['hp']<=e['max']*.75:
         e['sigilsDone']=True;casual=g['adventure']['difficulty']=='casual'
         ward=g['sigils']={'boss':e['id'],'until':t+(16 if casual else 12),'pads':[{'x':340,'y':470,'radius':50},{'x':660,'y':470,'radius':50}],'ready':[]}
+        if g.get('solo'):ward['pads']=[{'x':500,'y':470,'radius':50}]
         # Existing attacks are canceled during the puzzle so players can move safely.
         e['cast']=None;g['shots']=[s for s in g['shots'] if not s['enemy']]
     if not ward or ward['boss']!=e['id']:return
     actors=[a for a in g['actors'].values() if a['hp']>0]
     ready=ward['ready']=[[a['id'] for a in actors if distance(a,p)<=p['radius']] for p in ward['pads']]
-    if t<ward['until'] and any(i!=j for i in ready[0] for j in ready[1]):
+    if t<ward['until'] and (bool(ready[0]) if g.get('solo') else any(i!=j for i in ready[0] for j in ready[1])):
         g.pop('sigils');e['next']=t+2;e['slowUntil']=t+3;fx(g,'link',e,t,1,radius=90)
         g['wardsBroken']=g.get('wardsBroken',0)+1
     elif t>=ward['until']:
@@ -155,6 +161,7 @@ def update_sigils(g,e,t):
 
 def hurt(g,a,damage,t):
     if a['hp']<=0 or t<a['shield']:return
+    if g.get('solo'):damage*=.8
     if active(a,'guard',t):damage*=.7
     absorbed=min(a.get('barrier',0),damage);a['barrier']-=absorbed;stat(g,a.get('id'),'absorbed',absorbed);damage=round(damage-absorbed)
     if damage:
@@ -378,8 +385,9 @@ def step(r,t):
     if not g.get('adventure') and not g['enemies'] and t>=g['next'] and g['wave']<3:
         g['wave']+=1;w=g['wave']
         if w>1 and g['mode']=='defense':g['supply']+=2
-        for i in range(3+w if g['mode']=='defense' else 2+w):
+        for i in range(max(2,(3+w if g['mode']=='defense' else 2+w)-(2 if g.get('solo') else 0))):
             boss=w==3 and i==0;hp=230 if boss else 30+w*8
+            if g.get('solo'):hp=round(hp*.75)
             g['enemies'].append({'id':f'{w}-{i}','x':180+i*125,'y':110+(i%2)*35,'hp':hp,'max':hp,'boss':boss,'next':t+1,'breed':'boss' if boss else ('runner','guard','caster')[i%3],'cast':None})
         g['next']=t+2
     for a in g['actors'].values():
