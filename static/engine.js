@@ -945,7 +945,7 @@ export function createGame(readState, options = {}) {
       const startedR05=performance.now();const land=land64(mode,battle,partyMode,island);if(battle&&!this.ensureBattleR14(ms)){this.perfR05?.reset();return;}if(!this.ensureLand64(land,ms)){this.perfR05?.reset();return;}
       if (sceneKey !== this.sceneKey) {
         switched=true;if(this.perfCountsR05)this.perfCountsR05.sceneChanges++;
-        if(this.sceneKey&&!(this.reduceQueryR14?.matches??false)){const transition={interior:[520,105,77,51],forest:[580,36,63,44],mountain:[540,72,85,87],cave:[720,19,29,43],sea:[650,38,91,104],island:[620,46,92,91],town:[510,92,85,62],park:[480,74,102,79]}[mode]||[340,23,40,38];this.cameras.main.resetFX();this.cameras.main.fadeIn(...transition);}
+        if(this.sceneKey&&!(this.reduceQueryR14?.matches??false)){const transition={interior:[520,105,77,51],forest:[580,36,63,44],mountain:[540,72,85,87],cave:[720,19,29,43],sea:[650,38,91,104],island:[620,46,92,91],town:[510,92,85,62],park:[480,74,102,79]}[mode]||[340,23,40,38];this.cameras.main.resetFX();if(tapMode)transition[0]=Math.min(transition[0],280);this.cameras.main.fadeIn(...transition);}
         this.sceneKey=sceneKey;
         this.mode = mode;
         for(const item of this.entities.values())item.destroy();for(const item of this.labels.values())item.destroy();
@@ -1096,6 +1096,8 @@ export function createGame(readState, options = {}) {
         this.perfCountsR05.idleReclaimed+=sweepIdleR14(this.labels,ms);
       }
       this.perfR05?.record(ms,performance.now()-startedR05);
+      // The destination is now drawn with its camera, not merely received over WS.
+      options.onScenePresented?.(mode);
     }
 
     drawPairContact(actors,a,b,social,phase){

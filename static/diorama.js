@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-mobile-feedback-detail';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-mobile-feedback-flow';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -74,12 +74,12 @@ function closeDialogs(){for(const d of all('dialog[open]'))d.close();}
 function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
-  resetInput();closeDialogs();setView476(false);setZoomR07(1);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
+  resetInput();closeDialogs();clearArrival();notice('');setView476(false);setZoomR07(1);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
   retryCount=0;document.body.classList.remove('solo-play','more-open','battle-mobile');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
 let viewZoomR07=1,viewAnchorR09=null,pinchAnchorR09=null;const pinchR07=createPinchR07();let touchSceneR07=null,gestureBaseR07=1,sceneDragMobile=null,scenePressMobile=null,lastTapMobile=null;
-let navGoal=null, arrivalTimer, mapSignature="", routeCache=null, navMemo=null;
+let navGoal=null, arrivalTimer, pendingArrival=null, mapSignature="", routeCache=null, navMemo=null;
 let heard = new Set();
 
 const now = () => state ? state.now + (performance.now() - stateAt) / 1000 : Date.now() / 1000;
@@ -100,7 +100,7 @@ function ensureGame64(){
  const host=$('#world'),loading=$('#assetLoading64'),wasHidden=host.hidden;host.hidden=false;
  if(game){if(gameReady64&&wasHidden&&game.loop&&!game.loop.running&&host.dataset.renderer!=='three')game.loop.wake();loading.hidden=gameReady64;if(wasHidden&&gameReady64&&host.clientWidth&&host.clientHeight){const scene=game.scene.getScenes(true)[0];scene?.scale?.refresh();window.dispatchEvent(new Event('resize'));}return game;}
  loading.hidden=false;
- game=createGame(readRenderState,{quality:typeof baseQuality476==='function'?baseQuality476():'balanced',renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;if(host.hidden)game?.loop?.sleep();},onSceneLoading:(value,failed=false)=>{if(sceneLoading64===value&&sceneLoadingFailed64===failed)return;const changed=sceneLoading64!==value;sceneLoading64=value;sceneLoadingFailed64=failed;$('#sceneLoading64').hidden=!value;$('#sceneLoading64 p').textContent=failed?'暂时无法加载地图，请重试或返回首页。':'正在准备下一处风景…';$('#sceneLoadingRetry64').hidden=!failed;if(value&&changed)resetInput();}});
+ game=createGame(readRenderState,{quality:typeof baseQuality476==='function'?baseQuality476():'balanced',renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;if(host.hidden)game?.loop?.sleep();},onScenePresented:presentArrival,onSceneLoading:(value,failed=false)=>{if(sceneLoading64===value&&sceneLoadingFailed64===failed)return;const changed=sceneLoading64!==value;sceneLoading64=value;sceneLoadingFailed64=failed;$('#sceneLoading64').hidden=!value;$('#sceneLoading64 p').textContent=failed?'暂时无法加载地图，请重试或返回首页。':'正在准备下一处风景…';$('#sceneLoadingRetry64').hidden=!failed;if(value&&changed)resetInput();}});
  if(typeof setupRenderModes==='function')setupRenderModes(game,readRenderState);return game;
 }
 
@@ -112,8 +112,17 @@ function send(message) {
   try{socket.send(JSON.stringify(message));return true;}catch{return false;}
 }
 
+function clearArrival(){pendingArrival=null;clearTimeout(arrivalTimer);$('#arrivalBanner').hidden=true;}
+function queueArrival(dest){clearArrival();pendingArrival=dest;}
+function presentArrival(mode){
+  if(!pendingArrival||pendingArrival!==mode||!connected||state?.combat)return;
+  const banner=$('#arrivalBanner');banner.dataset.kind=mode;banner.textContent=placeName(mode);banner.hidden=false;
+  pendingArrival=null;clearTimeout(arrivalTimer);arrivalTimer=setTimeout(()=>banner.hidden=true,1500);
+}
 function notice(text) {
   const box = $('#notice');
+  // Repeated snapshots/results must not restart the same visible animation or timer.
+  if(text&&!box.hidden&&box.textContent===text)return;
   clearTimeout(noticeTimer);
   box.textContent = text;
   box.hidden = !text;
@@ -231,10 +240,10 @@ function connect(reconnecting=false) {
       const sceneChanged = state?.party?.id !== message.party?.id || previous?.mode !== message.combat?.mode || previous?.adventure?.index !== message.combat?.adventure?.index || (me()?.scene||'home')!==(message.players.find(p=>p.id===id)?.scene||'home');
       const settled = previous?.phase === 'playing' && message.combat?.returnAt;
       if (sceneChanged || settled) {resetInput();setZoomR07(1);for(const d of all('dialog[open]'))if(d.id!=='inviteDialog')d.close();}
-      if (sceneChanged && message.combat) notice('');
+      if (sceneChanged){clearArrival();notice('');}
       state = message;
       stateAt = performance.now();
-      if(sceneChanged && !message.combat){const banner=$('#arrivalBanner'),dest=me()?.scene||'home';banner.dataset.kind=dest;banner.textContent=placeName(dest);banner.hidden=false;clearTimeout(arrivalTimer);arrivalTimer=setTimeout(()=>banner.hidden=true,1500);}
+      if(sceneChanged&&!message.combat){const dest=me()?.scene||'home';queueArrival(dest);if($('#world').dataset.renderer==='three')presentArrival(dest);}
       const eventLog = message.world.events || [];
       const latest = eventLog.join('\n');
       if (latest !== lastEvent) {
@@ -255,7 +264,7 @@ function connect(reconnecting=false) {
     socket=null;clearTimeout(attemptTimer);joining=false;netTraceR13.closeCode=event.code;
     $('#join').disabled = false;
     connected = false;
-    resetInput();closeDialogs();syncOrientationGate();renderGuide();updateAmbientAudio();
+    resetInput();closeDialogs();clearArrival();notice('');syncOrientationGate();renderGuide();updateAmbientAudio();
     if (event.code === 4001 || event.code === 1008 || rejected) {
       const reason=event.code===4001?'此角色已在另一个窗口登录。':rejectionText||'服务器拒绝连接，请检查房间或访问地址。';
       returnToLobby();$('#error').textContent=reason;
@@ -771,7 +780,7 @@ $('#zoomResetR07').onclick=()=>setZoomR07(1);
 $('#zoomMinusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07-.15);};
 $('#zoomPlusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07+.15);};
 // Read-only build and camera status, without room code, user identity or token.
-window.banyuDiagnostics=()=>({build:'bugfix15',ready:gameReady64,renderRunning:game?.loop?.running??false,connection:{connected,joining,attempts:netTraceR13.attempts,reconnects:netTraceR13.reconnects,closeCode:netTraceR13.closeCode},zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,cameraCenter:(()=>{const p=game?.scene?.getScenes(true)[0]?.cameras?.main?.midPoint;return p?[p.x,p.y]:null;})(),player:(()=>{const p=tapActor();return p?{x:p.x,y:p.y,scene:tapScene()}:null;})(),zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice(),lastTap:lastTapMobile},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
+window.banyuDiagnostics=()=>({build:'bugfix15',ready:gameReady64,renderRunning:game?.loop?.running??false,connection:{connected,joining,attempts:netTraceR13.attempts,reconnects:netTraceR13.reconnects,closeCode:netTraceR13.closeCode},zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,cameraCenter:(()=>{const p=game?.scene?.getScenes(true)[0]?.cameras?.main?.midPoint;return p?[p.x,p.y]:null;})(),player:(()=>{const p=tapActor();return p?{x:p.x,y:p.y,scene:tapScene()}:null;})(),zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice(),lastTap:lastTapMobile},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),arrivalPending:pendingArrival!==null,lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
 // Opt-in, read-only performance summary; do not calculate texture totals in the ordinary input diagnostics.
 // Read-only actual screen hit test; no state mutation or action API.
 window.banyuMobileHit=(x,y)=>{const el=document.elementFromPoint(x,y);if(!el||!sceneEventR08({target:el})||!worldInputR07())return null;const pt=worldPoint({clientX:x,clientY:y}),a=tapActor();if(!pt||!a)return null;const q=tapHit(pt),g=tapGeometry();return {point:[pt.x,pt.y],distance:Math.hypot(pt.x-a.x,pt.y-a.y),target:q?{key:q.key,type:q.type,range:q.range,point:q.point}:null,walkable:!!g&&terrainValid(g,pt.x,pt.y,bikeRouteOffset())};};
@@ -1973,7 +1982,7 @@ document.addEventListener('click',e=>{
 function clearScrollMobile(){scrollDragMobile=null;scrollClickMobile=null;}
 addEventListener('blur',clearScrollMobile);addEventListener('resize',clearScrollMobile);
 document.addEventListener('visibilitychange',clearScrollMobile);
-for(const dialog of all('dialog'))dialog.addEventListener('close',()=>{if(dialog.open)return;if(scrollDragMobile&&dialog.contains(scrollDragMobile.root))clearScrollMobile();if(scrollClickMobile&&dialog.contains(scrollClickMobile.root))scrollClickMobile=null;const el=dialog.querySelector('#mapScrollR09,.dialog-scroll-r11');if(el)el.scrollTop=0;});
+for(const dialog of all('dialog'))dialog.addEventListener('close',()=>{if(dialog.open)return;if(scrollDragMobile&&dialog.contains(scrollDragMobile.root))clearScrollMobile();if(scrollClickMobile&&dialog.contains(scrollClickMobile.root))scrollClickMobile=null;const el=dialog.querySelector('#mapScrollR09,.dialog-scroll-r11');if(el)el.scrollTop=0;if(!blockingDialogR10()){keys.clear();clearTap();updateZoomControlsR08();}});
 for(const d of all('dialog.panel:not(#inviteDialog):not(#mapDialog)')){
  const form=d.querySelector(':scope > form[method=dialog]');if(!form)continue;
  const heading=document.createElement('header');heading.className='dialog-header-r11';

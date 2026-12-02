@@ -69,7 +69,7 @@ def settle_camera(page):
 
 def find_world_hit(page,key=None,kind=None,ground=False):
     settle_camera(page)
-    page.wait_for_function("document.querySelector('#arrivalBanner').hidden",timeout=6000)
+    page.wait_for_function("!banyuDiagnostics().arrivalPending&&document.querySelector('#arrivalBanner').hidden",timeout=12000)
     settle_camera(page)
     # Real canvas point with clearance from visible HUD, not just a hitbox edge.
     return page.evaluate("""({key,kind,ground})=>{
@@ -270,6 +270,8 @@ def run(browser,label,w,h,touch):
             page.wait_for_function("document.querySelector('#modal .dialog-scroll-r11').scrollTop>0",timeout=10000)
             assert close.is_visible()
         close.click();assert not page.locator('#modal').is_visible()
+        page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
+        assert page.locator('#zoomControlsR08').is_visible(),(label,'zoom controls not restored after modal')
         # Check each ordinary modal's geometry without invoking game actions.
         # These are layout probes; the real backpack/map entry above is separate.
         scroll_probes=0
@@ -387,6 +389,8 @@ def run(browser,label,w,h,touch):
             assert page.locator('#lifeDialog .dialog-title-r11').inner_text()==page.locator('#lifeTitle').inner_text(),(label,'stale life title')
             page.screenshot(path=str(OUT/f'mobile-object-{label}.png'))
             page.locator('#lifeDialog .dialog-close-r10 button').click()
+            page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
+            assert page.locator('#zoomControlsR08').is_visible(),(label,'life modal did not restore controls')
             # Prepare NPC test through real map navigation, never mutate game state.
             page.locator('#worldMap').click()
             page.locator('#worldChart [aria-label="神秘森林"]').click()
@@ -400,9 +404,13 @@ def run(browser,label,w,h,touch):
             assert page.locator('#npcDialog .dialog-title-r11').inner_text()==page.locator('#npcName').inner_text(),(label,'stale NPC title')
             page.screenshot(path=str(OUT/f'mobile-npc-{label}.png'))
             page.locator('#npcDialog .dialog-close-r10 button').click()
+            page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
+            assert page.locator('#zoomControlsR08').is_visible(),(label,'NPC modal did not restore controls')
             page.locator('#worldMap').click()
             page.locator('#mapDestinations .map-destination').filter(has_text='海岸家园').get_by_role('button',name='快旅').click()
             page.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=30000)
+            page.wait_for_function("!banyuDiagnostics().arrivalPending&&document.querySelector('#arrivalBanner').hidden",timeout=12000)
+            assert page.evaluate('banyuDiagnostics().zoom===1&&banyuDiagnostics().anchor===null'),(label,'scene change retained camera anchor')
             print('PASS actual ground movement, object and NPC dialogue:',label,flush=True)
         # Verify returning to the real lobby suspends Phaser; rejoining wakes
         # the same loaded game with no battle atlases in the life scene.
