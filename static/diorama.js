@@ -78,7 +78,7 @@ function returnToLobby(){
   retryCount=0;document.body.classList.remove('solo-play','more-open','battle-mobile');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
-let viewZoomR07=1,viewAnchorR09=null,pinchAnchorR09=null;const pinchR07=createPinchR07();let touchSceneR07=null,gestureBaseR07=1,sceneDragMobile=null;
+let viewZoomR07=1,viewAnchorR09=null,pinchAnchorR09=null;const pinchR07=createPinchR07();let touchSceneR07=null,gestureBaseR07=1,sceneDragMobile=null,scenePressMobile=null,lastTapMobile=null;
 let navGoal=null, arrivalTimer, mapSignature="", routeCache=null, navMemo=null;
 let heard = new Set();
 
@@ -436,6 +436,7 @@ function renderStatus() {
   const current=me()?.scene||'home',inside=current==='interior',inTown=current==='town',atSea=current==='sea',onIsland=current==='island';
   document.body.dataset.scene = combat?.mode || current;
   document.body.classList.toggle('battle-mobile',!!combat);
+  if(combat&&hybridControls()&&$('#expeditions').classList.contains('open')){$('#expeditions').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}
   renderAmbient();
   renderCompanion();
   renderAreaPanel(current);
@@ -607,7 +608,7 @@ function stopStick() {
 let aimPointer=null, aimX=0, aimY=0, mouseHeld=false, autoHeld=false, buttonHeld=false, mouseAim=null, attackPointer=null;
 function blockingInvite(){return $('#inviteDialog').open && state?.invite?.kind!=='leave';}
 function blockingDialogR10(){return blockingInvite()||all('dialog[open]').some(d=>d.id!=='inviteDialog');}
-function resetInput() { sceneDragMobile=null;pinchR07.reset();activeTouchesR08.clear();touchSceneR07=null;pinchAnchorR09=null;clearTap(); keys.clear(); stopStick(); const old=aimPointer;aimPointer=null;if(old!==null&&aimPad.hasPointerCapture(old))aimPad.releasePointerCapture(old); aimX=aimY=0; mouseAim=null;mouseHeld=autoHeld=buttonHeld=false; const attackOld=attackPointer;attackPointer=null;const attackEl=$('[data-act="attack"]');if(attackOld!==null&&attackEl.hasPointerCapture(attackOld))attackEl.releasePointerCapture(attackOld); $('#aimStick').style.transform=''; if(state?.combat){send({type:'combat_aim',hold:false});send({type:'combat_move',dx:0,dy:0});} }
+function resetInput() { sceneDragMobile=null;scenePressMobile=null;pinchR07.reset();activeTouchesR08.clear();touchSceneR07=null;pinchAnchorR09=null;clearTap(); keys.clear(); stopStick(); const old=aimPointer;aimPointer=null;if(old!==null&&aimPad.hasPointerCapture(old))aimPad.releasePointerCapture(old); aimX=aimY=0; mouseAim=null;mouseHeld=autoHeld=buttonHeld=false; const attackOld=attackPointer;attackPointer=null;const attackEl=$('[data-act="attack"]');if(attackOld!==null&&attackEl.hasPointerCapture(attackOld))attackEl.releasePointerCapture(attackOld); $('#aimStick').style.transform=''; if(state?.combat){send({type:'combat_aim',hold:false});send({type:'combat_move',dx:0,dy:0});} }
 function aimMessage() {
   const manual=aimPointer!==null || mouseHeld;
   const [ax,ay]=aimPointer!==null?[aimX,aimY/.72]:(mouseAim||[0,0]);
@@ -669,6 +670,21 @@ function tapHit(pt){
   const targets=tapTargets(),sc=game?.scene?.getScenes(true)[0],py=pt.y*.72;
   // Prefer visible, rendered objects, including their raised icon/label, over the ground underneath.
   const hits=[];
+  // Visible object body takes precedence over an adjacent broad sign hotspot.
+  const bodies=[];
+  for(const q of targets){
+    let key=null;
+    if(q.key==='garden44')key=q.point[1]===200?'home44-tree':'home44-bed-'+Math.round((q.point[0]-530)/40);
+    else if(q.type==='npc')key='npc-'+q.key;
+    else if(q.key==='scenic')key=me()?.scene==='forest'?'scenic-fire':'scenic-bench';
+    else if(q.type==='pet60')key=q.key;
+    else if(q.key==='pet'&&q.point[0]===state.atmosphere?.pet?.x)key='ambient-pet';
+    else if(q.key==='furniture')key='interior-'+q.slot;
+    const sprite=key&&sc?.entities?.get(key);if(!sprite?.visible||!sprite.active||sprite.alpha<=0)continue;
+    const b=sprite.getBounds(),pad=5;
+    if(pt.x>=b.x-pad&&pt.x<=b.right+pad&&py>=b.y-pad&&py<=b.bottom+pad)bodies.push([q,Math.hypot((pt.x-b.centerX)/Math.max(8,b.width),(py-b.centerY)/Math.max(8,b.height))]);
+  }
+  if(bodies.length)return bodies.sort((a,b)=>a[1]-b[1])[0][0];
   // An actual resident body or name tag wins over overlapping shop landmarks.
   const people=[];
   for(const q of targets.filter(t=>t.type==='npc')){
@@ -676,7 +692,7 @@ function tapHit(pt){
     if((Math.abs(pt.x-x)<=30&&py>=y-70&&py<=y+10)||(h&&Math.abs(pt.x-h.sx)<=20&&Math.abs(py-h.sy+10)<=23))people.push([q,Math.hypot(pt.x-x,py-y+30)]);
   }
   if(people.length)return people.sort((a,b)=>a[1]-b[1])[0][0];
-  for(const h of sc?.landmarkHits||[]){if(h.muted)continue;const t=targets.find(q=>Math.hypot(q.point[0]-h.x,q.point[1]-h.y)<3);if(!t)continue;const x=h.sx,y=h.sy;if(Math.abs(pt.x-x)<=h.size*.58+7&&py>=y-h.size-8&&py<=y+8)hits.push([t,Math.hypot(pt.x-x,py-(y-h.size*.45))]);}
+  for(const h of sc?.landmarkHits||[]){if(h.muted)continue;const candidates=targets.filter(q=>Math.hypot(q.point[0]-h.x,q.point[1]-h.y)<3);const t=candidates.find(q=>h.id==='npc-'+q.key||h.id.startsWith('memory-')&&q.key==='garden44'||h.id===q.key)||candidates[0];if(!t)continue;const label=sc.labels?.get('rc1-label-'+h.id),marker=sc.entities?.get('rc1-'+h.id);if(label?.visible&&label.active){const b=label.getBounds();if(pt.x>=b.x&&pt.x<=b.right&&py>=b.y&&py<=b.bottom)hits.push([t,1]);}if(!marker?.visible||!marker.active)continue;const x=h.sx,y=h.sy;if(Math.abs(pt.x-x)<=h.size*.58+7&&py>=y-h.size-8&&py<=y+8)hits.push([t,Math.hypot(pt.x-x,py-(y-h.size*.45))]);}
   for(const q of targets){let height=16,w=23;if(q.type==='companion'||q.type==='npc'){height=75;w=27;}else if(q.key==='interior'||q.key==='forge'||q.key==='market'){height=110;w=45;}else if(q.key==='furniture'||q.key==='annexFurniture'){height=82;w=37;}else if(q.type==='pet60'||q.key==='pet'){height=44;w=30;}else if(q.key==='welcome53'){height=40;w=25;}else if(q.key==='garden44'||q.key==='farm'||q.key==='garden'||q.key==='trail'){height=38;w=25;}
     if(Math.abs(pt.x-q.point[0])<=w&&py>=q.point[1]*.72-height&&py<=q.point[1]*.72+12)hits.push([q,Math.hypot(pt.x-q.point[0],py-(q.point[1]*.72-height/2))+9]);}
   return hits.sort((a,b)=>a[1]-b[1])[0]?.[0];
@@ -747,13 +763,13 @@ function setZoomR07(v,point=null,fixed=null){
  else if(next!==viewZoomR07){viewAnchorR09=cameraAnchorR09(point);}
  viewZoomR07=next;updateZoomControlsR08();
 }
-function startPinchR09(){sceneDragMobile=null;pinchAnchorR09=cameraAnchorR09(pinchR07.midpoint);}
+function startPinchR09(){sceneDragMobile=null;scenePressMobile=null;pinchAnchorR09=cameraAnchorR09(pinchR07.midpoint);}
 function applyPinchR09(z){if(z!==null&&canZoomR07()){const point=pinchR07.midpoint;if(point)setZoomR07(z,point,pinchAnchorR09);}}
 $('#zoomResetR07').onclick=()=>setZoomR07(1);
 $('#zoomMinusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07-.15);};
 $('#zoomPlusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07+.15);};
 // Read-only build and camera status, without room code, user identity or token.
-window.banyuDiagnostics=()=>({build:'bugfix15',ready:gameReady64,renderRunning:game?.loop?.running??false,connection:{connected,joining,attempts:netTraceR13.attempts,reconnects:netTraceR13.reconnects,closeCode:netTraceR13.closeCode},zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,cameraCenter:(()=>{const p=game?.scene?.getScenes(true)[0]?.cameras?.main?.midPoint;return p?[p.x,p.y]:null;})(),player:(()=>{const p=tapActor();return p?{x:p.x,y:p.y,scene:tapScene()}:null;})(),zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
+window.banyuDiagnostics=()=>({build:'bugfix15',ready:gameReady64,renderRunning:game?.loop?.running??false,connection:{connected,joining,attempts:netTraceR13.attempts,reconnects:netTraceR13.reconnects,closeCode:netTraceR13.closeCode},zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,cameraCenter:(()=>{const p=game?.scene?.getScenes(true)[0]?.cameras?.main?.midPoint;return p?[p.x,p.y]:null;})(),player:(()=>{const p=tapActor();return p?{x:p.x,y:p.y,scene:tapScene()}:null;})(),zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice(),lastTap:lastTapMobile},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
 // Opt-in, read-only performance summary; do not calculate texture totals in the ordinary input diagnostics.
 // Read-only actual screen hit test; no state mutation or action API.
 window.banyuMobileHit=(x,y)=>{const el=document.elementFromPoint(x,y);if(!el||!sceneEventR08({target:el})||!worldInputR07())return null;const pt=worldPoint({clientX:x,clientY:y}),a=tapActor();if(!pt||!a)return null;const q=tapHit(pt),g=tapGeometry();return {point:[pt.x,pt.y],distance:Math.hypot(pt.x-a.x,pt.y-a.y),target:q?{key:q.key,type:q.type,range:q.range,point:q.point}:null,walkable:!!g&&terrainValid(g,pt.x,pt.y,bikeRouteOffset())};};
@@ -771,10 +787,16 @@ function moveSceneDragMobile(e,key){
  setZoomR07(viewZoomR07,e,d.fixed);
  inputTraceR10.pan=(inputTraceR10.pan||0)+1;
 }
-function touchTapR07(e){
-  const pt=worldPoint(e);if(!pt)return;e.preventDefault();
+function rememberScenePressMobile(e,key){const point=worldPoint(e);scenePressMobile=point?{key,point,target:state?.combat?null:tapHit(point),scene:tapScene(),at:performance.now()}:null;}
+function touchTapR07(e,press=null){
+  const pt=press?.point||worldPoint(e);if(!pt)return;e.preventDefault();
+  if(state?.combat&&(pointer!==null||attackPointer!==null))return;
   if(state?.combat){const actor=tapActor();if(!actor||actor.hp<=0||state.combat.pausedAt||state.combat.phase!=='playing')return;const enemy=state.combat.enemies.filter(v=>v.hp>0&&Math.abs(v.x-pt.x)<42&&pt.y<=v.y+15&&pt.y>=v.y-112).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y-35)-Math.hypot(b.x-pt.x,b.y-pt.y-35))[0];if(enemy){clearTap();send({type:'combat_lock',target:enemy.id});send({type:'combat_attack'});return;}startTap(pt);return;}
-  const target=tapHit(pt);viewAnchorR09=null;updateZoomControlsR08();startTap(pt,target);
+  const picked=press?press.target:tapHit(pt);
+  const target=picked?tapTargets().find(q=>sameTarget(q,picked)):null;
+  lastTapMobile={point:[pt.x,pt.y],target:picked?{key:picked.key,type:picked.type,point:picked.point}:null,valid:!picked||!!target,pressMs:press?Math.round(performance.now()-press.at):null};
+  if(picked&&!target){notice('交互目标已变化，请重新点击');return;}
+  viewAnchorR09=null;updateZoomControlsR08();startTap(pt,target);
 }
 const worldR07=$('#world');
 const pointerTouchR10=typeof window.PointerEvent==='function';
@@ -785,7 +807,7 @@ function sceneEventR08(e){const target=e.target;return !!(target instanceof Elem
 function worldInputR07(){return connected&&!orientationBlocked&&!document.hidden&&!sceneLoading64&&!all('dialog[open]').length;}
 document.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch')inputTraceR10.down++;
-  if(!worldInputR07()){traceDownR11(e,'blocked');return;}
+  if(!worldInputR07()||state?.combat&&(pointer!==null||attackPointer!==null)){traceDownR11(e,'blocked');return;}
   // Only mouse/pen use mouse-button semantics. Some touch implementations
   // report a non-primary button value for the second simultaneous contact.
   if(e.pointerType!=='touch'&&e.button!==0){return;}
@@ -801,7 +823,7 @@ document.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'){touchTapR07(e);return;}
   if(!worldPoint(e)){traceDownR11(e,'no-camera');return;}
   e.preventDefault();
-  if(!pinchR07.active){touchSceneR07=tapScene();beginSceneDragMobile(e,e.pointerId);}
+  if(!pinchR07.active){touchSceneR07=tapScene();rememberScenePressMobile(e,e.pointerId);beginSceneDragMobile(e,e.pointerId);}
   if(pinchR07.down(e.pointerId,e.clientX,e.clientY,viewZoomR07)){
     startPinchR09();clearTap();keys.clear();stopStick();send({type:state?.combat?'combat_move':'move',dx:0,dy:0,autoPortal:false});
   }
@@ -820,10 +842,12 @@ function finishTouchR07(e,cancel=false){
   if(e.pointerType==='touch')inputTraceR10[cancel?'cancel':'up']++;
   const same=touchSceneR07===tapScene();
   const dragged=sceneDragMobile?.key===e.pointerId&&sceneDragMobile.drag;
+  const press=scenePressMobile?.key===e.pointerId?scenePressMobile:null;
+  if(press)scenePressMobile=null;
   const tap=pinchR07.up(e.pointerId,e.clientX,e.clientY,cancel);
   if(sceneDragMobile?.key===e.pointerId)sceneDragMobile=null;
   if(!pinchR07.active){touchSceneR07=null;pinchAnchorR09=null;}
-  if(tap&&!dragged&&same&&worldInputR07())touchTapR07(e);
+  if(tap&&!dragged&&same&&worldInputR07())touchTapR07(e,press);
 }
 document.addEventListener('pointerup',e=>finishTouchR07(e),true);
 document.addEventListener('pointercancel',e=>finishTouchR07(e,true),true);
@@ -833,7 +857,7 @@ const activeTouchesR08=new Set();
 document.addEventListener('touchstart',e=>{
  if(pointerTouchR10||!worldInputR07())return;
  const contacts=[...e.changedTouches].filter(t=>sceneEventR08({target:t.target}));if(!contacts.length)return;
- if(!activeTouchesR08.size){touchSceneR07=tapScene();beginSceneDragMobile(contacts[0],contacts[0].identifier);}
+ if(!activeTouchesR08.size){touchSceneR07=tapScene();rememberScenePressMobile(contacts[0],contacts[0].identifier);beginSceneDragMobile(contacts[0],contacts[0].identifier);}
  for(const t of contacts){
   activeTouchesR08.add(t.identifier);
   if(pinchR07.down(t.identifier,t.clientX,t.clientY,viewZoomR07)){startPinchR09();clearTap();keys.clear();stopStick();send({type:state?.combat?'combat_move':'move',dx:0,dy:0,autoPortal:false});}
@@ -851,9 +875,10 @@ function finishNativeR08(e,cancel){
  for(const t of e.changedTouches){
   if(!activeTouchesR08.delete(t.identifier))continue;
   const dragged=sceneDragMobile?.key===t.identifier&&sceneDragMobile.drag;
+  const press=scenePressMobile?.key===t.identifier?scenePressMobile:null;if(press)scenePressMobile=null;
   const tap=pinchR07.up(t.identifier,t.clientX,t.clientY,cancel);
   if(sceneDragMobile?.key===t.identifier)sceneDragMobile=null;
-  if(tap&&!dragged&&touchSceneR07===tapScene()&&worldInputR07())touchTapR07({clientX:t.clientX,clientY:t.clientY,preventDefault(){}});
+  if(tap&&!dragged&&touchSceneR07===tapScene()&&worldInputR07())touchTapR07({clientX:t.clientX,clientY:t.clientY,preventDefault(){}},press);
  }
  if(!activeTouchesR08.size){pinchR07.reset();touchSceneR07=null;pinchAnchorR09=null;}
  if(e.cancelable)e.preventDefault();
@@ -878,7 +903,8 @@ addEventListener('pointercancel',releaseAttack);
 pad.addEventListener('pointerdown', event => {
   if (!connected || orientationBlocked || document.hidden || sceneLoading64 || pointer !== null || all('dialog[open]').length) return;
   if(!hybridControls())return;
-  clearTap();pointer = event.pointerId;
+  clearTap();if(state?.combat){pinchR07.reset();activeTouchesR08.clear();scenePressMobile=null;sceneDragMobile=null;touchSceneR07=null;}
+  pointer = event.pointerId;
   pad.setPointerCapture(pointer);
   moveStick(event);
 });

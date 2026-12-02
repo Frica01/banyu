@@ -754,3 +754,29 @@ body.hybrid-layout #controls .skills{pointer-events:none}
 body.hybrid-layout #controls .skills :is(button,select,label){pointer-events:auto}
 body.hybrid-layout.battle-mobile #controls{z-index:5}
 body.hybrid-layout.battle-mobile #joystick{touch-action:none;user-select:none;-webkit-user-select:none}
+/* MOBILE IV: battle-only chrome. Keep exit/details, HP, boss, gate and defense
+   resources reachable; life actions return automatically when combat ends. */
+body.hybrid-layout.battle-mobile .topbar :is(#view476,#quiet64,#todayR02,#worldMap,#dateOpen,#collectionOpen){display:none!important}
+body.hybrid-layout.battle-mobile #moreActions>:not(#returnLobby):not(#sound){display:none!important}
+body.hybrid-layout.battle-mobile :is(#expeditions,#ambientStatus,#companionPanel,#navigationStrip,#guide){display:none!important}
+body.hybrid-layout.battle-mobile .topbar #stats{padding:4px 6px;gap:4px}
+body.hybrid-layout.battle-mobile .topbar #stats .stat:not(:first-child){display:none}
+body.hybrid-layout.battle-mobile #battle{width:min(188px,34vw);min-width:0;padding:5px 6px;background:#152b2de8;font-size:11px;z-index:3}
+body.hybrid-layout.battle-mobile #battle h2{font-size:11px;letter-spacing:0;margin:2px 0 4px;line-height:1.25;overflow-wrap:anywhere}
+body.hybrid-layout.battle-mobile #battleDetails{display:block;float:right;position:sticky;top:0;min-height:34px!important;min-width:40px;padding:3px 5px;margin:0 0 3px 4px!important;font-size:11px!important;z-index:1}
+body.hybrid-layout.battle-mobile #battle[data-phase="playing"][data-expanded="false"] :is(#battleRole,#roomRoute,#battleStats,#leave,.party-member small){display:none!important}
+body.hybrid-layout.battle-mobile #battle[data-phase="playing"][data-expanded="false"] #linkStatus:not(.ward-active){display:none!important}
+body.hybrid-layout.battle-mobile[data-scene="defense"] #battle[data-phase="playing"][data-expanded="false"] #battleStats{display:block!important}
+body.hybrid-layout.battle-mobile #battle #partyBars{clear:both;margin:3px 0;gap:2px}
+body.hybrid-layout.battle-mobile #battle .party-member{grid-template-columns:18px minmax(0,1fr);padding:0;column-gap:3px;font-size:10px}
+body.hybrid-layout.battle-mobile #battle .party-member img{width:18px;height:18px}
+body.hybrid-layout.battle-mobile #battle .party-member span{overflow-wrap:anywhere}
+body.hybrid-layout.battle-mobile #battle .party-member progress{height:5px}
+body.hybrid-layout.battle-mobile #battle p{margin:3px 0;font-size:10px;line-height:1.25}
+body.hybrid-layout.battle-mobile #battle #roomGate:not([hidden]),body.hybrid-layout.battle-mobile #battle #leave{min-height:40px;max-width:100%;white-space:normal}
+body.hybrid-layout.battle-mobile #battle[data-expanded="true"]{width:min(250px,42vw);max-width:42vw}
+body.hybrid-layout.battle-mobile #battle[data-phase="won"],body.hybrid-layout.battle-mobile #battle[data-phase="lost"]{max-height:calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 18px)}
+body.hybrid-layout.battle-mobile #battleMap{padding:3px;width:clamp(60px,calc(var(--r08-lh,100dvh) * .22),82px)}
+body.hybrid-layout.battle-mobile #battleMap>div{font-size:9px;line-height:1.1}
+body.hybrid-layout.battle-mobile #radar{margin-top:2px}
+body.hybrid-layout.battle-mobile #messageStack{width:min(180px,30vw);background:none;pointer-events:none}
