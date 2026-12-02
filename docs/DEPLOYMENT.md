@@ -57,4 +57,17 @@ python3 deploy.py
 
 ## Beta 4.7.6 候选版独立验收
 
-先查看 PR #17 最新检查及 `docs/RELEASE-476.md`。不要在生产目录直接 checkout 候选分支；新克隆目录并确认 Compose 项目名、数据卷和端口均与线上隔离。若使用现有存档，仅使用备份副本，不共享生产数据库。正式上线仅使用已经审查并合入的明确提交或标签；记录升级前提交、备份位置及健康检查。GitHub Actions 不会自动部署服务器。保留生产 `.env`，不要从示例覆盖真实配置。
+先查看 PR #17 最新检查及 `docs/RELEASE-476.md`。**新目录并不代表隔离**：`deploy.py` 会探测并替换 `banyu-game`/8000 端口容器及迁移 `banyu-data`。不得用它启动共享 Docker 主机上的预览版。请使用下面独立配置；如需旧存档，只能使用经过验证的独立副本。正式上线仅使用已经审查并合入的明确提交或标签；记录升级前提交、备份位置及健康检查。GitHub Actions 不会自动部署服务器。保留生产 `.env`，不要从示例覆盖真实配置。
+
+
+### 独立预发布环境（Windows / Linux）
+
+```bash
+docker compose -f compose.preview.yaml config --quiet
+docker compose -f compose.preview.yaml up -d --build --wait
+curl --fail http://127.0.0.1:18000/healthz
+```
+
+访问 http://127.0.0.1:18000/ 。配置使用独立项目 isle-preview、容器 isle-preview-game、镜像 isle-preview:rc、卷 isle-preview-data，并仅绑定本地回环地址。不要改变卷名为生产卷；不要将两个 Compose 文件合并使用。远程主机可经 SSH 隧道访问，或在受信任的独立测试机另行配置 HTTPS/WSS；当前默认不对外开放。手机真机需独立网络测试环境，不可把生产库直接挂入预览。
+
+停止预览但保留数据：`docker compose -f compose.preview.yaml down`。不加 `-v`。正式部署仍需完整验收、明确提交与有效备份。

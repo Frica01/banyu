@@ -34,7 +34,7 @@ cd banyu-476-test
 git rev-parse HEAD
 ```
 
-启动前检查 compose 配置、宿主端口、项目名、卷名，保证不与生产冲突；独立测试机可按现有部署文档运行 `python3 deploy.py`（Windows: `deploy.bat`）。不要执行 `docker compose down -v`，不要直接挂载唯一生产库。默认本地服务地址 http://127.0.0.1:8000/ 。
+使用独立配置：`docker compose -f compose.preview.yaml up -d --build --wait`；访问 http://127.0.0.1:18000/ 。禁止在共享主机用 deploy.py/deploy.bat 启动候选版（它们会替换生产固定容器）。预览停止使用 `docker compose -f compose.preview.yaml down`，不加 `-v`。不直接挂载唯一生产库。
 
 浏览器 fixture：`python -m pip install -r requirements-dev.txt`，`python -m playwright install chromium`，`python tests/render64rebirth.py`。Linux 缺依赖时使用兼容的 Ubuntu 24.04 及 `--with-deps`。截图目录 screenshots/v64rebirth/。fixture 使用合成快照，不是实际端到端浏览器联机。
 
@@ -74,3 +74,12 @@ git rev-parse HEAD
 - [ ] 省电上限30FPS，均衡/高清目标60FPS（跟随屏幕刷新）；真实设备各档持续10分钟、同路径反复切换场景。
 - [ ] 记录真实网络首屏加载时间、资源字节数、内存与发热；浏览器fixture JSON仅辅助，不代表生产网络或GPU速度。
 - [ ] 同一手机验证摇杆、点击移动、连续进入/退出房间、断线恢复，无输入迟滞或纹理丢失。
+
+
+## RELEASE 06 · 发布记录
+
+- 已核实 90c93e4 的 test 两项检查通过（Python 365项、Node 及8项网络回归、Docker构建/健康）；visual 查询时仍在运行。此记录只针对该提交，不替代当前 HEAD 的 CI。
+- [ ] 独立预览与生产测试容器同时运行，通过各自健康检查，且挂载不同数据卷（新增 CI 步骤）。
+- [ ] 取得最新 HEAD 全部 test / visual 成功记录及性能 JSON，复查新截图。
+- [ ] 真实双设备、旧存档副本、真机帧率、正式备份与回滚路径完成验收。
+- [ ] 合并 main、建立正式标签。未满足门槛前仍为发布候选，不对生产发布。

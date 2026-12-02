@@ -1,0 +1,22 @@
+# Standalone preview stack. Always use -f compose.preview.yaml (never deploy.py).
+name: isle-preview
+services:
+  game:
+    container_name: isle-preview-game
+    image: isle-preview:rc
+    build: .
+    ports:
+      - '127.0.0.1:18000:8000'
+    environment:
+      GAME_ALLOWED_ORIGINS: "http://127.0.0.1:18000,http://localhost:18000"
+    volumes:
+      - preview:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+volumes:
+  preview:
+    name: isle-preview-data

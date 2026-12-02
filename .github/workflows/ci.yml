@@ -32,6 +32,16 @@ jobs:
         run: |
           docker compose up -d --wait
           curl --fail http://127.0.0.1:8000/healthz
+      - name: Isolated preview smoke test
+        run: |
+          docker compose -f compose.preview.yaml config --quiet
+          docker compose -f compose.preview.yaml up -d --build --wait
+          curl --fail http://127.0.0.1:18000/healthz
+          curl --fail http://127.0.0.1:8000/healthz
+          test "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' banyu-game)" = banyu-data
+          test "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' isle-preview-game)" = isle-preview-data
+      - if: always()
+        run: docker compose -f compose.preview.yaml logs --tail 100 && docker compose -f compose.preview.yaml down
       - if: always()
         run: docker compose logs --tail 100 && docker compose down
 
