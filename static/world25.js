@@ -26,7 +26,7 @@ export function terrainValid(g,x,y,boat=false){
     if(g.polygon){let inside=false;for(let i=0,j=g.polygon.length-1;i<g.polygon.length;j=i++){const [ax,ay]=g.polygon[j],[bx,by]=g.polygon[i];if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;}if(!inside)return false;}
     return !(g.circles||[]).some(([cx,cy,r])=>Math.hypot(x-cx,y-cy)<=r)&&!(g.rects||[]).some(([l,t,r,b])=>x>l&&x<r&&y>t&&y<b);
   };
-  return valid(x,y)&&(!boat||valid(x+22,y));
+  return valid(x,y)&&(!boat||valid(x+(typeof boat==='number'?boat:22),y));
 }
 export function segmentClear(g,a,b,boat=false){
   const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3));
