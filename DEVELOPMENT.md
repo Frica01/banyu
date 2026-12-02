@@ -623,3 +623,15 @@ RELEASE 06 补充：90c93e4 的 visual artifact 15584438387 已获取，46张PNG
 ## R08 实际部署回归
 
 基线5a44e08四项CI通过但用户反馈无效；main仍d2f66a7，若部署main则没有R07。不能确认用户实际运行分支。R08更新版本标识、入口缓存策略、visualViewport尺寸和原生touch/文档wheel输入，缩放按钮常驻可用生活场景。diagnostics只读且不含房间身份/令牌。新增真实HTTP/WS浏览器测试 tests/mobile_live_r08.py，独立临时SQLite，非用户真实设备。保留旧fixture；真实iOS和线上代理缓存未验证。未改游戏规则与存档。
+
+
+## 2026-12-02 · 主线整合（Beta 4.7.6 / RELEASE 01–06 / R07–R08）
+
+按仓库所有者要求，将 PR #17 作为唯一整合入口合入 main，保留全部历史提交；PR #12–16 已被包含，不重复合并。整合基线 d2f66a7，R08 功能提交 41f81f4。本节为交接摘要，以上各阶段记录为历史，不代表当前分支仍未合并。
+
+- 美术：4.7.1 人物新生、4.7.2 爱有形状、4.7.3 家的温度、4.7.4 岛屿如画、4.7.5 光阴有色、4.7.6 视觉诗篇；日常矢量人物、双人接触、室内材质、地景与昼夜雨雾、观景与双人镜头。特殊战斗/载具等仍保留兼容素材。
+- RELEASE 01–06：玩家可选活动入口、轻量引导与回家近况、室内构图、观景标签、风场和动态层、纹理与渲染优化、性能诊断、独立预发布配置及回滚清单。2D 为主，Three.js 实验仅兼容既有设置。30/60 FPS 为目标而非实测保证。
+- R07/R08：手机横屏登录紧凑双栏、visualViewport 实际可见尺寸、双指捏合/滚轮/触控板/按钮缩放（相对默认镜头 75%–200%，战斗与挑战及 Three.js 实验模式不启用），单指抬起确认移动。当前页面版本标识「移动适配 R08」，JS/CSS 查询版本 60.8-mobile08；window.banyuDiagnostics() 可只读检查 build、ready、zoom、cameraZoom、zoomAllowed、renderer、视口尺寸，不含房间身份/令牌。
+- 缓存回归：41f81f4 常规 test 两项通过、Chromium 构造状态渲染通过；新增真实 HTTP 测试在 GET / 的 no-cache 断言失败，尚未进入实际触控阶段。原因是 StaticFiles 根路径可归一化为 "."；补齐根路径和 HTML 响应的 no-cache,must-revalidate 条件。保留原断言，重新触发 CI；不宣称修复后真实浏览器或 iOS 真机已通过。
+- 测试：Node 单测、Python 单测、八项网络回归、Docker 双环境健康与卷隔离、Chromium fixture、真实 Uvicorn HTTP/WS/CDP 输入回归。查看 Actions 对应最终 main SHA，不能以旧版本结果代替。
+- 部署：生产使用 main，先备份 SQLite 及配置，再以原有部署文档升级；预览用独立 compose.preview.yaml，18000、isle-preview-data，不使用 deploy.py 替换线上固定容器。合并代码不等于自动上线，不打正式 tag。真实手机单屏、双指及滚轮、帧率/发热、旧库副本与双设备体验仍待验收；如页面没有 R08 标识，先核对部署提交、容器镜像及反向代理/浏览器缓存。
