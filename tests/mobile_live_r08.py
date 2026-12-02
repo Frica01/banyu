@@ -183,7 +183,7 @@ def run(browser,label,w,h,touch):
         page.wait_for_function("document.querySelector('#storyProgress').value===1&&document.querySelector('#storySteps .story-step[data-status=current] strong')?.textContent==='海岸的第一份收获'",timeout=10000)
         assert page.locator('#storySteps .story-step[data-status=done]').count()==1
         page.locator('#regionOpen').click();page.locator('#regionDialog').wait_for(state='visible')
-        page.locator('[data-region-tab=explore]').click();assert page.locator('#regionContent [data-region]').count()==6
+        page.locator('[data-region-tab=explore]').click();assert page.locator('#regionContent [data-region]').count()==9
         page.screenshot(path=str(OUT/f'rebirth-iv-regions-{label}.png'))
         page.locator('#regionDialog .dialog-close-r10 button').click()
         page.wait_for_function('banyuDiagnostics().zoomAllowed')
@@ -605,8 +605,27 @@ def run(browser,label,w,h,touch):
         assert page.locator('#farmContent [data-farm=order-chicken]').count()==1
         page.screenshot(path=str(OUT/f'rebirth-ii-quests-{label}.png'))
         page.locator('#farmDialog .dialog-close-r10 button').click()
+        # New district through the authoritative farm gate; discover a real landmark via journal navigation.
+        page.locator('#worldMap').click();page.locator('#worldChart [aria-label="隐秘海湾"]').click();page.locator('#atlasAuto').click()
+        page.wait_for_function("banyuDiagnostics().player?.scene==='hiddenbay'&&banyuDiagnostics().zoomAllowed",timeout=60000)
+        page.screenshot(path=str(OUT/f'rebirth-v-bay-{label}.png'))
+        page.locator('#storyOpen').click();page.locator('#regionOpen').click();page.locator('#regionDialog').wait_for(state='visible')
+        page.locator('[data-region-tab=wild]').click();assert page.locator('#regionContent [data-secret]').count()==12
+        page.locator('[data-secret=bay_arch]').get_by_role('button',name='寻找线索').click()
+        page.wait_for_function("(()=>{const p=banyuDiagnostics().player;return p.scene==='hiddenbay'&&Math.hypot(p.x-480,p.y-240)<=55&&document.querySelector('#tapStop').hidden})()",timeout=30000)
+        page.locator('#storyOpen').click();page.locator('#regionOpen').click();page.locator('#regionDialog').wait_for(state='visible');page.locator('[data-region-tab=wild]').click()
+        page.locator('[data-secret=bay_arch]').get_by_role('button',name='调查').click()
+        page.locator('[data-secret=bay_arch][data-found=true]').wait_for(state='visible',timeout=10000)
+        page.screenshot(path=str(OUT/f'rebirth-v-secret-{label}.png'))
+        page.locator('#regionDialog .dialog-close-r10 button').click()
+        page.locator('#worldMap').click();page.locator('#worldChart [aria-label="听风竹林"]').click();page.locator('#atlasAuto').click()
+        page.wait_for_function("banyuDiagnostics().player?.scene==='bamboo'&&banyuDiagnostics().zoomAllowed",timeout=90000)
+        page.screenshot(path=str(OUT/f'rebirth-v-bamboo-{label}.png'))
+        page.locator('#worldMap').click();page.locator('#worldChart [aria-label="失落遗迹"]').click();page.locator('#atlasAuto').click()
+        page.wait_for_function("banyuDiagnostics().player?.scene==='lostruins'&&banyuDiagnostics().zoomAllowed",timeout=60000)
+        page.screenshot(path=str(OUT/f'rebirth-v-ruins-{label}.png'))
         page.locator('#worldMap').click();page.locator('#worldChart [aria-label="海岸家园"]').click();page.locator('#atlasAuto').click()
-        page.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=60000)
+        page.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=90000)
         if touch:
             samples=[]
             for i in range(7):

@@ -22,7 +22,7 @@ def clock(t):
     return {'day':day,'dayDuration':DAY,'hour':hour,'phase':phase,'weather':weather,'weatherUntil':(cycle+1)*WEATHER}
 
 NPC_JOBS={'smith':'锻造','vendor':'整理货物','fisher':'整理渔具','walker':'林间漫步','guide':'查看山路'}
-RAIN_SCENES={'home','town','forest','mountain','island','park','yard60','coastfarm'}
+RAIN_SCENES={'home','town','forest','mountain','island','park','yard60','coastfarm','bamboo','lostruins','hiddenbay'}
 
 def npc_positions(t):
     out=[]
