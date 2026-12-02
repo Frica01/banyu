@@ -7,6 +7,7 @@ globalThis.Phaser={CANVAS:1,AUTO:0,Scene:class{},Scale:{NONE:0},Game:class{const
 const root=new URL('../static/',import.meta.url);
 const {createGame}=await import(new URL('engine.js',root));
 createGame(()=>({}));
+for(const key of ['rc5-rc2-town','rc5-rc2-forest','rc5-rc2-mountain','rc5-cave41','rc5-sea32','rc5-island33-fern','rc5-island33-amber','rc5-island33-moon','v57-date-sunset','v57-date-garden','v57-date-stars','v57-date-picnic','v57-date-fishing'])assert.ok(!entries.some(e=>e.key===key),`not needed at startup: ${key}`);
 const paths=entries.map(e=>fileURLToPath(new URL(e.url.slice(1),root)));
 assert.equal(new Set(entries.map(e=>e.key)).size,entries.length,'duplicate key');
 for(const path of paths)assert.ok(existsSync(path),path);
