@@ -262,7 +262,11 @@ def clear_stale_pose(r,p,t):
     if not v:return
     import house60
     pieces=house60.pieces(r['world'],scene(p)) if scene(p) in house60.ROOMS else r['world'].get('interior',[])
-    if v['scene']!=scene(p) or busy(r) or r.get('bond') or (v['until'] is not None and t>=v['until']) or (v['slot'] is not None and not any(f['slot']==v['slot'] and f['item']==v['item'] for f in pieces)):p.pop('lifePose',None)
+    # A pending gentle invitation is not consent to interrupt a resting player.
+    invite=r.get('invite') or {}
+    gentle_pending=invite.get('kind') in ('pat','cuddle','goodnight') and invite.get('phase')=='pending'
+    blocked=any(r.get(k) for k in ('combat','activity','race','party','date57')) if gentle_pending else busy(r)
+    if v['scene']!=scene(p) or blocked or r.get('bond') or (v['until'] is not None and t>=v['until']) or (v['slot'] is not None and not any(f['slot']==v['slot'] and f['item']==v['item'] for f in pieces)):p.pop('lifePose',None)
 
 def furniture_pose(r,p,f,t):
     if r.get('bond'):return '请先结束同行'
