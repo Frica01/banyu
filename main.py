@@ -177,6 +177,7 @@ def invite_action(r,p,m,t):
     inv=r.get('invite'); i=p['id']; k=m.get('type')
     if k=='date_invite':
         key=m.get('spot')
+        if life.solo(r):return dates57.start(r,key,t,walkable) or '开始独自赏景'
         if not dates57.seats(r,key,walkable):return '请两人先抵达约会点并结束其他互动'
         return new_invite(r,p,'date_'+key,t)
     if k=='party_invite':
