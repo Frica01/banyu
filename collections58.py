@@ -11,7 +11,7 @@ POINTS={'butterfly':('forest',(530,320),'蓝翅蝶'),'shell':('home',(760,495),'
 for k,(s,xy,n) in POINTS.items():add(k,'nature',n,'前往'+navigation.NAMES[s]+'观察或拾取','v58-'+k,scene=s,point=xy)
 add('lakefish','nature','鱼拓纪念','成功钓鱼（旧存档有鲜鱼也可收录）','v58-fish')
 for k,(n,_) in exploration.ISLANDS.items():add('island_'+k,'travel',n+'纪念牌','首次共同登陆'+n,'v58-island-'+k)
-for k,s in dates57.SPOTS.items():add('date_'+k,'travel',s['name']+'纪念','在该地点收藏共同约会纪念卡','v57-date-'+k)
+for k,s in dates57.SPOTS.items():add('date_'+k,'travel',s['name']+'纪念','在该地点收藏共同约会纪念卡','v57-date-'+s.get('cardArt',k))
 STORIES={'smith':'阿岩小时候会把圆圆的石头送给家人。修补东西，也是把日子慢慢修好。','vendor':'小满把香草分给邻居。她说，小镇的春天是大家一起种出来的。','fisher':'阿潮年轻时总在码头等家人返航。不必走很远，能和想见的人一起看海就很好。','walker':'小岚曾在林间捡到一片叶子，夹在书里好多年。这些小事才是旅行的样子。','guide':'向导最喜欢山路上回头的那一刻。走得慢一点，就能看见同行的人。'}
 for s,entries in atmosphere.NPCS.items():
     for k,n,*_ in entries:add('story_'+k,'travel',n+'的故事','走近'+n+'，听一段生活故事','v58-story',npc=k,scene=s,story=STORIES[k])
@@ -60,7 +60,7 @@ def catalog_item(w,v):
     if w.get('mode')!='solo':return v
     q=dict(v);key=q['id']
     if key.startswith('date_'):
-        spot=key[5:];q.update(name=dates57.spot_for(w,spot)['name']+'纪念',source='在该地点收藏个人旅行纪念卡',art='v57-base-'+spot,outing=spot)
+        spot=key[5:];q.update(name=dates57.spot_for(w,spot)['name']+'纪念',source='在该地点收藏个人旅行纪念卡',art='v57-base-'+dates57.SPOTS[spot].get('cardArt',spot),outing=spot)
     elif key.startswith('island_'):q['source']=q['source'].replace('共同登陆','登陆')
     elif key.startswith('flower_'):q['source']=q['source'].replace('共同花园','花园')
     return q
