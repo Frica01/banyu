@@ -357,25 +357,30 @@ export function studioFurniture67(item,style,side,w,h){
 }
 // Beta 4.7.4: preserve the painted map silhouette; refine pigment and natural scenery.
 const landscapeModes474=new Set(['home','town','forest','mountain']);
-export function landscapePixel474(r,g,b,x,y,mode){
+const landscapePalette474={home:[.14,3,5,2],town:[.11,5,2,-1],forest:[.12,-2,5,1],mountain:[.15,1,3,5]};
+const landscapeDefault474=[.12,0,0,0];
+export function landscapePixel474(r,g,b,x,y,mode,out=[0,0,0]){
   const l=.299*r+.587*g+.114*b;
   const grass=Math.max(0,Math.min(1,(g-r*.94+8)/43))*Math.max(0,Math.min(1,(g-b+5)/40));
   const water=Math.max(0,Math.min(1,(b-r+5)/45))*Math.max(0,Math.min(1,(g-r+8)/40));
   const earth=Math.max(0,Math.min(1,(r-b)/48))*(1-grass);
-  const style=({home:[.14,3,5,2],town:[.11,5,2,-1],forest:[.12,-2,5,1],mountain:[.15,1,3,5]})[mode]||[.12,0,0,0];
+  const style=landscapePalette474[mode]||landscapeDefault474;
   const hash=((Math.imul(x+31,374761393)^Math.imul(y+17,668265263))>>>0)%23/22-.5;
   const brush=Math.sin(x*.115+y*.047)*Math.sin(y*.14)*1.7+hash*2.5;
   const grain=brush*(.45+.55*Math.min(1,l/90));
-  const pigments=[grass*-3+water*-4+earth*4,grass*5+water*3+earth*1,grass*1+water*6-earth*3];
-  return [r,g,b].map((c,i)=>Math.max(0,Math.min(255,Math.round(c*(1-style[0])+l*style[0]+style[i+1]+pigments[i]+grain))));
+  const base=l*style[0]+grain,keep=1-style[0];
+  out[0]=Math.max(0,Math.min(255,Math.round(r*keep+base+style[1]-grass*3-water*4+earth*4)));
+  out[1]=Math.max(0,Math.min(255,Math.round(g*keep+base+style[2]+grass*5+water*3+earth)));
+  out[2]=Math.max(0,Math.min(255,Math.round(b*keep+base+style[3]+grass+water*6-earth*3)));
+  return out;
 }
 export function studioLandscape474(image,mode,sx=0,sy=0,w=image.width,h=image.height){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,sx,sy,w,h,0,0,w,h);
-  const im=ctx.getImageData(0,0,w,h),d=im.data;
+  const im=ctx.getImageData(0,0,w,h),d=im.data,p=[0,0,0];
   for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
     if(d[i+3]<16)continue;
-    const p=landscapePixel474(d[i],d[i+1],d[i+2],x,y,mode);d[i]=p[0];d[i+1]=p[1];d[i+2]=p[2];
+    landscapePixel474(d[i],d[i+1],d[i+2],x,y,mode,p);d[i]=p[0];d[i+1]=p[1];d[i+2]=p[2];
   }
   ctx.putImageData(im,0,0);return canvas;
 }
