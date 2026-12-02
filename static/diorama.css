@@ -1038,4 +1038,5 @@ body.hybrid-layout:not(.battle-mobile) #controls .skills:has(#tapStop:not([hidde
 body.hybrid-layout:not(.battle-mobile) #controls .skills #tapStop{flex:0 0 100%;min-height:42px}
 body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) #navigationStrip[data-active="true"]{box-sizing:border-box;max-width:min(43%,calc(100% - 400px));overflow-wrap:anywhere}
 body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) :is(#homeStatus,#interiorStatus,#townStatus,#parkStatus,#regionStatus,#annex60Status,#yard60Status,#farmStatus){box-sizing:border-box;max-height:max(0px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 187px));overflow-y:auto}
+body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) #moreActions{max-height:max(44px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 118px))}
 body:has(dialog[open]) #tapStop{visibility:hidden;pointer-events:none}

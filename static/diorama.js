@@ -1807,9 +1807,9 @@ function buildBgmBuffer(context){
  const melody=[[72,76,79,null],[76,74,72,null],[69,72,76,74],[71,null,74,null],[72,76,81,79],[76,null,72,null],[69,72,74,76],[74,null,67,null],[72,76,81,null],[79,76,71,null],[69,72,77,76],[72,null,67,null],[69,72,76,74],[71,74,79,null],[76,74,72,null],[67,null,72,null]];
  function note(midi,start,duration,volume,soft){
   const offset=Math.round(start*beat*rate),count=Math.min(len-offset,Math.round(duration*beat*rate)),w=2*Math.PI*440*2**((midi-69)/12)/rate;
-  const attack=Math.max(1,Math.round(rate*(soft?.07:.012))),release=Math.max(1,Math.round(rate*(soft?.28:.16)));
+  const attack=Math.max(1,Math.round(rate*(soft ? .07 : .012))),release=Math.max(1,Math.round(rate*(soft ? .28 : .16)));
   for(let i=0;i<count;i++){
-   const env=Math.min(1,i/attack,(count-1-i)/release)*Math.exp(-i/(rate*(soft?1.8:.65)));
+   const env=Math.min(1,i/attack,(count-1-i)/release)*Math.exp(-i/(rate*(soft ? 1.8 : .65)));
    const phase=w*i,tone=Math.sin(phase)+.17*Math.sin(2*phase)+.045*Math.sin(3*phase);
    out[offset+i]+=volume*env*tone;
   }
