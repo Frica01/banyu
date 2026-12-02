@@ -1,5 +1,5 @@
 import unittest, math
-import main, companionship as c, exploration
+import main, companionship as c, exploration, life
 from activities import migrate
 
 class RomanceTests(unittest.TestCase):
@@ -46,3 +46,10 @@ class RomanceTests(unittest.TestCase):
         self.assertFalse(c.tick(self.r,1002,lambda x,y,w:False));self.assertIsNone(self.r['bond']);self.assertFalse(self.titles())
     def test_malformed_action(self):
         self.assertIsNone(main.invite_action(self.r,self.a,{'type':'interaction','action':[]},1000))
+    def test_pending_gentle_invite_does_not_end_rest(self):
+        self.bedroom();life.mark_pose(self.b,'sleep',999)
+        main.new_invite(self.r,self.a,'goodnight',1000);inv=self.r['invite']
+        life.clear_stale_pose(self.r,self.b,1000);self.assertEqual(self.b['lifePose']['kind'],'sleep')
+        main.invite_action(self.r,self.b,{'type':'invite_reject','id':inv['id']},1001)
+        life.clear_stale_pose(self.r,self.b,1001);self.assertEqual(self.b['lifePose']['kind'],'sleep')
+        self.begin('goodnight',1002);self.assertNotIn('lifePose',self.b)
