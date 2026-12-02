@@ -14,7 +14,7 @@ const dailyOutfit = key => `rc3-daily-${key}`;
 const battleOutfit=key=>`rc3-battle-${key}`;
 const directionSheet=key=>'rc8-'+key.slice(4);
 const immersiveArt=['rc2-interior',...['park','kitchen','race','arena','puzzle'].map(k=>'party34-'+k)];
-const directionFor=(dx,dy,previous='front')=>Math.hypot(dx,dy)<.01?previous:Math.abs(dx)>Math.abs(dy)*.85?'side':dy<0?'back':'front';
+const directionFor=(dx,dy,previous='front')=>Math.hypot(dx,dy)<.01?previous:Math.abs(dx)>Math.abs(dy)*(previous==='side'?.68:1.05)?'side':dy<0?'back':'front';
 // Beta 3 motion pass: cosmetic only; all server coordinates remain authoritative.
 const movementActive63=(was,gap,speed)=>gap>.65&&speed>(was?4:9);
 const idleBreath63=(t,id,reduce)=>reduce?1:1+Math.sin(t*2.1+id*1.7)*.009;
@@ -41,6 +41,9 @@ const pillow63=(item,side,seat)=>{
   if(double)return {u:seat===0?.49:.71,v:seat===0?.34:.40,size:42};
   return {u:seat===0?.42:.61,v:.36,size:30};
 };
+// Short, staggered blinks; do not change pose or introduce a separate wardrobe atlas.
+const blink63=(t,id,reduce)=>!reduce&&((t+Number(id||0)*1.73)%4.7)>=4.56;
+const contact63=(a,b)=>!!a&&!!b&&a.visible&&b.visible&&Math.hypot(a.x-b.x,a.y-b.y)<=88;
 const walkSheet=key=>'v59-walk-'+key.slice(4);
 const walkFrame=(direction,stride)=>({front:0,side:8,back:16}[direction]??0)+Math.floor((stride%96)/12);
 const directionFrame=(direction,walking,stride)=>({front:0,side:5,back:10}[direction]??0)+(walking?1+Math.floor(stride/18)%4:0);
@@ -218,9 +221,7 @@ export function createGame(readState, options = {}) {
       // Use rendered displacement, not the decaying pace or stale input direction.
       v.moving = movementActive63(v.moving,gap,speed);
       if(v.moving){v.stride=(v.stride+gap*amount)%9600;
-        const horizontal=Math.abs(dx),vertical=Math.abs(dy);
-        if(horizontal>vertical*(v.direction==='side'?.68:1.05)){v.direction='side';if(horizontal>.1)v.flip=dx<0;}
-        else v.direction=dy<0?'back':'front';
+        v.direction=directionFor(dx,dy,v.direction);if(v.direction==='side'&&Math.abs(dx)>.1)v.flip=dx<0;
       }
       v.x += gap<.65?dx:dx*amount;
       v.y += gap<.65?dy:dy*amount;
@@ -316,6 +317,10 @@ export function createGame(readState, options = {}) {
       if(!battle&&!state?.party&&state?.collections58)this.drawCollection58(state,mode);
       if(!battle&&!state?.party&&state?.navigation){this.drawGates(state,mode,t);if(nav?.point&&me)this.drawNavigation(me,nav,t);}
       if(tap?.point&&me){const [x,y]=tap.point,g=this.floor;g.lineStyle(1.5,0xe3f4d4,.8).strokeEllipse(x,y*pitch,23,10);g.fillStyle(0xe3f4d4,.32).fillEllipse(x,y*pitch,10,5);let prev=[me.x,me.y];for(const p of tap.route||[]){const d=Math.hypot(p[0]-prev[0],p[1]-prev[1]);for(let i=18;i<d;i+=24)g.fillStyle(0xe4f4d6,.56).fillCircle(prev[0]+(p[0]-prev[0])*i/d,(prev[1]+(p[1]-prev[1])*i/d)*pitch,1.8);prev=p;}if(tap.label)this.label('tap-target',tap.label,x,y*pitch-28,'#e9f9e6',11);}
+      const handBond=!battle&&state?.bond?.mode==='hand'&&state.bond.scene===mode&&actors.length===2?state.bond:null;
+      const handViews=handBond?actors.map(a=>this.smoothed('traveler-'+a.id,a,dt,false)):null;
+      const handLeader=handBond?Math.max(0,actors.findIndex(a=>a.id===handBond.leader)):0;
+      const handMotion=handViews?{moving:handViews.some(v=>v.moving),direction:handViews[handLeader].direction,flip:handViews[handLeader].flip}:null;
       for (const actor of actors) {
         const profile = state.players.find(player => player.id === actor.id);
         const own=actor.id===id;
@@ -327,7 +332,7 @@ export function createGame(readState, options = {}) {
         if(mode==='sea'){if(actor.id===state.bond?.leader)this.sprite('boat','boat32',actor.x+11,actor.y+13,82,{width:124,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='race'){this.shadow(actor.x,actor.y,64);this.sprite('kart-'+actor.id,'life-wagon',actor.x,actor.y+8,45,{width:76,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='kitchen'&&state.party.held?.[String(actor.id)]){const held=state.party.held[String(actor.id)];this.sprite('held-'+actor.id,'crop32-'+held.food,actor.x+25,actor.y-18,28,{width:25,depth:actor.y+2});}
-        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&['hand','hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,y:pose.y-12,aboard:true}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
+        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&['hand','hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,visualMotion:handViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,y:pose.y-12,aboard:true}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
       }
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,...petMotion63('follow',v.moving,t,0,this.reducedMotion)});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
       if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.item==='yard_swing'?'一起荡秋千':actors[0].lifePose.item==='yard_bench'?'一起看风景':actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':actors.every(q=>q.lifePose.kind==='read')?'一起阅读':actors.every(q=>q.lifePose.kind==='rain')?(state.atmosphere?.weather==='rain'?'一起听雨':'一起休息'):actors.every(q=>q.lifePose.kind==='sleep')?'互道晚安':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+(mode==='yard60'?-4:12),'#f9db9f',12);}
@@ -356,7 +361,7 @@ export function createGame(readState, options = {}) {
       // Both sleeves meet the very same screen-space contact point. Draw at the
       // pair's depth (not the HUD layer), so foreground scenery can occlude them.
       const g=this.pairArms,pa=this.entities.get('traveler-'+actors[0].id),pb=this.entities.get('traveler-'+actors[1].id);
-      if(!pa||!pb)return;
+      if(!contact63(pa,pb))return;
       const colors=[0x578f89,0xad84a0,0xca8f60,0x84a773,0x739ec0,0xe5b07f,0xc6839d,0xc6839d,0x83b5cc,0x83b5cc];
       const hug=social.mode==='hug',dance=social.mode==='dance';
       const blend=hug?Math.max(0,Math.min(1,phase/.88,(4-phase)/.88)):1;
@@ -672,6 +677,34 @@ export function createGame(readState, options = {}) {
       for(const p of groups){const g=this.effects,x=p.x,y=p.y*pitch-92,w=p.w;g.lineStyle(3,0x82755d,.95).lineBetween(x,y+2,x,y+46);g.fillStyle(0x526d68,.22).fillEllipse(x,y+3,w+6,27);g.fillStyle(0x759f92,1).fillEllipse(x,y-4,w,34);g.fillStyle(0xbcd5b2,1).fillEllipse(x,y-9,w*.72,24);g.lineStyle(1.4,0xe1e7c6,.85).lineBetween(x,y-20,x-w*.25,y+7).lineBetween(x,y-20,x+w*.25,y+7);g.lineStyle(1.5,0x4f786d,.9).strokeEllipse(x,y-4,w,34);g.fillStyle(0xf2dca7,1).fillCircle(x,y-21,2.4);if(shared&&!state.bond)this.label('umbrella-pair','一起撑伞',x,y-28,'#e9f3d8',11);}
     }
 
+    closedEyes63(asset,frame,direction){
+      if(!['front','side'].includes(direction))return null;
+      const key='closed63-'+asset+'-'+frame;
+      if(this.textures.exists(key))return key;
+      const source=this.textures.get(asset)?.get(frame);
+      if(!source||String(source.name)!==String(frame)||!source.source?.image)return null;
+      const cache=this.closedEyesCache63||(this.closedEyesCache63=new Set());
+      if(cache.size>=16){const used=new Set([...this.entities.values()].map(s=>s.texture.key));for(const old of cache){if(!used.has(old)){this.textures.remove(old);cache.delete(old);break;}}}
+      if(cache.size>=16)return null;
+      const canvas=document.createElement('canvas'),size=source.cutWidth;
+      if(!size||size!==source.cutHeight)return null;
+      canvas.width=canvas.height=size;const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      ctx.drawImage(source.source.image,source.cutX,source.cutY,size,size,0,0,size,size);
+      const scale=size/224,eyes=direction==='side'?[147.5]:[101,132],im=ctx.getImageData(0,0,size,size),data=im.data;
+      const pixel=(x,y)=>(Math.round(y)*size+Math.round(x))*4;
+      for(const eye of eyes){
+        const center=Math.round(eye*scale),left=Math.round((eye-5)*scale),right=Math.round((eye+5)*scale),top=Math.floor((direction==='side'?77:79)*scale),bottom=Math.ceil((direction==='side'?89:90)*scale);
+        for(let y=top;y<=bottom;y++){
+          const a=pixel((eye-7)*scale,y),b=pixel((eye+7)*scale,y);
+          if([a,b].some(i=>data[i+3]<220||data[i]<125||data[i]<data[i+1]||data[i+1]<data[i+2]))return null;
+          for(let x=left;x<=right;x++){const i=pixel(x,y),u=(x-left)/Math.max(1,right-left);for(let k=0;k<3;k++)data[i+k]=Math.round(data[a+k]*(1-u)+data[b+k]*u);}
+        }
+      }
+      ctx.putImageData(im,0,0);ctx.strokeStyle='#59483f';ctx.lineWidth=Math.max(1,1.8*scale);ctx.lineCap='round';
+      for(const eye of eyes){const y=(direction==='side'?83:84)*scale;ctx.beginPath();ctx.moveTo((eye-3.8)*scale,y);ctx.quadraticCurveTo(eye*scale,y+2.6*scale,(eye+3.8)*scale,y);ctx.stroke();}
+      if(!this.textures.addCanvas(key,canvas))return null;cache.add(key);return key;
+    }
+
     drawSleep63(actor,profile,outfit,own,reduce,t){
       const pose=actor.lifePose;
       if(!pose||pose.kind!=='sleep'||!['bed','doublebed'].includes(pose.item)||!indoor60(this.mode))return false;
@@ -686,7 +719,8 @@ export function createGame(readState, options = {}) {
       const stretch=idleBreath63(t,actor.id,reduce),key='sleep63-'+actor.id;
       // Crop the existing front portrait to its head; the bed's own blanket covers the body.
       // Dedicated sprite ID prevents crop state leaking into standing/walking animations.
-      this.sprite(key,asset,x,(py+p.size*(.98-.27)*stretch)/pitch,p.size,{frame,width:p.size,stretch,depth:image.depth+.5});
+      const closed=this.closedEyes63(asset,frame,'front');
+      this.sprite(key,closed||asset,x,(py+p.size*(.98-.27)*stretch)/pitch,p.size,{frame:closed?undefined:frame,width:p.size,stretch,depth:image.depth+.5});
       const head=this.entities.get(key);
       head.setCrop(0,0,head.frame.width,Math.ceil(head.frame.height*.53));
       this.steps.delete('traveler-'+actor.id);
@@ -697,7 +731,7 @@ export function createGame(readState, options = {}) {
 
     drawTraveler(actor, profile, own, now, t, dt, battle) {
       const key = `traveler-${actor.id}`;
-      const v = this.smoothed(key, actor, dt, own&&!actor.social);
+      const v = actor.visualMotion||this.smoothed(key, actor, dt, own&&!actor.social);
       const height = 86;
       const social=actor.social,paired=!!social,facePartner=paired&&social.mode!=='hand';
       const phase=paired?Math.max(0,now-social.started):0;
@@ -713,7 +747,7 @@ export function createGame(readState, options = {}) {
       const alive = !battle || actor.hp > 0;
       const living=!battle&&actor.lifePose?.scene===this.mode&&(actor.lifePose.until==null||actor.lifePose.until>now)?actor.lifePose:null;
       const seated=!!living&&(['sit','eat','warm'].includes(living.kind)||(['read','rain','sleep'].includes(living.kind)&&living.slot!=null&&living.item!=='bookshelf'));
-      const moving = alive && v.moving&&!living && !dash && !actor.aboard && !actor.scenic && (!facePartner||social.mode==='dance');
+      const moving = alive && (actor.handMotion?.moving??v.moving)&&!living && !dash && !actor.aboard && !actor.scenic && (!facePartner||social.mode==='dance');
       if(battle && actor.dir && Math.abs(actor.dir[0])>.15)v.flip=actor.dir[0]<0;
       const idleLift = 0;
       const roleOutfits={vanguard:'warden',ranger:'ranger30',arcanist:'mystic',support:'mystic-alt'};
@@ -727,6 +761,7 @@ export function createGame(readState, options = {}) {
       const facing=battle&&actor.dir?actor.dir:actor.facing;
       if((battle||!v.moving)&&facing&&Math.hypot(...facing)>.1)v.direction=directionFor(facing[0],facing[1],v.direction);
       if(facePartner&&Number.isFinite(actor.partnerX)&&Number.isFinite(actor.partnerY))v.direction=directionFor(actor.partnerX-v.x,actor.partnerY-v.y,v.direction);
+      if(actor.handMotion?.moving){v.direction=actor.handMotion.direction;v.flip=actor.handMotion.flip;}
       const gestureFrame=!battle?(living&&!seated?16:actor.scenic?15:paired&&social.mode==='hug'?18:paired&&social.mode==='dance'?16:paired&&social.mode==='hand'&&!moving?16:profile?.fishUntil>now?16:profile?.emote==='👋'&&profile?.emoteUntil>now?17:null):null;
       const handWalk=!battle&&paired&&social.mode==='hand'&&moving;
       const handFacing=paired&&social.mode==='hand'&&Number.isFinite(actor.partnerX)&&Math.abs(actor.partnerX-v.x)>3?actor.partnerX<v.x:v.flip;
@@ -741,8 +776,10 @@ export function createGame(readState, options = {}) {
       const costume=battle?battleOutfit(outfit):dailyOutfit(outfit);
       const custom=!battle&&profile?.appearance60?.active?this.appearanceTexture(profile.appearance60.config):null;
       const customFrame=walkingArt?frame:pairArt?43+frame:24+frame;
-      this.sprite(key, custom||(walkingArt?walkSheet(costume):pairArt?'v51-pair-'+outfit:directionSheet(costume)), v.x, v.y, artHeight, {
-        frame:custom?customFrame:frame, width:artWidth,
+      const asset=custom||(walkingArt?walkSheet(costume):pairArt?'v51-pair-'+outfit:directionSheet(costume)),sourceFrame=custom?customFrame:frame;
+      const closed=!battle&&!moving&&!paired&&!living&&!activePose&&!actor.aboard&&gestureFrame==null&&blink63(t,actor.id,reduce)?this.closedEyes63(asset,sourceFrame,v.direction):null;
+      this.sprite(key, closed||asset, v.x, v.y, artHeight, {
+        frame:closed?undefined:sourceFrame, width:artWidth,
         flip: walkingArt?v.direction==='side'&&v.flip:pairArt?(actor.scenic||seated?false:social.mode==='hand'?handFacing:v.flip):gestureFrame===16||gestureFrame===18||v.direction==='side'?v.flip:false, lift: idleLift - footY + seatLift + (paired&&social.mode==='dance'&&!reduce?Math.abs(dance)*3:0),
         x: footX + attack * (v.flip ? -1 : 1) * (actor.role==='vanguard'?32:8) + (facePartner?(v.flip?-1:1)*(-gesture*3+dance*2):0), angle: (v.flip ? -1 : 1) * (dash ? 14 : attack * (actor.role==='vanguard'?23:7))+(facePartner?(v.flip?-1:1)*(gesture*3+dance*4):0),
         stretch: casting ? 1.09 : dash ? .87 : !alive ? .7 : (!battle&&!moving&&!paired&&!actor.aboard&&!activePose&&(!living||seated)?idleBreath63(t,actor.id,reduce):1), alpha: alive ? 1 : .48,
