@@ -795,3 +795,34 @@ html.virtual-landscape body.hybrid-layout :is(.dialog-scroll-r11,#mapScrollR09,#
 body.hybrid-layout #zoomControlsR08{box-sizing:border-box;flex-wrap:nowrap;gap:2px}
 body.hybrid-layout #zoomControlsR08 :is(#zoomMinusR08,#zoomPlusR08){box-sizing:border-box;flex:0 0 36px;width:36px;min-width:36px}
 body.hybrid-layout #zoomControlsR08 #zoomResetR07{box-sizing:border-box;flex:0 0 82px;width:82px;min-width:82px;padding-inline:3px}
+
+/* Player feedback: one landscape shell for every main-game panel.
+   Modal dialogs are in the top layer; modeless leave invitations inherit body rotation. */
+body.hybrid-layout dialog.panel[open]{box-sizing:border-box;width:min(760px,calc(var(--r08-lw,100vw) - 22px));max-width:calc(var(--r08-lw,100vw) - 22px);max-height:calc(var(--r08-lh,100dvh) - 18px);border-radius:14px}
+body.hybrid-layout dialog.panel.dialog-shell-r11[open]{width:min(760px,calc(var(--r08-lw,100vw) - 22px));max-width:calc(var(--r08-lw,100vw) - 22px)}
+html.virtual-landscape body.hybrid-layout dialog.panel[open]{width:min(760px,calc(var(--r08-lw,100vh) - 22px));max-width:calc(var(--r08-lw,100vh) - 22px);max-height:calc(var(--r08-lh,100vw) - 18px)}
+html.virtual-landscape body.hybrid-layout dialog.panel[open]:not(:modal){position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+body.hybrid-layout #inviteDialog[open]{width:min(640px,calc(var(--r08-lw,100vw) - 22px));max-width:calc(var(--r08-lw,100vw) - 22px);padding:14px 18px}
+body.hybrid-layout #inviteDialog .invite-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+body.hybrid-layout dialog.panel button:not([hidden]){min-height:36px}
+#actionDialog .action-message{font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+#actionDialog .action-row{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
+#actionDialog .action-row button{min-width:88px}
+#actionDialog #actionLink{width:100%;user-select:text;-webkit-user-select:text}
+#actionDialog #actionConfirm{background:#e5c58a;color:#302b20;border-color:#e5c58a}
+
+/* Life: the canvas is the primary control. Keep the bottom corners useful
+   and the centre free of permanent controls. Battle retains its fixed pad. */
+body.hybrid-layout:not(.battle-mobile) #joystick{display:none!important}
+body.hybrid-layout:not(.battle-mobile) #controls{min-height:44px;pointer-events:none;align-items:flex-end}
+body.hybrid-layout:not(.battle-mobile) #zoomControlsR08{left:0;bottom:0;transform:none}
+body.hybrid-layout:not(.battle-mobile) #tapStop{left:50%;bottom:0;transform:translateX(-50%)}
+body.hybrid-layout:not(.battle-mobile) #interact:disabled{display:none!important}
+body.hybrid-layout:not(.battle-mobile) #controls .skills{margin-left:auto;max-width:46%}
+body.hybrid-layout:not(.battle-mobile) #ambientStatus{left:auto;right:max(10px,env(safe-area-inset-right));transform:none;gap:4px;padding:2px 5px}
+body.hybrid-layout:not(.battle-mobile) :is(#homeStatus,#interiorStatus,#townStatus,#parkStatus,#regionStatus,#annex60Status,#yard60Status){top:calc(var(--mobile-top-edge,55px) + 46px);max-height:calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 106px)}
+body.hybrid-layout:not(.battle-mobile) #messageStack{top:calc(var(--mobile-top-edge,55px) + 4px);width:min(280px,42%)}
+body.hybrid-layout:not(.battle-mobile) #menuBody .home-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+body.hybrid-layout:not(.battle-mobile) #menuBody .home-tools button{white-space:normal;min-height:38px}
+body.hybrid-layout.battle-mobile #battleStats{white-space:normal}
+body.hybrid-layout.battle-mobile #battle[data-phase="playing"] #battleStats.gate-open{display:block!important;color:#d6efd5;font-weight:600}

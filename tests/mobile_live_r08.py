@@ -269,11 +269,16 @@ def run(browser,label,w,h,touch):
         # Check each ordinary modal's geometry without invoking game actions.
         # These are layout probes; the real backpack/map entry above is separate.
         scroll_probes=0
-        for dialog_id in ['bikeDialog','dateDialog','lifeDialog','collectionDialog','memory60Dialog','memoryDialog','mailDialog','wardrobeDialog','graphicsDialog','journeyDialog','npcDialog']:
+        if touch:assert not page.locator('#joystick').is_visible(),(label,'life joystick visible')
+        for dialog_id in ['actionDialog','bikeDialog','dateDialog','lifeDialog','collectionDialog','memory60Dialog','memoryDialog','mailDialog','wardrobeDialog','graphicsDialog','journeyDialog','npcDialog']:
             d=page.locator('#'+dialog_id);d.evaluate('el=>el.showModal()')
             try:
                 bar=d.locator('.dialog-header-r11');button=bar.locator('button');scroll=d.locator('.dialog-scroll-r11')
                 assert button.is_visible() and scroll.is_visible(),(label,dialog_id)
+                if touch:
+                    assert d.evaluate('el=>el.offsetWidth>el.offsetHeight'),(label,dialog_id,'not a logical landscape')
+                    box=d.bounding_box();rotated=page.evaluate('banyuDiagnostics().rotated')
+                    assert (box['height']>box['width'] if rotated else box['width']>box['height']),(label,dialog_id,box)
                 bounds=button.bounding_box()
                 assert bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=page.viewport_size['width']+1 and bounds['y']+bounds['height']<=page.viewport_size['height']+1,(label,dialog_id,bounds)
                 assert scroll.evaluate('el=>el.clientHeight>0'),(label,dialog_id)
@@ -367,6 +372,7 @@ def run(browser,label,w,h,touch):
             page.locator('#leave').click()
             page.wait_for_function("!document.body.classList.contains('battle-mobile')&&banyuDiagnostics().zoomAllowed",timeout=30000)
             assert page.locator('#worldMap').is_visible(),(label,'life HUD not restored')
+            assert not page.locator('#joystick').is_visible(),(label,'joystick did not hide after expedition')
             print('PASS mobile scroll probes, handbook, real expedition joystick:',label,scroll_probes,flush=True)
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)

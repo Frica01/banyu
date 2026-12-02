@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#142721">
   <title>伴屿 · Together Isle Beta 4.7.6</title>
-  <link rel="stylesheet" href="/diorama.css?v=60.8-mobilefix-final-hit">
+  <link rel="stylesheet" href="/diorama.css?v=60.8-mobile-feedback">
 </head>
 <body data-scene="home">
   <div id="world" hidden></div>
@@ -134,6 +134,7 @@
     <div id="roleSelect" hidden><label for="roleChoice">选择职业</label><select id="roleChoice"><option value="vanguard">剑卫 · 防御与控制</option><option value="ranger">游侠 · 远程持续输出</option><option value="arcanist">元素师 · 范围爆发</option><option value="support">灵愈师 · 治疗与增益</option></select><div id="readyStatus"></div></div>
     <div class="invite-actions"><button id="inviteReject">拒绝</button><button id="inviteCancel">取消</button><button id="inviteAccept">接受邀请</button><button id="inviteReady">准备</button></div>
   </dialog>
+  <dialog id="actionDialog" class="panel" aria-labelledby="actionTitle"><form method="dialog"><button aria-label="关闭确认">×</button></form><h2 id="actionTitle">请确认</h2><p id="actionMessage" class="action-message"></p><input id="actionLink" aria-label="邀请链接" readonly hidden><div class="action-row"><button id="actionCancel" type="button">取消</button><button id="actionConfirm" type="button">确认</button></div></dialog>
   <dialog id="modal" class="panel">
     <form method="dialog"><button id="close" aria-label="关闭背包">×</button></form>
     <h2>旅行背包</h2>
@@ -189,6 +190,6 @@
   </div>
   <aside id="connectionPanel" hidden aria-label="连接状态"><p id="connectionText" role="status" aria-live="polite"></p><div><button id="connectionRetry">立即重连</button><button id="connectionExit">返回登录</button></div></aside>
   <script src="/vendor/phaser.min.js" defer></script>
-  <script type="module" src="/diorama.js?v=60.8-mobilefix-final-select"></script>
+  <script type="module" src="/diorama.js?v=60.8-mobile-feedback"></script>
 </body>
 </html>

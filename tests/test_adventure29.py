@@ -20,6 +20,26 @@ class Adventure(unittest.TestCase):
         self.gate(102);self.assertEqual(len(self.g['enemies']),5);self.clear(103);self.gate(104);self.assertEqual(self.a['kind'],'rest');self.gate(105);self.assertEqual(self.a['kind'],'boss');self.assertTrue(any(e['boss'] for e in self.g['enemies']));self.clear(106);self.assertEqual(self.g['phase'],'won');self.assertEqual(self.r['world']['coins'],150);self.assertEqual(self.r['world']['materials'],7);self.assertEqual([len(adventure.profile(self.r['world'],i)['items']) for i in (0,1)],[1,1]);combat.step(self.r,107);self.assertEqual(self.r['world']['coins'],150)
     def test_gate_requires_clear_proximity_two_and_fresh_room(self):
         self.assertFalse(adventure.confirm(self.g,0,0,100));self.clear(101);self.assertFalse(adventure.confirm(self.g,0,0,101));self.g['actors']['0'].update(x=500,y=120);self.assertTrue(adventure.confirm(self.g,0,0,102));self.g['actors']['0'].update(x=440,y=470);adventure.update(self.g);self.assertEqual(self.a['ready'],[]);self.gate(103);self.assertFalse(adventure.confirm(self.g,0,0,104))
+    def test_automatic_gate_requires_clear_and_both_alive_nearby(self):
+        self.g['actors']['0'].update(x=500,y=120)
+        self.g['actors']['1'].update(x=500,y=120)
+        combat.step(self.r,100.01);self.assertEqual(self.a['index'],0)
+        self.g['actors']['1'].update(x=440,y=470)
+        self.clear(101);self.assertEqual(self.a['index'],0);self.assertEqual(self.a['ready'],[0])
+        self.g['actors']['0'].update(x=440,y=470)
+        combat.step(self.r,101.1);self.assertEqual(self.a['ready'],[])
+        self.g['actors']['1'].update(x=500,y=120)
+        combat.step(self.r,101.2);self.assertEqual(self.a['index'],0)
+        self.g['actors']['0'].update(x=500,y=120)
+        combat.step(self.r,101.3);self.assertEqual(self.a['index'],1);self.assertEqual(self.a['ready'],[])
+        combat.step(self.r,101.4);self.assertEqual(self.a['index'],1)
+    def test_automatic_gate_solo_and_paused(self):
+        self.g['actors'].pop('1');self.g['solo']=True
+        self.clear(101);self.g['actors']['0'].update(x=500,y=120)
+        self.g['pausedAt']=101
+        combat.step(self.r,102);self.assertEqual(self.a['index'],0)
+        self.g.pop('pausedAt')
+        combat.step(self.r,102.1);self.assertEqual(self.a['index'],1)
     def test_rest_revive_and_no_infinite_heal(self):
         self.g['actors']['0']['hp']=0;self.clear(101);self.assertEqual(self.g['actors']['0']['hp'],19);self.gate(102);self.clear(103);self.g['actors']['0']['hp']=10;self.gate(104);hp=self.g['actors']['0']['hp'];self.assertGreater(hp,10);combat.step(self.r,105);self.assertEqual(self.g['actors']['0']['hp'],hp)
     def test_failed_run_no_rewards(self):

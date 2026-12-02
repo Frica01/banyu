@@ -1865,7 +1865,7 @@ export function createGame(readState, options = {}) {
     }
 
     drawBattle(battle, now, t, dt, id) {
-      if(battle.adventure){const a=battle.adventure;const {x,y,radius}=a.gate;if(a.gateOpen){this.sprite('rc1-battle-exit','rc1-cave',x,y,95,{width:95,depth:y-4,alpha:.85});this.floor.fillStyle(0x75dec0,.2).fillEllipse(x,y*pitch,radius*2,radius*2*pitch);this.ring(x,y,radius,0x98f4d0,.85,3);this.ring(x,y,30+Math.sin(t*3)*7,0xc4ffdf,.9,2);this.label('gate','出口 · '+a.ready.length+'/2',x,y*pitch-112,'#d3ffdd',18);}else if(a.kind!=='boss'){this.ring(x,y,35,0xc8ab7a,.55,2);this.label('gate','出口封锁',x,y*pitch-32,'#e2ceaa',16);}} 
+      if(battle.adventure){const a=battle.adventure;const {x,y,radius}=a.gate;if(a.gateOpen){this.sprite('rc1-battle-exit','rc1-cave',x,y,95,{width:95,depth:y-4,alpha:.85});this.floor.fillStyle(0x75dec0,.2).fillEllipse(x,y*pitch,radius*2,radius*2*pitch);this.ring(x,y,radius,0x98f4d0,.85,3);this.ring(x,y,30+Math.sin(t*3)*7,0xc4ffdf,.9,2);this.label('gate',Object.keys(battle.actors).length===1?'走入光圈 · 下一房间':'集合 · '+a.ready.length+'/'+Object.keys(battle.actors).length,x,y*pitch-112,'#d3ffdd',18);}else if(a.kind!=='boss'){this.ring(x,y,35,0xc8ab7a,.55,2);this.label('gate','出口封锁',x,y*pitch-32,'#e2ceaa',16);}} 
       for(const [i,p] of (battle.sigils?.pads||[]).entries()){const ready=!!battle.sigils.ready?.[i]?.length;this.floor.fillStyle(ready?0x7eefd0:0x58bcbf,.23).fillEllipse(p.x,p.y*pitch,p.radius*2,p.radius*2*pitch);this.ring(p.x,p.y,p.radius,ready?0xbaffd6:0x80d8e6,.95,3);this.label(`sigil-${i}`,ready?'符印已激活':'站入符印',p.x,p.y*pitch+26,'#bdf8e5',15);}
       for(const [i,o] of (battle.obstacles||[]).entries()){
         this.shadow(o.x,o.y,o.radius*2.2);this.ring(o.x,o.y,o.radius,0xbeb6a0,.6,2);

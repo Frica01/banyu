@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix06';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-mobile-feedback';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -135,10 +135,10 @@ function renderGuide() {
   if (!visible) return;
   $('#guideMap').hidden=!!combat||hybridControls();$('#guideJourney').hidden=!!combat||!!state?.party||hybridControls();
   const mobile = touchControls.matches;
-  const movement = mobile ? (hybridControls()?'轻点地面行走，拖动空地看风景，双指缩放':'使用摇杆或点击移动') : '用 WASD 或方向键移动';
+  const movement = mobile ? (combat?'左侧摇杆移动':'轻点地面行走，拖动空地看风景，双指缩放') : '用 WASD 或方向键移动';
   const interaction = mobile ? '直接点击场景物件，自动走近并互动' : '按 E 或点右下角的交互按钮';
   const role = roles[combat?.actors[String(id)]?.role];
-  const fighting = mobile ? '点敌人锁定并攻击，点地面移动，技能与闪避仍在右下角' : '长按 J 自动攻击，鼠标左键瞄准，Tab 切换锁定，K/E/Q/R 放技能，空格闪避';
+  const fighting = mobile ? '左侧摇杆移动，右侧攻击与技能；清场后走入出口光圈自动前往，双人须集合' : '长按 J 自动攻击，鼠标左键瞄准，Tab 切换锁定，K/E/Q/R 放技能，空格闪避';
   const roleHelp = role ? `你的${role.skill}可${role.skillHint}。` : '';
   const steps = {
     move: ['初来小岛 · 随心走走', `${movement}。你操控的是带浅色脚环的旅人。没有必做任务。`],
@@ -436,6 +436,7 @@ function renderStatus() {
   const current=me()?.scene||'home',inside=current==='interior',inTown=current==='town',atSea=current==='sea',onIsland=current==='island';
   document.body.dataset.scene = combat?.mode || current;
   document.body.classList.toggle('battle-mobile',!!combat);
+  if(!combat&&pointer!==null)stopStick();
   if(combat&&hybridControls()&&$('#expeditions').classList.contains('open')){$('#expeditions').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}
   renderAmbient();
   renderCompanion();
@@ -522,7 +523,7 @@ function renderStatus() {
     const adv=combat.adventure;
     const route=$('#roomRoute');route.hidden=!adv;const routeKey=adv?JSON.stringify([adv.index,adv.route]):'';if(route.dataset.key!==routeKey){route.dataset.key=routeKey;route.replaceChildren();if(adv)for(const [i,name] of (adv.route||['入口','回廊','营地','圣殿']).entries()){const step=document.createElement('span');step.textContent=name;step.className=i===adv.index?'active':i<adv.index?'done':'';if(i===adv.index)step.setAttribute('aria-current','step');route.append(step);}}
     $('#battleTitle').textContent = adv?`${adv.name} · ${adv.index+1}/4 · ${({casual:'休闲',normal:'普通',hard:'困难'}[adv.difficulty]||'普通')}`:`${defense ? '守卫水晶' : '地下遗迹'} · ${combat.wave}/3 波`;
-    const gate=$('#roomGate');gate.hidden=!adv?.gateOpen||combat.phase!=='playing';gate.disabled=!canFight||!adv||adv.ready.includes(id)||Math.hypot(actor.x-adv.gate.x,actor.y-adv.gate.y)>adv.gate.radius;gate.textContent=solo?'前往下一房间':adv?.ready.includes(id)?`等待伙伴确认 (${adv.ready.length}/2)`:`确认前往下一房间 (${adv?.ready.length??0}/2)`;
+    const gate=$('#roomGate');gate.hidden=true;gate.disabled=true; // Passage is now authoritative on arrival, not a second tap.
     const loot=combat.reward?.loot?.[String(id)];$('#adventureLoot').hidden=!loot;const lootBox=$('#adventureLoot');const lootKey=loot?.id||'';if(lootBox.dataset.key!==lootKey){lootBox.dataset.key=lootKey;lootBox.replaceChildren();if(loot){lootBox.className='reward-loot '+loot.rarity;const icon=document.createElement('img');icon.src=`/art/v25/item-${loot.slot}.webp`;icon.alt='';const label=document.createElement('span');label.textContent=`个人掉落：${itemText(loot)}${loot.overflow?' · 背包已满，转为3材料':''}`;lootBox.append(icon,label);}}
     $('#battleRole').textContent = role?.name || '';
     const party = $('#partyBars');
@@ -535,7 +536,8 @@ function renderStatus() {
     }
     const boss=combat.enemies.find(e=>e.boss&&e.hp>0);$('#bossBar').hidden=!boss;$('#bossBar').textContent=boss?`遗迹领主 · ${['','苏醒','守卫','狂暴'][boss.stage||1]} · ${boss.hp}/${boss.max}${combat.sigils?.boss===boss.id?' · 符印护盾':combat.enemies.some(e=>e.summonedBy===boss.id&&e.hp>0)?' · 护卫减伤':''}`:'';
     const bossHealth=$('#bossHealth');bossHealth.hidden=!boss;if(boss){bossHealth.max=boss.max;bossHealth.value=boss.hp;}
-    $('#battleStats').textContent = defense ? `水晶 ${combat.base} · 物资 ${combat.supply}` : adv?.gateOpen?(solo?'出口已开放 · 前往北侧光圈并确认':'出口已开放 · 两人前往北侧光圈并确认'):adv?(adv.kind==='boss'?'击败领主与护卫':'清除敌人，解锁下一房间'):'石柱可阻挡移动及弹道';
+    $('#battleStats').textContent = defense ? `水晶 ${combat.base} · 物资 ${combat.supply}` : adv?.gateOpen?(solo?'出口已开放 · 走入光圈自动前往下一房间':`出口已开放 · 两人集合 ${adv.ready.length}/2 后自动前往`):adv?(adv.kind==='boss'?'击败领主与护卫':'清除敌人，解锁下一房间'):'石柱可阻挡移动及弹道';
+    $('#battleStats').classList.toggle('gate-open',!!adv?.gateOpen);
     const link=$('#linkStatus');link.hidden=!adv;const ward=combat.sigils;link.textContent=solo?(ward?'站入青色符印即可破阵':`成功破阵 ${combat.wardsBroken||0} 次`):ward?`双人破阵 · 分别站入青色符印 ${ward.ready?.filter(v=>v.length).length||0}/2 · ${Math.max(0,Math.ceil(ward.until-t))}秒 · ${wardHint(ward,actor,t)}`:combat.phase==='playing'?`连携 ${combat.combos||0}次 · 3秒内交替命中同一敌人`:`连携 ${combat.combos||0}次 · 成功破阵 ${combat.wardsBroken||0}次`;link.classList.toggle('ward-active',!!ward);
     const score=$('#combatScore');score.hidden=combat.phase==='playing'||!combat.stats;score.textContent=Object.entries(combat.stats||{}).map(([slot,s])=>`${players.find(p=>String(p.id)===slot)?.name||'旅人'+slot}：${statText(s)}`).join('\n');
     $('#leave').textContent = combat.returnAt ? '立即回家' : '结束远征';
@@ -901,6 +903,7 @@ addEventListener('pointerup',releaseAttack);
 addEventListener('pointercancel',releaseAttack);
 
 pad.addEventListener('pointerdown', event => {
+  if(hybridControls()&&!state?.combat)return;
   if (!connected || orientationBlocked || document.hidden || sceneLoading64 || pointer !== null || all('dialog[open]').length) return;
   if(!hybridControls())return;
   clearTap();if(state?.combat){pinchR07.reset();activeTouchesR08.clear();scenePressMobile=null;sceneDragMobile=null;touchSceneR07=null;}
@@ -970,13 +973,31 @@ $('#entryForm').onsubmit = event => { event.preventDefault(); if(entryMode==='du
 $('#returnLobby').onclick=()=>returnToLobby();$('#sceneLoadingExit64').onclick=returnToLobby;$('#sceneLoadingRetry64').onclick=()=>game?.scene?.getScenes(true)[0]?.retryScenic64();
 $('#invite').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); notice('邀请链接已复制。'); }
-  catch { prompt('复制邀请链接', location.href); }
+  catch { openActionDialog('复制邀请链接','长按下方链接复制，或使用复制按钮。',null,location.href); }
 };
 $('#guideToggle').onclick = () => setGuide(guideMode === 'help' ? null : 'help');
 $('#guideClose').onclick = () => setGuide(null);
 $('#guideMap').onclick=()=>openMap();
 $('#guideJourney').onclick=()=>openJourney();
 $('#journeyOpen').onclick=()=>openJourney();
+// In-game prompts follow the same logical landscape as every other panel.
+let actionPending=null;
+function openActionDialog(title,message,callback=null,link=''){
+ const d=$('#actionDialog');if(d.open)return;
+ resetInput();actionPending={callback,room};d.returnValue='';
+ $('#actionTitle').textContent=title;$('#actionMessage').textContent=message;
+ $('#actionLink').hidden=!link;$('#actionLink').value=link;
+ $('#actionConfirm').textContent=link?'复制':'确认';$('#actionCancel').textContent=link?'关闭':'取消';
+ d.showModal();
+}
+function confirmGame(message,callback){openActionDialog('请确认',message,callback);}
+$('#actionConfirm').onclick=async()=>{
+ const d=$('#actionDialog'),link=$('#actionLink');
+ if(!link.hidden){try{await navigator.clipboard.writeText(link.value);d.close();notice('邀请链接已复制。');}catch{link.focus();link.select();}return;}
+ d.close('confirm');
+};
+$('#actionCancel').onclick=()=>$('#actionDialog').close();
+$('#actionDialog').addEventListener('close',()=>{const pending=actionPending;actionPending=null;if($('#actionDialog').returnValue==='confirm'&&pending?.room===room&&connected)pending.callback?.();});
 let layoutKeyR10=null;
  // Keep one stable row on mobile. Move secondary life actions into the existing
  // More menu without cloning buttons or losing event handlers; restore desktop order.
@@ -1056,7 +1077,7 @@ function renderInvite(){
   const inv=state?.invite, dialog=$('#inviteDialog');
   if(!connected||orientationBlocked||!inv){if(dialog.open)dialog.close();shownInvite=null;return;}
   if(shownInvite!==inv.id){resetInput();shownInvite=inv.id;if(sound&&inv.by!==id)new Audio('/art/v25/skill.ogg').play().catch(()=>{});}
-  if(!dialog.open){if($('#dateDialog').open)$('#dateDialog').close();if($('#npcDialog').open)$('#npcDialog').close();if($('#memoryDialog').open)$('#memoryDialog').close();if($('#mailDialog').open)$('#mailDialog').close();if($('#graphicsDialog').open)$('#graphicsDialog').close();if($('#mapDialog').open)$('#mapDialog').close();if($('#modal').open)$('#modal').close();if($('#lifeDialog').open)$('#lifeDialog').close();if(inv.kind==='leave')dialog.show();else dialog.showModal();}
+  if(!dialog.open){if($('#actionDialog').open)$('#actionDialog').close();if($('#dateDialog').open)$('#dateDialog').close();if($('#npcDialog').open)$('#npcDialog').close();if($('#memoryDialog').open)$('#memoryDialog').close();if($('#mailDialog').open)$('#mailDialog').close();if($('#graphicsDialog').open)$('#graphicsDialog').close();if($('#mapDialog').open)$('#mapDialog').close();if($('#modal').open)$('#modal').close();if($('#lifeDialog').open)$('#lifeDialog').close();if(inv.kind==='leave')dialog.show();else dialog.showModal();}
   const seconds=Math.max(0,Math.ceil(inv.until-now())), own=inv.by===id, ready=inv.phase==='ready', pending=inv.phase==='pending', countdown=inv.phase==='countdown';
   $('#inviteTitle').textContent=countdown?`远征即将开始 · ${seconds}`:ready?'远征准备':inviteNames[inv.kind]||'双人邀请';
   $('#inviteText').textContent=pending?(own?`等待伙伴确认 · ${seconds} 秒`:`${inv.name} 邀请你${inviteNames[inv.kind]} · ${seconds} 秒`):ready?`选择职业，双方准备后开始 · ${seconds} 秒`:'双方已准备，准备出发！';
@@ -1095,7 +1116,7 @@ function renderEquipment(w,disabled){
  const setList=$('#equipmentSets');setList.replaceChildren();for(const [name,names,two,three] of gearSets){const count=new Set(pr.items.filter(i=>pr.equipped[i.slot]===i.id&&names.includes(i.name)).map(i=>i.slot)).size;const el=document.createElement('div');el.className='set-row'+(count>=2?' active':'');el.textContent=`${name} ${count}/3 · 2件 ${two}${count>=2?' ✓':''} · 3件 ${three}${count>=3?' ✓':''}`;setList.append(el);}
  const list=$('#equipmentList');list.replaceChildren();
  const makeButton=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=disabled;b.onclick=fn;return b;};
- for(const item of pr.items){const row=document.createElement('div');row.className='loot-row '+item.rarity;const title=document.createElement('span');title.textContent=itemText(item);const equipped=pr.equipped[item.slot]===item.id;const actions=document.createElement('div');actions.append(makeButton(equipped?'卸下':'穿戴',()=>send({type:equipped?'combat_unequip':'combat_equip',item:item.id})));if(!equipped)actions.append(makeButton('分解',()=>{if(confirm('确认分解 '+item.name+'？'))send({type:'combat_salvage',item:item.id});}));const icon=document.createElement('img');icon.src=`/art/v25/item-${item.slot}.webp`;icon.alt='';row.append(icon,title,actions);list.append(row);}
+ for(const item of pr.items){const row=document.createElement('div');row.className='loot-row '+item.rarity;const title=document.createElement('span');title.textContent=itemText(item);const equipped=pr.equipped[item.slot]===item.id;const actions=document.createElement('div');actions.append(makeButton(equipped?'卸下':'穿戴',()=>send({type:equipped?'combat_unequip':'combat_equip',item:item.id})));if(!equipped)actions.append(makeButton('分解',()=>{confirmGame('确认分解 '+item.name+'？',()=>send({type:'combat_salvage',item:item.id}));}));const icon=document.createElement('img');icon.src=`/art/v25/item-${item.slot}.webp`;icon.alt='';row.append(icon,title,actions);list.append(row);}
  if(!pr.items.length)list.textContent='完成四室远征即可获得个人装备。';
  const talents=$('#talentList');talents.replaceChildren();for(const [role,options] of Object.entries(talentOptions)){const row=document.createElement('div');row.className='talent-row';const title=document.createElement('span');title.textContent=roles[role].name;row.append(title);for(const [key,label] of options){const b=makeButton(label,()=>send({type:'combat_talent',role,talent:key}));b.setAttribute('aria-pressed',String(pr.talents[role]===key));row.append(b);}talents.append(row);}
 }
@@ -1137,13 +1158,13 @@ function renderLife(){
   if(!house){text('回到客厅、厨房或卧室，就能开始日常生活。');row(button('回到共同客厅',()=>{$('#lifeDialog').close();setNavigation('interior');}));return;}
   if(hearthTab60==='food'){
    text(`食材：鲜鱼 ${d.fish||0} · 香草 ${d.herbs||0} · 番茄 ${td.tomatoes||0} · 小麦 ${td.wheat||0}。${counter?'已在厨房工作台附近':'请靠近厨房工作台'}`);
-   if(ready){text('已经做好：'+hearthRecipes60[ready.recipe][0]+'，等待端上餐桌。');row(button('去餐桌时光',()=>{hearthTab60='table';lifeSignature='';renderLife();}),button('收起待端料理',()=>{if(window.confirm('收起料理？不会返还食材。'))hearthSend60('discard',{confirm:true});},busy||!counter));}
+   if(ready){text('已经做好：'+hearthRecipes60[ready.recipe][0]+'，等待端上餐桌。');row(button('去餐桌时光',()=>{hearthTab60='table';lifeSignature='';renderLife();}),button('收起待端料理',()=>{confirmGame('收起料理？不会返还食材。',()=>hearthSend60('discard',{confirm:true}));},busy||!counter));}
    else if(draft){text('正在准备 '+hearthRecipes60[draft.recipe][0]+' · '+hearthRecipes60[draft.recipe][1]);const steps=document.createElement('div');steps.className='hearth60-steps';for(let i=0;i<3;i++){const b=button((i<draft.step?'✓ ':i===draft.step?'→ ':'')+(['tea','coffee'].includes(draft.recipe)?['准备杯具','备好饮品','冲泡热饮'][i]:hearthStepNames60[i]),()=>hearthSend60('step',{step:hearthSteps60[i]}),busy||!counter||i!==draft.step);steps.append(b);}body.append(steps);text('两人均可继续下一步；只有最后烹饪成功才消耗食材。');row(button('取消准备',()=>hearthSend60('cancel'),busy||!counter));}
    else {const grid=document.createElement('div');grid.className='hearth60-recipes';for(const [key,[label,needs]] of Object.entries(hearthRecipes60)){const b=button('',()=>hearthSend60('start',{recipe:key}),busy||!counter),img=document.createElement('img'),name=document.createElement('strong'),small=document.createElement('small');img.src=`/art/v25/v60a6-${key}.webp`;img.alt='';name.textContent=label;small.textContent=needs;b.append(img,name,small);grid.append(b);}body.append(grid);}
    row(button('远征餐盒（旧玩法）',()=>{lifeMode='kitchen';lifeSignature='';renderLife();},!kitchen));
   }else if(hearthTab60==='table'){
    text(ready?'待端料理：'+hearthRecipes60[ready.recipe][0]:'在厨房准备料理，再端到本房间的餐桌。');if(!tables.length)text('本房间暂无餐桌，可先通过全屋布置添加。');
-   for(const f of tables){const q=f.supper60,close=nearLife(...furniturePos(f),100),box=document.createElement('section');box.className='hearth60-card';const title=document.createElement('strong');title.textContent=`餐桌 ${f.slot+1} · ${close?'在附近':'请靠近'}`;box.append(title);if(q){const img=document.createElement('img');img.src=`/art/v25/v60a6-${q.recipe}.webp`;img.alt='';box.append(img);const info=document.createElement('p');info.textContent=hearthRecipes60[q.recipe][0]+` · ${q.eaten.includes(id)?'你已享用':'留有你的一份'} · ${q.eaten.length}/${soloPlay()?1:2} 已用餐`;box.append(info,button('享用我的一份',()=>{hearthSend60('eat',{slot:f.slot});},busy||!close||q.eaten.includes(id)),button('收拾剩余料理',()=>{if(window.confirm('收拾剩余料理？不会返还食材。'))hearthSend60('clear',{slot:f.slot,confirm:true});},busy||!close));}else box.append(button('端上餐桌',()=>hearthSend60('serve',{slot:f.slot}),busy||!close||!ready));body.append(box);}
+   for(const f of tables){const q=f.supper60,close=nearLife(...furniturePos(f),100),box=document.createElement('section');box.className='hearth60-card';const title=document.createElement('strong');title.textContent=`餐桌 ${f.slot+1} · ${close?'在附近':'请靠近'}`;box.append(title);if(q){const img=document.createElement('img');img.src=`/art/v25/v60a6-${q.recipe}.webp`;img.alt='';box.append(img);const info=document.createElement('p');info.textContent=hearthRecipes60[q.recipe][0]+` · ${q.eaten.includes(id)?'你已享用':'留有你的一份'} · ${q.eaten.length}/${soloPlay()?1:2} 已用餐`;box.append(info,button('享用我的一份',()=>{hearthSend60('eat',{slot:f.slot});},busy||!close||q.eaten.includes(id)),button('收拾剩余料理',()=>{confirmGame('收拾剩余料理？不会返还食材。',()=>hearthSend60('clear',{slot:f.slot,confirm:true}));},busy||!close));}else box.append(button('端上餐桌',()=>hearthSend60('serve',{slot:f.slot}),busy||!close||!ready));body.append(box);}
   }else{
    text('在沙发上读书或听雨，在床边道一声晚安。没有奖励、时间限制或强制同步。');if(!seats.length)text('本房间暂无沙发或床铺。');for(const f of seats){const close=nearLife(...furniturePos(f),100);row(button(`${lifeFurniture[f.item][0]} · 阅读`,()=>{hearthSend60('read',{slot:f.slot});},busy||!close),button(state.atmosphere?.weather==='rain'?'一起听雨':'静静休息',()=>hearthSend60('rain',{slot:f.slot}),busy||!close),...(['bed','doublebed'].includes(f.item)?[button('晚安休息',()=>hearthSend60('sleep',{slot:f.slot}),busy||!close)]:[]));}
   }
@@ -1258,7 +1279,7 @@ function renderLife(){
   function card(k,title,desc){const el=document.createElement('section');el.className='flower55-card';if(k){const im=document.createElement('img');im.src=`/art/v25/v55-flower-${k}.webp`;im.alt=flower55Names[k];el.append(im);}const hd=document.createElement('strong');hd.textContent=title;el.append(hd);const sub=document.createElement('small');sub.textContent=desc;el.append(sub);cards.append(el);return el;}
   if(flower55Tab==='plant'){
     const select=document.createElement('select');select.setAttribute('aria-label','花卉品种');for(const k of Object.keys(flower55Names)){const opt=document.createElement('option');opt.value=k;opt.textContent=flower55Names[k]+' · '+flower55Times[k]+(unlocked(k)?'':' · 待培育');opt.disabled=!unlocked(k);select.append(opt);}if(!unlocked(flower55Choice))flower55Choice='daisy';select.value=flower55Choice;select.onchange=()=>{flower55Choice=select.value;lifeSignature='';renderLife();};tabs.append(select);
-    for(let i=0;i<3;i++){const f=h.flowers?.[i],close=p?.scene==='home'&&nearLife(530+i*40,270),ripe=f&&f.ready<=now();const el=card(f?.kind||flower55Choice,`${i+1}号 · ${f?flower55Names[f.kind]:'空花圃'}`,f?(ripe?'盛开 · 随时采摘':'还需 '+flower55Time(f.ready-now())):'免费种植 · '+flower55Times[flower55Choice]);if(f){if(!ripe)el.querySelector('small').dataset.flowerReady=f.ready;el.append(button('采摘 2枝',()=>lifeSend('flower_harvest',{bed:i}),!close||!ripe));el.append(button('清理',()=>{if(confirm('清理后这株花将消失，确定吗？'))lifeSend('flower_clear',{bed:i});},!close));}else el.append(button('种下'+flower55Names[flower55Choice],()=>lifeSend('flower_plant',{bed:i,flower:flower55Choice}),!close));}
+    for(let i=0;i<3;i++){const f=h.flowers?.[i],close=p?.scene==='home'&&nearLife(530+i*40,270),ripe=f&&f.ready<=now();const el=card(f?.kind||flower55Choice,`${i+1}号 · ${f?flower55Names[f.kind]:'空花圃'}`,f?(ripe?'盛开 · 随时采摘':'还需 '+flower55Time(f.ready-now())):'免费种植 · '+flower55Times[flower55Choice]);if(f){if(!ripe)el.querySelector('small').dataset.flowerReady=f.ready;el.append(button('采摘 2枝',()=>lifeSend('flower_harvest',{bed:i}),!close||!ripe));el.append(button('清理',()=>{confirmGame('清理后这株花将消失，确定吗？',()=>lifeSend('flower_clear',{bed:i}));},!close));}else el.append(button('种下'+flower55Names[flower55Choice],()=>lifeSend('flower_plant',{bed:i,flower:flower55Choice}),!close));}
     text(near?'每株成熟后可采2枝，也可以一直留在花圃观赏。':'请走近共同纪念花园再种植或采摘。');
   }else if(flower55Tab==='cross'){
     for(const k of Object.keys(flower55Names)){const parents=flower55Parents[k],el=card(k,flower55Names[k],`${(g.discovered||[]).includes(k)?'已收录':'尚未采摘'} · 花材 ${stems(k)}枝`);if(parents&&!unlocked(k))el.append(button('培育：'+parents.map(x=>flower55Names[x]).join('+'),()=>lifeSend('flower_cross',{flower:k}),!near||parents.some(x=>stems(x)<1)));else el.append(document.createTextNode('可免费种植 · '+flower55Times[k]));}
@@ -1660,7 +1681,7 @@ function renderMemories(){
   if(memoryMode==='wishes')card.append(memoryElement('small',v.completed?'已共同实现 · '+new Date(v.completed*1000).toLocaleDateString():`双方确认 ${v.done?.length||0}/2`));
   const actions=document.createElement('div');actions.className='memory-actions';const liked=v.hearts?.includes(id);actions.append(memoryButton(`${liked?'♥':'♡'} ${v.hearts?.length||0}`,()=>memorySend('heart',{id:v.id,value:!liked})));
   if(memoryMode==='wishes'&&!v.completed){const confirmed=v.done?.includes(id);actions.append(memoryButton(confirmed?'撤回确认':'确认实现',()=>memorySend('wish',{id:v.id,value:!confirmed})));}
-  if(v.by===id){if(!v.completed)actions.append(memoryButton('编辑',()=>{memoryEdit=v.id;$('#memoryName').value=v.title;$('#memoryText').value=v.text;$('#memoryDate').value=v.date||'';memorySignature='';renderMemories();$('#memoryName').focus();},!!memoryPending));actions.append(memoryButton('删除',()=>{if(confirm('移除这条纪念记录？')){memorySend('remove',{id:v.id});if(memoryEdit===v.id)resetMemoryForm();}},!!memoryPending));}
+  if(v.by===id){if(!v.completed)actions.append(memoryButton('编辑',()=>{memoryEdit=v.id;$('#memoryName').value=v.title;$('#memoryText').value=v.text;$('#memoryDate').value=v.date||'';memorySignature='';renderMemories();$('#memoryName').focus();},!!memoryPending));actions.append(memoryButton('删除',()=>{confirmGame('移除这条纪念记录？',()=>{memorySend('remove',{id:v.id});if(memoryEdit===v.id)resetMemoryForm();});},!!memoryPending));}
   card.append(actions);list.append(card);
  }
 }
@@ -1852,7 +1873,7 @@ function memory60Card(e,view){
  if(bits.length)card.append(dateEl('small',bits.join(' · ')));if(s.text)card.append(dateEl('p',s.text));if(s.present?.length)card.append(dateEl('small','当时同场景：'+s.present.map(q=>q.name).join('、')));
  if(s.home)card.append(dateEl('small',`当时的家 · 客厅 ${s.home.living} 件家具 · ${Object.entries(s.home.rooms).map(([k,n])=>(memory60Scenes[k]||k)+' '+n+' 件').join(' · ')} · 庭院 ${s.home.yard} 件装饰`));
  if(e.card?.moment)card.append(dateEl('p',e.card.moment));if(e.card?.players?.length)card.append(dateEl('small',e.card.players.map(q=>q.name).join(' & ')));
- if(view.tab!=='review'){const pinned=view.pinned?.includes(e.id),row=dateEl('div','','memory60-card-actions');row.append(dateButton(pinned?'移出纪念册':'♡ 珍藏这一页',()=>memory60Send(pinned?'unpin':'pin',{id:e.id})));if(s.kind==='daily'&&s.player===id)row.append(dateButton('删除手写记录',()=>{if(confirm('删除这条自己写下的日常？纪念册中的对应条目也会移除。'))memory60Send('remove',{id:e.id,confirm:true});}));card.append(row);}return card;
+ if(view.tab!=='review'){const pinned=view.pinned?.includes(e.id),row=dateEl('div','','memory60-card-actions');row.append(dateButton(pinned?'移出纪念册':'♡ 珍藏这一页',()=>memory60Send(pinned?'unpin':'pin',{id:e.id})));if(s.kind==='daily'&&s.player===id)row.append(dateButton('删除手写记录',()=>{confirmGame('删除这条自己写下的日常？纪念册中的对应条目也会移除。',()=>memory60Send('remove',{id:e.id,confirm:true}));}));card.append(row);}return card;
 }
 function renderMemory60(){
  const v=memory60Data;if(!v||v.tab!==memory60Tab)return;
@@ -1871,7 +1892,7 @@ for(const b of all('[data-cover60]'))b.onclick=()=>memory60Send('cover',{value:b
 $('#memory60Dates').onclick=()=>{$('#memory60Dialog').close();openMemories('dates');};$('#memory60Return').onclick=()=>{$('#memoryDialog').close();openMemory60();};
 $('#memory60Write').onsubmit=e=>{e.preventDefault();memory60Send('moment',{title:$('#memory60Name').value,text:$('#memory60Text').value});};
 $('#memory60Seal').onsubmit=e=>{e.preventDefault();memory60Send('letter',{title:$('#memory60LetterTitle').value,text:$('#memory60LetterText').value,open_at:Math.floor(new Date($('#memory60When').value).getTime()/1000)});};
-$('#memory60Export').onclick=()=>{if(confirm(soloPlay()?'导出个人日常与纪念册？文件含个人文字，请妥善保存。时光信不会导出。':'导出共同日常与纪念册？文件含双方共享的私人文字，请妥善保存。时光信不会导出。'))memory60Send('export');};$('#memory60Refresh').onclick=()=>loadMemory60();for(const k of ['Group','Year'])$('#memory60'+k).onchange=()=>{if(memory60Pending)return;memory60Page=0;loadMemory60();};
+$('#memory60Export').onclick=()=>{confirmGame(soloPlay()?'导出个人日常与纪念册？文件含个人文字，请妥善保存。时光信不会导出。':'导出共同日常与纪念册？文件含双方共享的私人文字，请妥善保存。时光信不会导出。',()=>memory60Send('export'));};$('#memory60Refresh').onclick=()=>loadMemory60();for(const k of ['Group','Year'])$('#memory60'+k).onchange=()=>{if(memory60Pending)return;memory60Page=0;loadMemory60();};
 $('#memory60Prev').onclick=()=>{if(!memory60Pending&&memory60Page>0){memory60Page--;loadMemory60();}};$('#memory60Next').onclick=()=>{if(!memory60Pending){memory60Page++;loadMemory60();}};
 $('#memory60Dialog').addEventListener('close',()=>{resetInput();clearTimeout(memory60Timer);memory60Pending=null;memory60Data=null;$('#memory60Feedback').textContent='';});
 

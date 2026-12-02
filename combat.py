@@ -432,6 +432,8 @@ def step(r,t):
             else:e['cast']={'x':target_a['x'],'y':target_a['y'],'radius':42,'until':t+.45,'duration':.45}
     step_towers(g,t)
     success=adventure.update(g) if g.get('adventure') else g['wave']==3 and not any(e['hp']>0 for e in g['enemies']);failed=not any(a['hp']>0 for a in g['actors'].values()) or g['base']<=0 or t>=g['end']
+    if not success and not failed and g.get('adventure'):
+        adventure.advance_at_gate(g,t)
     if success or failed:
         g.pop('sigils',None)
         g['phase']='won' if success and not failed else 'lost';g['returnAt']=t+(18 if g.get('adventure') else RETURN_DELAY);g['shots']=[]

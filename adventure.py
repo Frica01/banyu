@@ -116,3 +116,15 @@ def update(g):
                 if actor['hp']<=0 and any(v['hp']>0 for v in g['actors'].values()):actor['hp']=max(1,round(actor['max']*.2))
         a['gateOpen']=True;g['shots']=[]
     return a['kind']=='boss' and not any(e['hp']>0 for e in g['enemies'])
+
+def advance_at_gate(g,t):
+    """Authoritative proximity transition. A lone partner cannot pull the other through."""
+    a=g.get('adventure')
+    if not a or g['phase']!='playing' or g.get('pausedAt') or not a['gateOpen'] or a['index']>=len(ROOMS)-1:
+        return False
+    actors=g['actors']
+    a['ready']=[v['id'] for v in actors.values() if v['hp']>0 and math.hypot(v['x']-GATE['x'],v['y']-GATE['y'])<=GATE['radius']]
+    if actors and len(a['ready'])==len(actors):
+        enter(g,a['index']+1,t)
+        return True
+    return False
