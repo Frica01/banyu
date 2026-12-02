@@ -1,0 +1,3 @@
+PASS independent notes, live sync, stale update rejected
+PASS actual harvest completes offline partner plan, no extra economic reward
+PASS SQLite restart preserves notes, history and offline recap

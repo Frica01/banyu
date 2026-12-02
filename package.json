@@ -1,0 +1,1 @@
+{"name":"banyu-renderer","version":"4.0.0","private":true,"type":"module","scripts":{"vendor:three":"node tools/vendor-three.mjs"},"dependencies":{"three":"0.180.0"}}

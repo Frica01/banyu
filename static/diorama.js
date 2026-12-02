@@ -1,6 +1,6 @@
-import {createGame} from './engine.js?v=58.0';
+import {createGame} from './engine.js?v=59.0';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=55.0';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=59.0';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -137,6 +137,7 @@ function connect(reconnecting=false) {
     if(!message||typeof message!=='object')return;
     lastPacket=performance.now();
     if(message.type==='pong')return;
+    if(message.type==='together59_result'){if(message.ok){togetherDraft59=null;togetherPlanDraft59=null;}if($('#collectionDialog').open)$('#collectionFeedback').textContent=message.message||'';else notice(message.message||'');return;}
     if(message.type==='collection58_result'){const el=$('#collectionFeedback');el.textContent=message.message||'';if(!$('#collectionDialog').open){if($('#npcDialog').open){writeConversationLine(message.message||'');}else notice(message.message||'');}return;}
     if(message.type==='home56_result'){if(message.ok&&message.action==='leave'){home56Draft='';home56Kind='note';lifeSignature='';}if(message.message)notice(message.message);return;}
     if(message.type==='npc_dialogue'){receiveConversation(message);return;}
@@ -1272,7 +1273,7 @@ $('#dateOpen').onclick=openDates;$('#datePlaces').onclick=()=>{dateTab='places';
 
 // 5.8: one shared catalog, cosmetic controls and a wall-mounted display.
 let collectionTab58='nature',collectionSig58='';
-const collectionTabs58={nature:'自然',travel:'旅行与故事',wardrobe:'衣橱',furniture:'家具',pet:'宠物',display:'小屋陈列'};
+const collectionTabs58={together:'长久的陪伴',nature:'自然',travel:'旅行与故事',wardrobe:'衣橱',furniture:'家具',pet:'宠物',display:'小屋陈列'};
 function ensureWardrobe58(){for(const q of state?.collections58?.catalog||[]){if(q.category!=='wardrobe'||$(`[data-outfit="${q.look}"]`))continue;const b=dateButton('',()=>send({type:'look',index:q.look}));b.dataset.outfit=q.look;b.setAttribute('aria-pressed','false');const im=document.createElement('img');im.src='/art/v25/'+q.art+'.webp';im.alt='';b.append(im,dateEl('span',q.name),dateEl('small','选择'));$('#wardrobeGrid').append(b);}}
 function collectionImage58(q){const im=document.createElement('img');im.src='/art/v25/'+q.art+'.webp';im.alt=q.name;im.loading='lazy';return im;}
 function collectionSend58(action,fields={}){send({type:'collection58',action,revision:state.world.collection58.revision,...fields});}
@@ -1282,11 +1283,12 @@ function renderCollections58(){
  if(!dlg.open||!entries||!d||!p)return;
  const own=d.owned||{},inside=p.scene==='interior',busy=memoryBusy()||!!state.bond||!!state.dates57?.active;
  const near=q=>q.point&&p.scene===q.scene&&Math.hypot(p.x-q.point[0],p.y-q.point[1])<=85;
- const sig=JSON.stringify([collectionTab58,d.revision,p.look,inside,busy,entries.filter(q=>q.point).map(q=>[q.id,!!near(q),q.unlocked]),state.world.dates57?.album?.map(e=>e.id)]);
+ const sig=JSON.stringify([collectionTab58,collectionTab58==='together'?[state.world.together59,Object.values(state.world.home44?.flowers||{}).map(f=>f.ready<=now()),p.scene, state.players.length]:null,d.revision,p.look,inside,busy,entries.filter(q=>q.point).map(q=>[q.id,!!near(q),q.unlocked]),state.world.dates57?.album?.map(e=>e.id)]);
  if(sig===collectionSig58)return;collectionSig58=sig;
  $('#collectionSummary').textContent=`共同收藏 ${Object.keys(own).length}/${entries.length} · 永久收录，无签到、抽卡或期限。原有六款免费服装另计。`;
  const tabs=$('#collectionTabs');tabs.replaceChildren();for(const [k,n] of Object.entries(collectionTabs58)){const b=dateButton(n,()=>{collectionTab58=k;collectionSig58='';renderCollections58();});b.setAttribute('aria-pressed',String(k===collectionTab58));tabs.append(b);}
  const body=$('#collectionBody');body.replaceChildren();
+ if(collectionTab58==='together'){renderTogether59(body,busy);return;}
  if(collectionTab58==='display'){
   body.append(dateEl('p',inside?'选择三件珍藏、挂上一张共同纪念卡。':'回到小屋后即可调整共同收藏柜和纪念墙。','muted'));
   if(!inside)body.append(dateButton('回小屋',()=>{$('#collectionDialog').close();setNavigation('interior');}));
@@ -1308,3 +1310,31 @@ function renderCollections58(){
 }
 $('#collectionOpen').onclick=()=>{if(memoryBusy()||state?.dates57?.active||all('dialog[open]').length)return;resetInput();collectionSig58='';$('#collectionFeedback').textContent='';$('#collectionDialog').showModal();renderCollections58();};
 $('#collectionDialog').addEventListener('close',resetInput);
+
+// 5.9: open-ended shared plans, direct links to existing gameplay, and living notes.
+const togetherPlans59={flower:'采一朵盛开的花',pet:'陪小伙伴玩一会儿',date:'留下一张约会纪念卡',discover:'发现一个自然小物或居民故事'};
+let togetherDraft59=null,togetherPlanDraft59=null;
+function openTogether59(){if(memoryBusy()||state?.dates57?.active||all('dialog[open]').length)return;collectionTab58='together';togetherDraft59=null;togetherPlanDraft59=null;$('#collectionOpen').click();}
+$('#homeTogether59').onclick=openTogether59;$('#indoorTogether59').onclick=openTogether59;
+$('#collectionDialog').addEventListener('close',()=>{togetherDraft59=null;togetherPlanDraft59=null;});
+function renderTogether59(body,busy){
+ const data=state.world.together59;if(!data){body.append(dateEl('p','请升级服务器到5.9'));return;}
+ const own=data.cards[String(id)],other=data.cards[String(1-id)];if(!own||!other)return;
+ const send59=(action,fields)=>send({type:'together59',action,revision:own.revision,...fields});
+ const jump=(fn)=>{ $('#collectionDialog').close();fn(); };
+ const flower=()=>{flower55Tab='plant';if(me()?.scene==='home'&&nearLife(570,270,85))openLife('garden44');else setNavigation({scene:'home',point:[570,270],radius:50,label:'共同花园'});};
+ const pet=()=>{if(petNear54()||petHome54())openLife('pet');else setNavigation({scene:'interior',point:[480,475],radius:55,label:'宠物角'});};
+ body.append(dateEl('h3','慢慢过我们的日子'),dateEl('p','想做什么就做什么。小约定由任一旅人完成（约会需要两人），不计分、不设期限、不发奖励。','muted'));
+ const quick=dateEl('div','','together59-quick');
+ const ripe=Object.values(state.world.home44?.flowers||{}).filter(f=>f.ready<=now()).length;
+ for(const [label,fn] of [[ripe?`花园有${ripe}朵花开了`:'去共同花园',flower],['陪陪宠物',pet],['挑个约会地点',openDates],['看看自然收藏',()=>{$('#collectionDialog').showModal();collectionTab58='nature';collectionSig58='';renderCollections58();}],['回家看看',()=>openLife('welcome53')]])quick.append(dateButton(label,()=>jump(fn),busy));
+ body.append(quick);
+ const grid=dateEl('div','','together59-grid');
+ for(const [c,isOwn] of [[own,true],[other,false]]){const box=dateEl('article','','together59-card');box.append(dateEl('h3',isOwn?'我的小卡片':(c.name||'伙伴')+'的小卡片'));box.append(dateEl('p',c.note||'还没有留言，想说什么随时可以写。','together59-note'));box.append(dateEl('p',c.plan?'小约定 · '+togetherPlans59[c.plan]:'没有待完成的小约定。'));
+  if(isOwn){const input=document.createElement('textarea');input.maxLength=100;input.rows=2;input.placeholder='留一句话，等伙伴回来…';input.setAttribute('aria-label','共同留言');input.value=togetherDraft59??c.note;input.oninput=()=>togetherDraft59=input.value;const noteActions=dateEl('div','','together59-actions');noteActions.append(dateButton('保存留言',()=>send59('note',{text:input.value}),busy),dateButton('收起留言',()=>{togetherDraft59='';send59('note',{text:''});},busy||!c.note));box.append(input,noteActions);
+   const sel=document.createElement('select');sel.setAttribute('aria-label','选择小约定');sel.append(new Option('不设置小约定',''));for(const [key,label] of Object.entries(togetherPlans59))sel.append(new Option(label,key));sel.value=togetherPlanDraft59??c.plan??'';sel.onchange=()=>togetherPlanDraft59=sel.value;const planActions=dateEl('div','','together59-actions');planActions.append(sel,dateButton('留个小约定',()=>send59('plan',{kind:sel.value||null}),busy));box.append(planActions);
+  }else if(c.plan){const actions={flower,pet,date:openDates,discover:()=>{$('#collectionDialog').showModal();collectionTab58='nature';collectionSig58='';renderCollections58();}};box.append(dateButton('去看看',()=>jump(actions[c.plan]),busy));}
+  grid.append(box);
+ }body.append(grid);
+ const history=dateEl('div','','together59-history');history.append(dateEl('h3','我们一起完成的小事'));for(const h of [...data.history].reverse()){history.append(dateEl('p',`${h.name} · ${togetherPlans59[h.kind]} · ${new Date(h.at*1000).toLocaleDateString()}`));}if(!data.history.length)history.append(dateEl('p','不着急，生活会慢慢填满这里。','muted'));body.append(history);
+}

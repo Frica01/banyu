@@ -1,0 +1,230 @@
+"""Shared world clock, ambient actors, and optional non-reward scenic moments."""
+import math, random
+import life, town, navigation, exploration
+
+DAY=300
+WEATHER=240
+OUTDOORS={'home','town','forest','mountain','island','sea','park'}
+SCENIC={'home':(460,310,'海岸长椅'),'forest':(600,450,'林间营火'),'mountain':(560,450,'山间观景台')}
+NPCS={
+ 'town':[
+ ('smith','铁匠阿岩','warden-alt',[(350,300),(390,320),(350,345)],'铁匠铺随时欢迎你，带上冒险材料来打造装备吧。'),
+ ('vendor','商人小满','mystic-alt',[(650,300),(710,310),(650,345)],'农场的收获可以在集市换成金币，也可以留给厨房。'),
+ ('fisher','渔夫阿潮','warden',[(810,480),(870,490),(910,485)],'两个人一起出海，记得共同返航。')],
+ 'forest':[('walker','旅人小岚','mystic',[(320,350),(365,390),(400,420)],'东北古道通往山脉，西北的古树刻痕似乎藏着另一个秘密。')],
+ 'mountain':[('guide','山野向导','warden-alt',[(320,350),(365,390),(400,420)],'风景不必匆忙看完，西北的山涧藏着瀑布。')],
+}
+
+def clock(t):
+    day=int(t//DAY); hour=(t%DAY)/DAY*24
+    phase='dawn' if 5<=hour<8 else 'day' if 8<=hour<17 else 'dusk' if 17<=hour<20 else 'night'
+    cycle=int(t//WEATHER);weather=random.Random(cycle^0xBA36).choices(['clear','rain','mist'],[65,22,13])[0]
+    return {'day':day,'dayDuration':DAY,'hour':hour,'phase':phase,'weather':weather,'weatherUntil':(cycle+1)*WEATHER}
+
+NPC_JOBS={'smith':'锻造','vendor':'整理货物','fisher':'整理渔具','walker':'林间漫步','guide':'查看山路'}
+RAIN_SCENES={'home','town','forest','mountain','island','park'}
+
+def npc_positions(t):
+    out=[]
+    for scene, entries in NPCS.items():
+        for i,(key,name,asset,route,line) in enumerate(entries):
+            # Continuous schedule, each outing returns to its starting anchor.
+            # The anchors are the original collision-tested waypoints.
+            sec=(t+i*5)%DAY
+            periods=((0,30,'return'),(30,63,'rest'),(63,100,'walk'),(100,210,'work'),(210,250,'walk'),(250,300,'rest'))
+            begin,end,activity=next(v for v in periods if v[0]<=sec<v[1]);moving=False
+            if activity in ('return','walk'):
+                path=route+route[-2::-1];u=(sec-begin)/(end-begin)*(len(path)-1);k=min(len(path)-2,int(u));f=u-k;a,b=path[k],path[k+1];x,y=a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f;moving=True
+            else:x,y=route[0]
+            label={'return':'归途中','rest':'休息中','walk':'散步中','work':NPC_JOBS[key]}[activity]
+            out.append(dict(id=key,name=name,scene=scene,asset=asset,x=x,y=y,moving=moving,line=line,routine=activity,routineLabel=label))
+    return out
+
+def valid(r,s,x,y,home_valid):
+    if s=='home':return home_valid(x,y,r['world'])
+    if s=='interior':return life.walkable(r['world'],x,y)
+    if s=='town':return town.walkable(x,y)
+    if s=='island':return exploration.walkable(r,x,y)
+    if s in navigation.OBSTACLES:return navigation.walkable(s,x,y)
+    return False
+
+def step(r,t,home_valid):
+    """One shared pet, bounded movement and collision checks. Not part of saved progress."""
+    if not r['players']:return False
+    previous=r.get('ambient_at');dt=min(.5,max(0,t-previous)) if previous is not None else 0
+    if previous is not None and t-previous<.24:return False
+    r['ambient_at']=t
+    ex=exploration.data(r['world']);profile=exploration.pet_data(r['world']);personality=profile['personality'];owner=next((p for p in r['players'].values() if p['id']==ex['pet_follow']),None)
+    scene=life.scene(owner) if owner and life.scene(owner) in {'home','town','interior','forest','mountain','island','cave'} else 'interior'
+    following=owner is not None and scene==life.scene(owner) and not r.get('combat')
+    if r.get('combat'):scene='interior';following=False
+    pet=r.get('ambient_pet'); anchor=(owner['x'],owner['y']) if following else (480,475)
+    if not pet or pet['scene']!=scene:
+        pet={'scene':scene,'x':anchor[0],'y':anchor[1],'mode':'rest'};r['ambient_pet']=pet
+    if following:
+        dist=math.hypot(pet['x']-anchor[0],pet['y']-anchor[1]);
+        if dist>60:target=anchor;mode='follow';speed=165
+        else:
+            phase=t%24
+            target=(anchor[0]+math.cos(t*.45)*32,anchor[1]+math.sin(t*.45)*28);mode='play' if phase<{'gentle':9,'playful':16,'curious':12,'quiet':4}.get(personality,9) else 'rest';speed=55
+    else:
+        radius={'gentle':32,'playful':48,'curious':58,'quiet':16}.get(personality,32)
+        target=(480+math.cos(t*.25)*radius,475+math.sin(t*.25)*radius*.55);mode='wander' if t%32<{'gentle':15,'playful':24,'curious':22,'quiet':7}.get(personality,15) else 'rest';speed=35
+        nearby=[p for p in r['players'].values() if life.scene(p)=='interior' and life.close(p,anchor,120)]
+        if nearby and clock(t).get('phase','day')!='night':
+            guest=min(nearby,key=lambda p:math.dist((p['x'],p['y']),(pet['x'],pet['y'])))
+            if math.dist((pet['x'],pet['y']),(guest['x'],guest['y']))>40:target=(guest['x'],guest['y']);mode='greet';speed=65
+        elif clock(t).get('phase','day')=='night':target=anchor;mode='wander' if math.dist((pet['x'],pet['y']),anchor)>8 else 'rest'
+    if t<r.get('pet_play_until',0):mode='play';target=(pet['x'],pet['y'])
+    if not valid(r,scene,pet['x'],pet['y'],home_valid):
+        candidates=[anchor,(480,475),(600,505),(360,310)];point=next((p for p in candidates if valid(r,scene,*p,home_valid)),None)
+        if point:pet['x'],pet['y']=point
+    if mode!='rest':
+        dx,dy=target[0]-pet['x'],target[1]-pet['y'];d=math.hypot(dx,dy);scale=min(1,speed*dt/max(d,.001));nx=pet['x']+dx*scale;ny=pet['y']+dy*scale
+        if valid(r,scene,nx,pet['y'],home_valid):pet['x']=nx
+        if valid(r,scene,pet['x'],ny,home_valid):pet['y']=ny
+    pet['mode']=mode
+    for p in r['players'].values():
+        life.clear_stale_pose(r,p,t)
+        if p.get('umbrella') and (life.scene(p) not in RAIN_SCENES or clock(t)['weather']!='rain' or any(r.get(k) for k in ('combat','activity','race','invite','party'))):p.pop('umbrella',None)
+        if p.get('scenic') and (life.busy(r) or r.get('bond') or p['scenic']!=life.scene(p) or not life.close(p,SCENIC[p['scenic']][:2],50)):p.pop('scenic',None)
+    return bool(r['players'])
+
+def snapshot(r,t):
+    npcs=npc_positions(t)
+    return {**clock(t),'npcs':npcs,'ecology':ecology_snapshot(r['world'],t,npcs),'pet':r.get('ambient_pet'),'scenic':{k:{'x':x,'y':y,'name':n} for k,(x,y,n) in SCENIC.items()}}
+
+def handle(r,p,m,t,home_valid):
+    if m.get('action')=='umbrella':
+        if t<p.get('umbrella_at',0):return None
+        p['umbrella_at']=t+.5
+        if p.pop('umbrella',None):return '收起雨伞'
+        if any(r.get(k) for k in ('combat','activity','race','invite','party')) or life.scene(p) not in RAIN_SCENES or clock(t)['weather']!='rain':return '只有雨天户外休闲时可以撑伞'
+        p['umbrella']=True;return '撑起雨伞 · 伙伴也撑伞并靠近时可共伞'
+    if life.busy(r) or r.get('bond'):return '请先结束当前挑战或同行'
+    if t<p.get('ambient_action_at',0):return None
+    p['ambient_action_at']=t+.5;scene=life.scene(p);action=m.get('action')
+    if action in ('gather','observe','quest_accept','quest_complete'):return ecology_handle(r,p,m,t)
+    if action=='talk':
+        npc=next((n for n in npc_positions(t) if n['id']==m.get('npc') and n['scene']==scene),None)
+        if not npc or not life.close(p,(npc['x'],npc['y']),85):return '请走近居民再交谈'
+        return npc['name']+'：'+npc['line']
+    if action=='scenic':
+        if p.pop('scenic',None):return '继续旅行'
+        spot=SCENIC.get(scene)
+        if not spot or not life.close(p,spot[:2],65):return '请靠近观景地点'
+        x,y,name=spot;pos=(x+(-21 if p['id']==0 else 21),y)
+        if not valid(r,scene,*pos,home_valid):return '这里暂时无法休息'
+        p.update(x=pos[0],y=pos[1],scenic=scene)
+        if len(r['players'])==2 and all(q.get('scenic')==scene and life.scene(q)==scene and life.close(q,(x,y),50) for q in r['players'].values()):
+            days=r['world'].setdefault('scenic_days',{});day=int(t//DAY)
+            if days.get(scene)!=day:days[scene]=day;exploration.record(r['world'],'scenic','一起在'+name+'休息',t)
+            return '一起在'+name+'休息 · 已记录共同回忆'
+        return '在'+name+'休息，等待伙伴'
+    return '未知环境互动'
+
+# 4.8: optional shared nature discoveries. Fixed IDs keep existing save data stable.
+RESOURCES={
+    'forest_herb':('forest',(520,365),'林间香草','herbs',2),
+    'mountain_herb':('mountain',(780,340),'山野香草','herbs',2),
+    'cave_ore':('cave',(550,295),'洞窟矿晶','materials',1),
+}
+WILDLIFE={
+    'rabbit':('forest',(755,295),'林兔','always'),
+    'bird':('mountain',(550,220),'山雀','day'),
+    'firefly':('forest',(520,475),'萤火虫','night'),
+    'snail':('mountain',(835,425),'雨后蜗牛','rain'),
+}
+# NPC, title, requirements (stock consumed, or species discovery preserved), coins, materials
+QUESTS={
+    'walker':('林间的朋友','观察林兔','wildlife','rabbit',1,4,1),
+    'guide':('山间小信使','观察山雀','wildlife','bird',1,4,1),
+    'smith':('山野锻材','交付2份材料','world','materials',2,8,0),
+    'vendor':('香草小篮','交付2份香草','life','herbs',2,6,0),
+    'fisher':('码头的晚餐','交付1条鲜鱼','life','fish',1,5,0),
+}
+RESOURCE_COOLDOWN=120
+
+def ecology_data(w):
+    d=w.setdefault('ecology48',{})
+    for k in ('gathered','observed','quests'):d.setdefault(k,{})
+    return d
+
+def wildlife_visible(condition,c):
+    return condition=='always' or condition=='day' and c['phase'] in ('dawn','day','dusk') or condition=='night' and c['phase']=='night' or condition=='rain' and c['weather']=='rain'
+
+def ecology_snapshot(w,t,npcs=None):
+    d=w.get('ecology48',{});c=clock(t);npcs=npcs if npcs is not None else npc_positions(t)
+    resources=[dict(id=k,scene=s,point=xy,name=n,readyAt=d.get('gathered',{}).get(k,0)+RESOURCE_COOLDOWN if k in d.get('gathered',{}) else 0,amount=amount) for k,(s,xy,n,stock,amount) in RESOURCES.items() if navigation.unlocked(w,s)]
+    wildlife=[dict(id=k,scene=s,point=xy,name=n,condition=condition,visible=wildlife_visible(condition,c) and navigation.unlocked(w,s),seen=k in d.get('observed',{})) for k,(s,xy,n,condition) in WILDLIFE.items()]
+    quests=[]
+    for n in npcs:
+        if n['id'] not in QUESTS:continue
+        key=n['id'];title,need,kind,item,amount,coins,mats=QUESTS[key];status=d.get('quests',{}).get(key,'new')
+        stock= w.get('life',{}).get(item,0) if kind=='life' else w.get(item,0) if kind=='world' else int(item in d.get('observed',{}))
+        quests.append(dict(id=key,npc=n['name'],scene=n['scene'],title=title,need=need,status=status,ready=stock>=amount,coins=coins,materials=mats))
+    return dict(resources=resources,wildlife=wildlife,quests=quests)
+
+def ecology_handle(r,p,m,t):
+    w=r['world'];d=ecology_data(w);key=m.get('target');action=m.get('action');scene=life.scene(p)
+    if not isinstance(key,str):return '未知生态目标'
+    if action=='gather':
+        if key not in RESOURCES:return '未知资源'
+        s,xy,name,stock,amount=RESOURCES[key]
+        if scene!=s or not navigation.unlocked(w,s) or not life.close(p,xy,65):return '请走近资源点'
+        if key in d['gathered'] and t<d['gathered'][key]+RESOURCE_COOLDOWN:return '资源正在自然恢复'
+        bag=life.data(w) if stock=='herbs' else w
+        if stock=='herbs' and bag.get(stock,0)+amount>99:return '香草储物箱已满'
+        bag[stock]=bag.get(stock,0)+amount;d['gathered'][key]=t;life.mark_pose(p,'gather',t,1.3)
+        return f'采集{name} · +{amount}'
+    if action=='observe':
+        if key not in WILDLIFE:return '未知动物'
+        s,xy,name,condition=WILDLIFE[key]
+        if scene!=s or not navigation.unlocked(w,s) or not life.close(p,xy,65):return '请走近观察地点'
+        if not wildlife_visible(condition,clock(t)):return '动物暂未出现，随缘下次再来'
+        if key in d['observed']:return '图鉴已收录'+name
+        d['observed'][key]=t;exploration.record(w,'wildlife','发现'+name,t,scene=s)
+        return '共同图鉴收录'+name
+    if action not in ('quest_accept','quest_complete') or key not in QUESTS:return '未知生态互动'
+    npc=next(n for n in npc_positions(t) if n['id']==key)
+    if scene!=npc['scene'] or not navigation.unlocked(w,scene) or not life.close(p,(npc['x'],npc['y']),85):return '请走近委托居民'
+    title,need,kind,item,amount,coins,mats=QUESTS[key];status=d['quests'].get(key,'new')
+    if status=='done':return '已完成该委托'
+    if action=='quest_accept':
+        if status=='active':return '委托已接受，无需重复领取'
+        d['quests'][key]='active';return '接受委托：'+title+' · 无期限'
+    if status!='active':return '请先接受委托'
+    bag=life.data(w) if kind=='life' else w
+    if kind=='wildlife':
+        if item not in d['observed']:return '尚未满足观察条件'
+    else:
+        if bag.get(item,0)<amount:return '尚未备齐委托物资'
+        bag[item]-=amount
+    d['quests'][key]='done';w['coins']=w.get('coins',0)+coins;w['materials']=w.get('materials',0)+mats
+    exploration.record(w,'quest','共同完成委托 · '+title,t,scene=scene)
+    return f'完成{title} · +{coins}金币'+(f' +{mats}材料' if mats else '')
+
+# 5.0: private, authored conversations. Reading never changes inventory or quests.
+DIALOGUES={
+ 'walker':('林间旅人','我喜欢沿着林间小径慢慢走。', '森林中央的路标记录着通往山脉的古道；西北古树还有刻痕。', '入夜后，营火附近有机会遇到萤火虫。', 'mountain'),
+ 'guide':('山野向导','山里的风景值得慢慢看。','东北的山道通往海滨小镇，西南可以回森林。','白天留意山雀，雨天留意蜗牛。','town'),
+ 'smith':('铁匠','每一件装备都有自己的故事。','在铁匠工坊可以用材料打造装备；远征也能获得材料。','洞窟矿晶是共享资源，采集后会慢慢恢复。','town'),
+ 'vendor':('集市商人','今天的集市也有许多新鲜收获。','小镇农田可以种小麦和番茄，收获可出售或用于烹饪。','香草可以在森林和山野采集，也可以在家园种花收获。','home'),
+ 'fisher':('码头渔夫','海风总能带来新的故事。','两位旅人要一起到码头并确认出海；返航也需要照顾伙伴。','航线会遇到不同海岛，具体登陆点以本次航线为准。','sea'),
+}
+
+def conversation(r,p,key,t):
+    if not isinstance(key,str) or key not in DIALOGUES:return {'error':'未知居民'}
+    if life.busy(r) or r.get('bond'):return {'error':'请先结束当前挑战或同行'}
+    npc=next((n for n in npc_positions(t) if n['id']==key),None)
+    if not npc or npc['scene']!=life.scene(p) or not life.close(p,(npc['x'],npc['y']),85):return {'error':'请走近居民再交谈'}
+    title,base,road,nature,dest=DIALOGUES[key];c=clock(t)
+    greeting={'dawn':'早安，今天想去哪里？','day':'你好呀，旅人。','dusk':'天色渐暖，慢慢走。','night':'夜深了，路上小心。'}[c['phase']]
+    if c['weather']=='rain':greeting='下雨了，沿途小心。'
+    elif c['weather']=='mist':greeting='今天有薄雾，慢慢看路。'
+    together=any(q['id']!=p['id'] and life.scene(q)==npc['scene'] and life.close(q,(npc['x'],npc['y']),110) for q in r['players'].values())
+    quest=next(q for q in ecology_snapshot(r['world'],t,[npc])['quests'] if q['id']==key)
+    context='你们一起来了，真好。' if together else '一个人散步也很不错。'
+    if quest['status']=='done':context+=' 谢谢你们上次的帮忙。'
+    elif quest['status']=='active':context+=' 上次的委托不用着急。'
+    return {'npc':key,'name':npc['name'],'asset':npc['asset'],'scene':npc['scene'],'title':title,'routine':npc['routineLabel'],'line':greeting+' '+context+' '+base,'topics':[{'label':'附近有什么好去处？','line':road,'destination':dest},{'label':'聊聊自然与生活','line':nature}], 'quest':quest}

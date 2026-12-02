@@ -4,10 +4,11 @@ Rows: front, side (right), back, sitting/reach/wave/embrace. Same foot anchor.
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 import numpy as np
+import math
 ROOT=Path(__file__).resolve().parents[1]/'static/art/v25'
 S=2
 
-def character(key,phase=None,battle=False,direction="front",gesture=None):
+def character(key,phase=None,battle=False,direction="front",gesture=None,gait=None):
     im=Image.new('RGBA',(224*S,224*S)); d=ImageDraw.Draw(im)
     # softly shaded shapes, lit from upper left; all coordinates use a 224-square canvas
     def ellipse(box,top,bottom,outline=None):
@@ -23,17 +24,45 @@ def character(key,phase=None,battle=False,direction="front",gesture=None):
     def dark(c,k=.78):return tuple(round(x*k) for x in c)
     palette={'warden':((87,145,141),(46,92,100),(92,64,52),(63,90,106)), 'warden-alt':((202,143,96),(136,91,73),(75,58,56),(97,114,116)), 'mystic':((174,132,160),(115,82,127),(99,66,54),(83,97,107)), 'mystic-alt':((132,167,115),(72,115,89),(72,58,61),(99,115,91)), 'ranger30':((112,155,109),(70,108,86),(109,75,49),(72,94,93)), 'warden-sailor':((115,158,192),(64,103,147),(73,54,47),(63,81,106)), 'mystic-garden':((229,176,127),(169,112,86),(91,58,45),(99,115,91))}
     cloth,shade,hair,pants=palette[key]; long=key.startswith('mystic'); bob=0 if phase is None else [-1,1,-1,1][phase]; swing=0 if phase is None else [0,7,0,-7][phase]; skin=(249,212,178); skin2=(205,144,114);edge=(63,65,62,255)
+    if gait is not None:
+        theta=gait*math.pi/4; bob=-round(1.6*(1-math.cos(2*theta))/2); swing=0
     # feet and legs; compact body and large head distinguish cozy stylized silhouettes
-    for off,sign in [(-15,1),(15,-1)]:
-        x=112+off+swing*sign; y=186+abs(swing)*.3
-        if direction=="side":x=112+off*.48+swing*sign*1.4
-        if gesture=="sit":x=112+off*1.2; y=186
-        rounded((x-9,157+bob,x+10,y+15),8,pants);ellipse((x-12,y+7,x+15,y+25),(119,94,75),(65,62,57))
-        line([(x-7,y+11),(x+8,y+10)],(172,143,109),2)
+    if gait is None:
+        for off,sign in [(-15,1),(15,-1)]:
+            x=112+off+swing*sign; y=186+abs(swing)*.3
+            if direction=="side":x=112+off*.48+swing*sign*1.4
+            if gesture=="sit":x=112+off*1.2; y=186
+            rounded((x-9,157+bob,x+10,y+15),8,pants);ellipse((x-12,y+7,x+15,y+25),(119,94,75),(65,62,57))
+            line([(x-7,y+11),(x+8,y+10)],(172,143,109),2)
+    else:
+        def sole_y(u):
+            travel=math.cos(u); depth=travel*5*(1 if direction=='front' else -1) if direction!='side' else 0
+            return 211-max(0,math.sin(u))*11+depth-abs(depth)
+        offset=211-max(sole_y(theta),sole_y(theta+math.pi))
+        for sign in (-1,1):
+            u=theta+(math.pi if sign<0 else 0)
+            travel=math.cos(u); lift=max(0,math.sin(u))*11
+            hipx=112+sign*(5 if direction=='side' else 14)
+            footx=hipx+travel*23 if direction=='side' else hipx+travel*1.5
+            sole=sole_y(u)+offset
+            knee=(hipx+(footx-hipx)*.54,181-lift*.38+bob)
+            color=dark(pants,.82) if sign<0 and direction=='side' else pants
+            line([(hipx,163+bob),knee,(footx,sole-12)],color,16)
+            ellipse((footx-10,sole-15,footx+(16 if direction=='side' else 11),sole),(119,94,75),(65,62,57))
+            line([(footx-6,sole-10),(footx+7,sole-10)],(172,143,109),2)
     if long:ellipse((62,53+bob,163,161+bob),tuple(min(255,x+26) for x in hair),dark(hair,.7))
     # arms behind the torso; hands stay recognizable when walking
-    ellipse((65-swing*.4,119+bob,92-swing*.4,170+bob),cloth,shade);ellipse((66-swing*.4,155+bob,85-swing*.4,176+bob),skin,skin2)
-    ellipse((135+swing*.4,119+bob,162+swing*.4,169+bob),cloth,shade);ellipse((146+swing*.4,155+bob,165+swing*.4,176+bob),skin,skin2)
+    if gait is None:
+        ellipse((65-swing*.4,119+bob,92-swing*.4,170+bob),cloth,shade);ellipse((66-swing*.4,155+bob,85-swing*.4,176+bob),skin,skin2)
+        ellipse((135+swing*.4,119+bob,162+swing*.4,169+bob),cloth,shade);ellipse((146+swing*.4,155+bob,165+swing*.4,176+bob),skin,skin2)
+    else:
+        for sign in (-1,1):
+            u=theta+(math.pi if sign<0 else 0)
+            sx=112+sign*(15 if direction=='side' else 34)
+            ax=sx-math.cos(u)*(15 if direction=='side' else 3)
+            ay=168+bob+math.sin(u)*4
+            line([(sx,127+bob),((sx+ax)/2,149+bob),(ax,ay-6)],shade,15)
+            ellipse((ax-8,ay-9,ax+8,ay+7),skin,skin2)
     ellipse((76,112+bob,148,183+bob),cloth,shade)
     if long:poly([(83,145+bob),(141,145+bob),(152,186+bob),(73,186+bob)],shade);line([(85,180+bob),(139,180+bob)],tuple(min(255,x+27) for x in cloth),2)
     else:rounded((80,153+bob,145,177+bob),9,shade)
@@ -115,7 +144,6 @@ def character(key,phase=None,battle=False,direction="front",gesture=None):
         # Wide straw hat, sunflower clip and warm linen gardening dress.
         ellipse((38,25+bob,187,62+bob),(233,195,118),(166,120,72));ellipse((69,11+bob,155,48+bob),(239,207,139),(188,143,79));rounded((72,38+bob,152,48+bob),5,(145,111,83))
         for a in range(0,8):
-            import math
             px,py=151+math.cos(a*math.pi/4)*8,42+bob+math.sin(a*math.pi/4)*8
             ellipse((px-4,py-4,px+4,py+4),(255,223,126),(213,162,77))
         ellipse((147,38+bob,155,46+bob),(154,104,57),(111,74,50))
@@ -123,6 +151,13 @@ def character(key,phase=None,battle=False,direction="front",gesture=None):
     else:
         # Ranger hood band and leaf brooch.
         ellipse((54,16+bob,170,62+bob),(137,174,113),(73,111,78));rounded((62,45+bob,164,54+bob),6,(80,119,80));poly([(130,124+bob),(146,115+bob),(143,133+bob),(132,139+bob)],(237,221,153))
+    if gait is not None and direction=='side':
+        # Near arm is layered over the jacket, not hidden behind the torso.
+        # Swing against the visible leg and keep the shoulder in place.
+        ax=99-math.cos(theta)*17; ay=168+bob+math.sin(theta)*4
+        line([(99,128+bob),(99+(ax-99)*.55,148+bob),(ax,ay-7)],dark(shade,.85),18)
+        line([(99,129+bob),(99+(ax-99)*.55,148+bob),(ax,ay-7)],cloth,14)
+        ellipse((ax-8,ay-9,ax+8,ay+7),skin,skin2)
     if battle:
         # Role silhouettes use the same body/head as everyday outfits, with distinct equipment.
         if key=='warden':

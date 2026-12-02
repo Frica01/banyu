@@ -1,4 +1,4 @@
-import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=55.0';
+import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=59.0';
 
 const Phaser = globalThis.Phaser;
 const pitch = .72;
@@ -13,6 +13,8 @@ const battleOutfit=key=>`rc3-battle-${key}`;
 const directionSheet=key=>'rc8-'+key.slice(4);
 const immersiveArt=['rc2-interior',...['park','kitchen','race','arena','puzzle'].map(k=>'party34-'+k)];
 const directionFor=(dx,dy,previous='front')=>Math.hypot(dx,dy)<.01?previous:Math.abs(dx)>Math.abs(dy)*.85?'side':dy<0?'back':'front';
+const walkSheet=key=>'v59-walk-'+key.slice(4);
+const walkFrame=(direction,stride)=>({front:0,side:8,back:16}[direction]??0)+Math.floor((stride%96)/12);
 const directionFrame=(direction,walking,stride)=>({front:0,side:5,back:10}[direction]??0)+(walking?1+Math.floor(stride/18)%4:0);
 const graded=['court39','rc2-interior','rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon','party34-park','cottage','lodge','grove','pond','bridge-fixed','bridge-broken','empty-plot','sprout','bloom','waystone'];
 const renewed=['cottage','lodge','grove'];
@@ -28,6 +30,7 @@ export function createGame(readState, options = {}) {
     preload() {
       for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].flatMap(k=>['v57-date-'+k,'v57-base-'+k]),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) this.load.image(key, `/art/v25/${key}.webp`);
       for (const key of [...outfits.map(dailyOutfit),...[...baseOutfits,'ranger30'].map(battleOutfit)]) {
+        this.load.spritesheet(walkSheet(key), `/art/v25/${walkSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
         this.load.spritesheet(directionSheet(key), `/art/v25/${directionSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
       }
       for (const key of outfits) this.load.spritesheet('v51-pair-'+key, `/art/v25/${'v51-pair-'+key}.webp`, {frameWidth:224,frameHeight:224});
@@ -135,12 +138,15 @@ export function createGame(readState, options = {}) {
       const gap = Math.hypot(dx, dy);
       const speed=gap*amount/Math.max(dt,.001);
       v.pace+=(Math.min(1,speed/140)-v.pace)*(1-Math.exp(-dt*13));
-      v.moving = v.pace > .10 || gap > 2.5;
-      if(v.moving)v.stride+=gap*amount;
-      if (Math.abs(dx) > 1.8) v.flip = dx < 0;
-      if(gap>2.5)v.direction=directionFor(dx,dy,v.direction);
-      v.x += dx * amount;
-      v.y += dy * amount;
+      // Use rendered displacement, not the decaying pace or stale input direction.
+      v.moving = gap > .65 && speed > 7;
+      if(v.moving){v.stride=(v.stride+gap*amount)%9600;
+        const horizontal=Math.abs(dx),vertical=Math.abs(dy);
+        if(horizontal>vertical*(v.direction==='side'?.68:1.05)){v.direction='side';if(horizontal>.1)v.flip=dx<0;}
+        else v.direction=dy<0?'back':'front';
+      }
+      v.x += gap<.65?dx:dx*amount;
+      v.y += gap<.65?dy:dy*amount;
       v.shield = target.shield;
       return v;
     }
@@ -239,7 +245,7 @@ export function createGame(readState, options = {}) {
         if(mode==='sea'){if(actor.id===state.bond?.leader)this.sprite('boat','boat32',actor.x+11,actor.y+13,82,{width:124,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='race'){this.shadow(actor.x,actor.y,64);this.sprite('kart-'+actor.id,'life-wagon',actor.x,actor.y+8,45,{width:76,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='kitchen'&&state.party.held?.[String(actor.id)]){const held=state.party.held[String(actor.id)];this.sprite('held-'+actor.id,'crop32-'+held.food,actor.x+25,actor.y-18,28,{width:25,depth:actor.y+2});}
-        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&['hand','hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,y:pose.y-12}:pose, profile, own, now, t, dt, !!battle);
+        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&['hand','hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,y:pose.y-12,aboard:true}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
       }
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,lift:Math.sin(t*7)*1.5});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
       if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+12,'#f9db9f',12);}
@@ -342,7 +348,7 @@ export function createGame(readState, options = {}) {
       const eco=a.ecology;
       for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
       for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen)this.landmark('eco-wild-'+v.id,v.name,x,y,'observe',{size:25,dx:15,lift:31,badge:true});}
-      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:directionFrame(v.direction,n.moving&&v.moving&&!reduce,v.stride)});this.landmark('npc-'+n.id,n.name+(n.routineLabel?' · '+n.routineLabel:''),n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});}
+      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,n.routine!=='rest'&&n.moving&&v.moving&&!reduce?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:n.moving&&v.moving&&!reduce?walkFrame(v.direction,v.stride):directionFrame(v.direction,false,0)});this.landmark('npc-'+n.id,n.name+(n.routineLabel?' · '+n.routineLabel:''),n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});}
       const pet=a.pet;if(pet?.scene===mode){const v=this.smoothed('ambient-pet',pet,dt);const growth=state.world.life?.pet_affection||0,scale=growth>=30?1.12:growth>=10?1:growth>=3?.92:.84;this.shadow(v.x,v.y,27);this.sprite('ambient-pet',this.petAsset58(state,pet.mode==='rest'),v.x,v.y,36*scale,{width:44*scale,flip:v.flip,lift:!reduce&&pet.mode==='play'?Math.abs(Math.sin(t*5))*4:0,stretch:pet.mode==='rest'?.85:1});if(pet.mode==='play'){const tx=v.x+26,ty=v.y*pitch-3;this.effects.fillStyle(0x608d7b,.25).fillEllipse(tx,ty+3,12,5);this.effects.fillStyle(0xc7a789,1).fillCircle(tx,ty,5);this.effects.lineStyle(1,0xf8ead3,1).lineBetween(tx-4,ty-2,tx+4,ty+2);}this.label('ambient-pet',`${state.world.life?.pet_name||'小橘'} · ${ {rest:'休息',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       const spot=a.scenic?.[mode];if(spot){const {x,y,name}=spot;if(mode==='forest'){this.sprite('scenic-fire','campfire39',x,y+5,44,{width:50,depth:y-4});const glow=reduce ? .58 : .58+.09*Math.sin(t*3);this.warmPool(x,y,57,glow+night*.35);if(!reduce)for(let j=0;j<5;j++){const a=(t*.7+j*.21)%1;layer.fillStyle(0xffd697,(1-a)*.75).fillCircle(x+Math.sin(t*2+j)*7,y*pitch-22-a*22,1.2);}}else{this.sprite('scenic-bench','bench',x,y,32,{width:76,depth:y-5});}if(!state.dates57?.active||state.dates57.active.scene!==mode||Math.hypot(state.dates57.active.point[0]-x,state.dates57.active.point[1]-y)>80)this.landmark('scenic',name,x,y,'seat',{size:41,dx:31,sign:true});}
     }
@@ -435,6 +441,7 @@ export function createGame(readState, options = {}) {
       this.sprite('collection58-shelf','v58-shelf',532,245,64,{width:146,depth:205,lift:12});
       for(const [i,key] of (d.display||[]).entries()){const q=entries.find(v=>v.id===key);if(q&&this.textures.exists(q.art))this.sprite('collection58-display-'+i,q.art,484+i*48,245,35,{width:35,depth:206,lift:25});}
       if(d.photo){const photo=d.photo;this.floor.fillStyle(0x78563f,1).fillRoundedRect(645,112,118,70,4);this.floor.fillStyle(0xf7e1bb,1).fillRoundedRect(649,116,110,62,3);this.sprite('collection58-photo','v57-base-'+photo.spot,704,245,55,{width:102,depth:207,lift:3});for(const [i,p] of photo.players.entries())this.sprite('collection58-photo-'+i,'v57-look-'+p.look,690+i*28,245,34,{width:23,depth:208,lift:7});}
+      const cards=state.world.together59?.cards;if(cards){const g=this.floor;g.fillStyle(0x896647,1).fillRoundedRect(270,118,72,54,5);g.fillStyle(0xe3c99f,1).fillRoundedRect(274,122,64,46,3);for(const [i,c] of Object.values(cards).entries()){if(!c.note&&!c.plan)continue;g.fillStyle(i?0xe8bdc7:0xc6dec0,1).fillRoundedRect(280+i*29,129,25,32,2);g.fillStyle(0x987854,1).fillCircle(292+i*29,131,2);g.lineStyle(1,0x8d7867,.7).lineBetween(284+i*29,141,301+i*29,141).lineBetween(284+i*29,148,298+i*29,148);}}
       if(d.toy)this.sprite('collection58-toy','v58-toy',515,480,22,{width:22,depth:480});
     }
     drawInterior(state,now,t){
@@ -544,7 +551,7 @@ export function createGame(readState, options = {}) {
       const social=actor.social,paired=!!social,facePartner=paired&&social.mode!=='hand';
       const phase=paired?Math.max(0,now-social.started):0;
       if(facePartner&&Math.abs(actor.partnerX-v.x)>3)v.flip=actor.partnerX<v.x;
-      else if(actor.facing&&Math.abs(actor.facing[0])>.15)v.flip=actor.facing[0]<0;
+      else if(!v.moving&&actor.facing&&Math.abs(actor.facing[0])>.15)v.flip=actor.facing[0]<0;
       const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const gesture=paired&&social.mode==='hug'?Math.sin(Math.PI*Math.min(1,phase/4)):0;
       const dance=paired&&social.mode==='dance'&&!reduce?Math.sin(phase*Math.PI*2/1.4):0;
@@ -557,7 +564,7 @@ export function createGame(readState, options = {}) {
       const seated=!!living&&['sit','eat','warm'].includes(living.kind);
       const moving = alive && v.moving&&!living && !dash && !actor.aboard && !actor.scenic && (!facePartner||social.mode==='dance');
       if(battle && actor.dir && Math.abs(actor.dir[0])>.15)v.flip=actor.dir[0]<0;
-      const idleLift = alive && !paired && !dash && !moving && !reduce ? Math.sin(t * 3 + actor.id) * .8 : 0;
+      const idleLift = 0;
       const roleOutfits={vanguard:'warden',ranger:'ranger30',arcanist:'mystic',support:'mystic-alt'};
       const outfit = battle?roleOutfits[actor.role]||outfits[actor.id]:outfits[profile?.look % outfits.length] || outfits[actor.id];
       if(!actor.aboard){if(!(seated&&['sofa','bed'].includes(living.item)))this.shadow(v.x, v.y, 48);if(!paired&&battle)this.ring(v.x,v.y,24,own?0xffdc91:0xa2f4dd,own?1:.75);else if(!paired&&own)this.floor.fillStyle(0xd4f6d8,.23).fillEllipse(v.x,v.y*pitch,29,9);}
@@ -566,22 +573,23 @@ export function createGame(readState, options = {}) {
         this.ring(v.x, v.y, 31, casting && actor.role === 'vanguard' ? 0xffc378 : 0xa7f9e0, .8, 3);
       }
       const facing=battle&&actor.dir?actor.dir:actor.facing;
-      if(facing&&Math.hypot(...facing)>.1)v.direction=directionFor(facing[0],facing[1],v.direction);
+      if((battle||!v.moving)&&facing&&Math.hypot(...facing)>.1)v.direction=directionFor(facing[0],facing[1],v.direction);
       if(facePartner&&Number.isFinite(actor.partnerX)&&Number.isFinite(actor.partnerY))v.direction=directionFor(actor.partnerX-v.x,actor.partnerY-v.y,v.direction);
       const gestureFrame=!battle?(living&&!seated?16:actor.scenic?15:paired&&social.mode==='hug'?18:paired&&social.mode==='dance'?16:paired&&social.mode==='hand'&&!moving?16:profile?.fishUntil>now?16:profile?.emote==='👋'&&profile?.emoteUntil>now?17:null):null;
       const handWalk=!battle&&paired&&social.mode==='hand'&&moving;
       const handFacing=paired&&social.mode==='hand'&&Number.isFinite(actor.partnerX)&&Math.abs(actor.partnerX-v.x)>3?actor.partnerX<v.x:v.flip;
       const pairArt=!battle&&(paired||actor.scenic||seated);
       const sharedStride=paired?social.distance||0:v.stride;
-      const pairFrame=seated?12:actor.scenic?(this.mode==='forest'?13:12):social?.mode==='hug'?10:social?.mode==='dance'?11:(v.direction==='back'?5:0)+(handWalk?1+Math.floor(sharedStride/18)%4:0);
-      const frame=pairArt?pairFrame:gestureFrame??directionFrame(v.direction,moving,v.stride);
+      const pairFrame=seated?12:actor.scenic?(this.mode==='forest'?13:12):social?.mode==='hug'?10:social?.mode==='dance'?11:(v.direction==='back'?5:0)+(handWalk&&!reduce?1+Math.floor(sharedStride/18)%4:0);
+      const walkingArt=moving&&!reduce&&(!pairArt||handWalk)&&gestureFrame==null&&!activePose;
+      const frame=walkingArt?walkFrame(v.direction,handWalk?sharedStride:v.stride):pairArt?pairFrame:gestureFrame??directionFrame(v.direction,false,0);
       const seatLift=seated&&living.item==='sofa'?28:seated&&living.item==='bed'?16:0;
-      const artHeight=(seated&&living.item==='sofa'?78:height)+(alive&&!dash&&!actor.scenic&&!seated?2*v.pace:0),artWidth=artHeight;
+      const artHeight=seated&&living.item==='sofa'?78:height,artWidth=artHeight;
       const footX=0,footY=artHeight*.035;
       const costume=battle?battleOutfit(outfit):dailyOutfit(outfit);
-      this.sprite(key, pairArt?'v51-pair-'+outfit:directionSheet(costume), v.x, v.y, artHeight, {
+      this.sprite(key, walkingArt?walkSheet(costume):pairArt?'v51-pair-'+outfit:directionSheet(costume), v.x, v.y, artHeight, {
         frame, width:artWidth,
-        flip: pairArt?(actor.scenic||seated?false:social.mode==='hand'?handFacing:v.flip):gestureFrame===16||gestureFrame===18||v.direction==='side'?v.flip:false, lift: idleLift - footY + seatLift + (paired&&social.mode==='dance'&&!reduce?Math.abs(dance)*3:0) + (moving&&!reduce?Math.abs(Math.sin(sharedStride/23*Math.PI/2))*1.3*(paired?1:v.pace):0),
+        flip: walkingArt?v.direction==='side'&&v.flip:pairArt?(actor.scenic||seated?false:social.mode==='hand'?handFacing:v.flip):gestureFrame===16||gestureFrame===18||v.direction==='side'?v.flip:false, lift: idleLift - footY + seatLift + (paired&&social.mode==='dance'&&!reduce?Math.abs(dance)*3:0),
         x: footX + attack * (v.flip ? -1 : 1) * (actor.role==='vanguard'?32:8) + (facePartner?(v.flip?-1:1)*(-gesture*3+dance*2):0), angle: (v.flip ? -1 : 1) * (dash ? 14 : attack * (actor.role==='vanguard'?23:7))+(facePartner?(v.flip?-1:1)*(gesture*3+dance*4):0),
         stretch: casting ? 1.09 : dash ? .87 : alive ? 1 : .7, alpha: alive ? 1 : .48,
       });

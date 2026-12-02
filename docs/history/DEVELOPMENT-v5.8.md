@@ -1,0 +1,140 @@
+# 伴屿 · 开发与维护文档
+
+> 当前版本：5.8 Alpha · 收藏我们的小世界。基线：5.7 Alpha。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+
+## 1. 产品与实现约束
+
+- 温馨、养成、碎片化、异步共建优先；不加入付费抽卡、强制连续登录、收藏衰减、限时绝版或强制战斗。收藏不是经济奖励。
+- 主线仍为 Phaser 2D、五分钟世界昼夜、手机登录前强制横屏。Three.js 和旧版入口保留但不作为维护主线。
+- 两个槽位共享世界存档；各自独立控制、穿戴与接收私有回顾。涉及共同世界的更新由服务器决定，不信任客户端传来的位置、解锁、金额、旧修订号。
+- 版本升级默认保持已有房间、玩家令牌、服装编号、SQLite 表和 Docker 数据卷兼容。不得以重置存档代替迁移。
+
+## 2. 工程导航
+
+| 路径 | 职责 |
+| --- | --- |
+| `main.py` | FastAPI、WebSocket 房间、身份槽位、模拟循环、锁、状态广播、SQLite 加载/保存/健康检查 |
+| `life.py` | 生活资源、家园家具、共同花园、花束及生活交互 |
+| `exploration.py` | 航海、钓鱼、海岛、宠物及寻宝、旅行手账 |
+| `navigation.py` | 场景连接、解锁与地图导航 |
+| `atmosphere.py` | 昼夜/天气、居民位置、自然观察、环境状态 |
+| `companionship.py` | 双人生活交互、姿势及家具座位 |
+| `homecoming.py` | 5.6 独立回顾与私人心意 |
+| `dates57.py` | 5.7 约会地点、双方确认、临时状态与纪念卡 |
+| `collections58.py` | 5.8 收藏目录、收录条件、初始化、权限校验、装饰和陈列 |
+| `town.py`, `activities.py`, `adventure.py`, `combat.py`, `party.py` | 小镇、活动、冒险、战斗及组队 |
+| `static/index.html` | 正式入口、面板与缓存版本 |
+| `static/diorama.js`, `static/diorama.css` | 输入、WS协议、状态、菜单、收藏/衣橱UI、横屏门禁与样式 |
+| `static/engine.js`, `static/renderer40.js`, `static/world25.js` | Phaser渲染、贴图/姿势、地图与辅助逻辑 |
+| `static/art/v25/`, `static/vendor/` | 本地美术资源与浏览器依赖 |
+| `tools/art58.py` | 5.8 可复现的素材生成（不在运行时执行） |
+| `tests/`, `test-results/` | 单元、真实网络、浏览器 fixture 测试及日志 |
+| `Dockerfile`, `compose.yaml`, `deploy.py`, `deploy.bat`, `backup.py` | 构建、部署、备份、健康检查 |
+| `docs/history/` | 历史版本 README/测试报告 |
+
+## 3. 运行与数据流
+
+```text
+浏览器输入 / 点击 / 摇杆
+    -> diorama.js 发送 WebSocket JSON
+    -> main.py 房间锁内验证与业务分发
+    -> life / exploration / dates57 / collections58 等规则
+    -> world JSON 持久化 SQLite（变更才保存）
+    -> state 广播（各槽位分别过滤私人字段）
+    -> diorama.js 更新面板，engine.js 更新 Phaser 场景
+```
+
+主页面 `/`，健康接口 `/healthz`，联机 `/ws/{code}`。同一个6–12位字母数字房间码，两位玩家用各自浏览器令牌进入；不要复制浏览器身份或清空站点数据。状态消息 `type: state` 包含 `world`、`players`、`collections58.catalog` 等；私人回顾、心意由服务端按查看者过滤。服务端是最终事实来源。真实时间成长与五分钟游戏日是不同时间轴。不要在客户端生成永久收录或自行扣减资源。
+
+## 4. 5.8 收藏系统
+
+目录是 `collections58.CATALOG`，唯一稳定字符串 ID，不要在升级中复用或更改已发布 ID。各条目包含 `id/category/name/source/art`；固定探索点附 `scene/point`，居民附 `npc/scene/story`（未收录不下发正文）；造型附 `look`，家具配色附 `style`，宠物附 `accessory` 或 `toy`。
+
+| 分类 | 数量 | 来源 |
+| --- | ---: | --- |
+| nature | 20 | 8花、4寻宝、4既有自然观察、3探索点、1鱼拓 |
+| travel | 13 | 3海岛、5约会地点、5居民故事 |
+| furniture | 10 | 8既有家具、2配色套装 |
+| wardrobe | 4 | 两组短发/长发情侣造型 |
+| pet | 3 | 两款领巾、星星玩具 |
+
+### 4.1 持久化结构
+
+`world.collection58`：
+
+```json
+{
+  "owned": {"flower_rose": {"at": null, "by": null}},
+  "display": ["flower_rose", null, null],
+  "style": "classic",
+  "pet": "classic",
+  "toy": false,
+  "photo": null,
+  "revision": 1
+}
+```
+
+`owned` 记录第一次获得（Unix秒整数、玩家槽位）；旧证据导入时间和获得者均为 null。`display` 三格，每项只能是已收录的自然或旅行 ID 或 null，不重复。`style/pet` 使用 `classic/rose/ocean`，需已解锁才可选新样式。`photo` 为已存在约会卡的独立副本或 null，原相册达到60张滚动上限也不会抹掉已经陈列的卡。`toy` 布尔值。`revision` 随新增收录和共享编辑递增。衣橱仍使用 `world.profiles` 存各槽位的造型整数，0–5为旧款，6–9为新款；不把两人绑定为相同造型。
+
+`data(w)` 补缺省字段；`sync(w,t,p)` 从真实花园图鉴、宠物寻宝、自然观察、海岛访问、纪念卡、室内家具、现有鲜鱼及累计陪伴数推导收录。`grant` 去重且不发经济收益；首次导入不制造历史事件。旧家具若已收起、鱼已消耗、纪念卡已滚出相册且无证据，不会凭空补入；之后正常游玩仍可取得。新版本一旦收录，消耗或收起不撤销。新解锁使用伙伴回顾提醒；固定点和居民故事还写旅行手账。
+
+### 4.2 WebSocket 契约
+
+所有收藏操作发送 `type: "collection58"`，结果为当前玩家的 `type: "collection58_result"`、`ok`、`message`；成功后的世界变化在正常 `state` 广播中体现。换装走原 `look` 消息与服务端新增 `look_allowed` 验证。
+
+| action | 额外字段 | 规则 |
+| --- | --- | --- |
+| `discover` | `item` | 固定点、对应场景、已解锁、85单位内 |
+| `story` | `item` | 动态居民位置、对应场景、已解锁、85单位内 |
+| `display` | `item` (ID/null), `slot` (0–2), `revision` | 室内、已收录、分类与重复检查 |
+| `style` | `item`, `revision` | 室内、配色已解锁 |
+| `pet` | `item`, `revision` | 室内、领巾已解锁 |
+| `toy` | `visible` (bool), `revision` | 室内、玩具已解锁 |
+| `photo` | `item` (卡片ID/null), `revision` | 室内、已存在约会卡 |
+
+例如 `{"type":"collection58","action":"display","item":"shell","slot":0,"revision":12}`。客户端不得自增修订号后强行重试；收到旧版本拒绝时以服务器最新状态重新选择。同行、挑战、约会等冲突状态下禁用收藏操作；每人短时间节流。已收录故事可以重读，重复请求不增加收藏或资源。
+
+## 5. 扩展开发方法
+
+1. 新收藏：在 `collections58.py` 增加稳定 ID、获取说明、贴图；在实际玩法成功或 `sync` 的可验证证据链上收录，不在 UI 按钮直接解锁。固定点要验证实际地图可达性、场景、距离、旧解锁条件。新增规则要覆盖重复提交与旧存档。
+2. 新造型：保留0–9旧编号，在 `OUTFITS` 声明新编号和前置，维护 `look_allowed`；同步 `diorama.js` 衣橱、`engine.js` 预加载/帧映射、静态预览、纪念卡剪影。检查普通移动、坐姿、双人交互和重启后身份独立。
+3. 新家具/宠物：配色扩展不应改变原碰撞/成本；若引入新家具实体须单独更新生活、碰撞和导航。宠物清醒/睡眠都要有素材，保留所有物种、跟随和陪伴进度。
+4. 新共享编辑：优先复用房间锁、修订号与伙伴回顾；验证异常类型、无权限、过期修订、重复请求、重启；私有信息不要加入公开快照。
+5. 更新目录、图片预加载、所有入口缓存版本、README、本文和测试报告；Dockerfile 显式 COPY 列表要包含新模块。保持历史说明，不把规划写成已完成。
+
+### 美术资源
+
+5.8 使用现有短发/长发轮廓的调色图集、家具配色、宠物领巾及程序绘制收藏小图。原始素材不覆盖。运行 `python -m pip install Pillow numpy`（仅开发），然后 `python tools/art58.py` 重建新增资源。输出在 `static/art/v25/`：`v58-*`、`rc8-idle-collection*`、`rc8-daily-collection*`、`v51-pair-collection*`、`v57-look-6` 至 `9`。注意保持透明通道、帧网格和原图比例；新图集需通过实际 Phaser 渲染，不只看缩略图。当前套装是配色，不是全新逐帧原画。
+
+## 6. 本地开发、测试及部署
+
+Python 3.12 推荐。进入项目根目录：
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+开发库默认 `data/world.db`，通过环境变量 `GAME_DB` 指定隔离测试数据库，不要使用生产存档做测试。打开 `http://localhost:8000`；两浏览器独立配置/无痕会话加入相同房间测试。
+
+```sh
+python -m unittest discover -s tests -p 'test_*.py'
+python tests/network58.py
+python -m playwright install chromium
+python tests/render58.py
+node --check static/diorama.js
+node --check static/engine.js
+node tests/renderer40.test.mjs
+```
+
+渲染测试可指定 `CHROMIUM_PATH`；采用实际 Chromium/Phaser 与显式 fixture，验证绘制和发出的请求，不冒充真实联机；真实网络由 `network58.py` 单独验证。已有 5.7/5.6/5.2 网络脚本可按功能复测。测试临时库必须与真实存档隔离；发布前检查 `test-results/v58-*.log` 与 `TEST-REPORT.md`。
+
+Windows：启动 Docker Desktop，双击 `deploy.bat`。Linux/macOS：`python3 deploy.py`。容器 `banyu-game`，镜像 `banyu:latest`，卷 `banyu-data`，端口8000。部署脚本负责升级前备份并检查 SQLite，勿执行 `docker compose down -v`。可使用 `docker compose ps`、`docker compose logs --tail 100 game`、`/healthz` 排查。在线备份示例见 README。对外开放前配置 HTTPS/WSS、访问控制及独立备份。健康接口成功不代表所有功能验收完成。
+
+## 7. 发布验收与后续开发
+
+本轮：245项单元测试、真实双WebSocket及重启、桌面/模拟手机横屏Phaser渲染、JS语法与渲染辅助测试通过。当前运行环境阻止Chromium直接访问本地HTTP，故采用离线素材/状态fixture渲染，未完成真实浏览器到后端的完整链路；未实际构建Windows Docker、未实测微信/iOS/Android真机。
+
+当前有意限制：固定三格陈列和一张纪念卡；无独立发型组合、多件宠物衣服、独立家具新品、真实摄影。新家具套装不额外增加库存。自然点固定而非随机限时掉落；居民故事为静态文本。图鉴目录随状态下发，后续可进行静态目录缓存、差量同步及低端机性能验证；收录不做数量排行榜。
+
+5.9建议：先验证真实两人错峰游玩与三分钟体验，再增加小屋/庭院展示空间、独立装扮、跨系统温馨事件与长周期经济平衡。优先打通真实手机和持续联机测试，保持低压力，不用留存数字强迫玩家日常登录。

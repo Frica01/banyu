@@ -1,0 +1,80 @@
+"""Optional paired outings. Server validates locations, consent and keepsake writes."""
+import math, secrets
+import atmosphere, companionship, exploration, life, navigation
+
+SPOTS={
+ 'sunset':dict(name='海边日落码头',scene='town',point=(810,445),action='并肩看海',hint='傍晚的海风与夕阳；其他时间也可以看海。',art='rc5-rc2-town'),
+ 'garden':dict(name='花园小径',scene='home',point=(565,295),action='并肩赏花',hint='看看共同种下的花，慢慢休息。',art='rc5-court39'),
+ 'stars':dict(name='山顶观星台',scene='mountain',point=(560,450),action='并肩观景',hint='夜晚看星光，白天看山景。需解锁山脉。',art='rc5-rc2-mountain'),
+ 'picnic':dict(name='林间野餐地',scene='forest',point=(600,500),action='一起野餐',hint='铺开野餐垫，享受不消耗食材的休闲时光。',art='rc5-rc2-forest'),
+ 'fishing':dict(name='湖边双人垂钓点',scene='home',point=(820,480),action='一起垂钓',hint='并排持竿看水面，不计分也不产出鱼。',art='rc5-court39'),
+}
+RADIUS=66
+ALBUM_LIMIT=60
+
+def data(w):return w.setdefault('dates57',{'album':[]})
+
+def blocked(r):return any(r.get(k) for k in ('combat','party','race','activity','bond'))
+
+def seats(r,key,home_valid):
+    spot=SPOTS.get(key) if isinstance(key,str) else None
+    if not spot or blocked(r) or r.get('date57') or len(r['players'])!=2:return None
+    if not navigation.unlocked(r['world'],spot['scene']):return None
+    people=sorted(r['players'].values(),key=lambda p:p['id'])
+    center=spot['point'];s=spot['scene'];x,y=center
+    if {p['id'] for p in people}!={0,1} or not all(life.scene(p)==s and life.close(p,center,RADIUS) for p in people):return None
+    candidates=[]
+    for delta in (0,12,-12):
+        for sign in (1,-1):
+            pair=[(x-22*sign,y+delta),(x+22*sign,y+delta)]
+            if all(companionship.segment(r,s,(p['x'],p['y']),pos,home_valid) for p,pos in zip(people,pair)):
+                candidates.append((sum(math.dist((p['x'],p['y']),pos) for p,pos in zip(people,pair)),pair))
+    return min(candidates,key=lambda v:v[0])[1] if candidates else None
+
+def start(r,key,t,home_valid):
+    pair=seats(r,key,home_valid)
+    if not pair:return '请两人到达约会点附近，并结束其他互动'
+    spot=SPOTS[key]
+    for p,pos in zip(sorted(r['players'].values(),key=lambda p:p['id']),pair):
+        p.update(x=pos[0],y=pos[1],facing=[0,1],fishUntil=0)
+        p.pop('scenic',None);p.pop('lifePose',None)
+    r['date57']={'id':secrets.token_hex(8),'key':key,'scene':spot['scene'],'point':list(spot['point']),'seats':[list(p) for p in pair],'started':t,'saved':False}
+    return None
+
+def stop(r):return r.pop('date57',None) is not None
+
+def active(r):
+    d=r.get('date57')
+    if not d:return None
+    people=sorted(r['players'].values(),key=lambda p:p['id'])
+    if blocked(r) or r.get('invite') or len(people)!=2 or any(life.scene(p)!=d['scene'] or not life.close(p,pos,5) for p,pos in zip(people,d['seats'])):
+        stop(r);return None
+    return d
+
+def moment(r,d,t):
+    if t-d['started']<8:return None
+    c=atmosphere.clock(t);phase=c['phase'];weather=c['weather'];key=d['key']
+    if key=='sunset':return '夕阳染暖海面' if phase=='dusk' else '海风吹过栈道'
+    if key=='stars':return '星光在夜空闪烁' if phase=='night' and weather=='clear' else '山间的风轻轻吹过'
+    if key=='garden':return '花瓣上的雨滴' if weather=='rain' else ('共同的花儿盛开了' if any(f.get('ready',t+1)<=t for f in r['world'].get('home44',{}).get('flowers',{}).values()) else '花园里有淡淡的香气')
+    if key=='picnic':return '听着雨声休息' if weather=='rain' else '林间微风与野餐时光'
+    return '水面荡起小小的涟漪'
+
+def snapshot(r,t,home_valid):
+    current=r.get('date57')
+    return {'spots':[dict(v,id=k,unlocked=navigation.unlocked(r['world'],v['scene'])) for k,v in SPOTS.items()], 'active':dict(current,moment=moment(r,current,t)) if current else None}
+
+def handle(r,p,m,t):
+    d=active(r)
+    if not d or m.get('id')!=d['id']:return '没有正在进行的约会'
+    if m.get('action')=='stop':stop(r);return '约会结束，随时可以再来'
+    if m.get('action')!='save':return '未知约会操作'
+    if d['saved']:return '这段约会已收藏'
+    if t-d['started']<2:return '先一起坐一小会儿'
+    c=atmosphere.clock(t);spot=SPOTS[d['key']]
+    entry={'id':d['id'],'spot':d['key'],'title':spot['name']+' · '+spot['action'],'at':int(t),'phase':c['phase'],'weather':c['weather'],'moment':moment(r,d,t),'players':[{k:q[k] for k in ('id','name','look')} for q in sorted(r['players'].values(),key=lambda q:q['id'])]}
+    album=data(r['world'])['album'];album.append(entry);del album[:-ALBUM_LIMIT];d['saved']=True
+    exploration.record(r['world'],'date',entry['title'],t,scene=d['scene'],date_id=d['id'])
+    from together59 import complete
+    complete(r['world'],p,'date',t)
+    return '已收藏这张共同约会纪念卡'
