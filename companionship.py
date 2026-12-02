@@ -43,8 +43,58 @@ def pair(r):
     bond=r.get('bond') or {};a=next((p for p in r['players'].values() if p['id']==bond.get('leader')),None);b=next((p for p in r['players'].values() if p['id']!=bond.get('leader')),None)
     return bond,a,b
 
+BIKE_SCENES={'home','town','forest','mountain'}
+BIKE_COLORS=('mint','rose','cream','ocean')
+
+def bike_start(r,p,t,home_valid):
+    solo=life.solo(r);people=list(r['players'].values());scene=life.scene(p)
+    if scene not in BIKE_SCENES or len(people)!=(1 if solo else 2) or not any(q is p for q in people) or blocked_bike(r):return '请在开阔的陆地结束其他活动后骑行'
+    if not segment(r,scene,(p['x'],p['y']),(p['x'],p['y']),home_valid):return '请到可通行道路骑行'
+    q=next((q for q in people if q is not p),None);offset=0
+    if q:
+        if not available(r,p,q):return '请靠近伙伴'
+        choices=[dx for dx in (44,-44) if segment(r,scene,(q['x'],q['y']),(p['x']+dx,p['y']),home_valid) and segment(r,scene,(p['x'],p['y']),(p['x']+dx,p['y']),home_valid)]
+        if not choices:return '请在开阔处上车'
+        offset=min(choices,key=lambda dx:math.dist((q['x'],q['y']),(p['x']+dx,p['y'])));q.update(x=p['x']+offset,y=p['y'])
+    for a in people:a.pop('lifePose',None);a.pop('scenic',None);a['fishUntil']=0
+    r['bond']={'mode':'ride','leader':p['id'],'scene':scene,'solo':solo,'offset':offset,'started':t,'distance':0,'remembered':False}
+    return None
+
+def blocked_bike(r):return any(r.get(k) for k in ('combat','party','race','activity','date57','bond'))
+
+def bike_people(r):
+    b=r.get('bond') or {};people=list(r['players'].values());a=next((q for q in people if q['id']==b.get('leader')),None)
+    if b.get('mode')!='ride' or not a or len(people)!=(1 if b.get('solo') else 2) or bool(b.get('solo'))!=life.solo(r) or any(life.scene(q)!=b.get('scene') or q.get('lifePose') or q.get('scenic') for q in people) or any(r.get(k) for k in ('combat','party','race','activity','date57')):return None
+    return a,people
+
+def bike_move(r,p,dx,dy,dt,home_valid):
+    b=r['bond'];valid=bike_people(r)
+    if not valid:r['bond']=None;return True
+    a,people=valid
+    if p is not a or not (dx or dy):return True
+    n=max(1,math.hypot(dx,dy));x,y=dx/n*270*dt,dy/n*270*dt;old=(a['x'],a['y']);scene=b['scene']
+    for sx,sy in ((x,0),(0,y)):
+        if all(segment(r,scene,(q['x'],q['y']),(q['x']+sx,q['y']+sy),home_valid) for q in people):
+            for q in people:q['x']+=sx;q['y']+=sy
+    distance=math.dist(old,(a['x'],a['y']));b['distance']+=distance
+    if distance>.1:
+        for q in people:q['facing']=[(a['x']-old[0])/distance,(a['y']-old[1])/distance]
+    return True
+
+def bike_action(r,p,m):
+    action=m.get('action');b=r.get('bond') or {}
+    if action=='ride_style':
+        color=m.get('color');basket=m.get('basket')
+        if not isinstance(color,str) or color not in BIKE_COLORS or type(basket) is not bool:return '未知自行车装饰'
+        if life.busy(r) or (b and (b.get('mode')!='ride' or b.get('leader')!=p['id'])):return '请结束活动或由骑行者调整外观'
+        r['world']['bike64']={'color':color,'basket':basket};return '自行车外观已保存'
+    valid=bike_people(r)
+    if not valid or b.get('solo') or b['leader']!=p['id']:return '仅当前骑行者可以交接控制权'
+    q=next(q for q in valid[1] if q is not p);b['leader']=q['id'];b['offset']=-b['offset'];return '已交给伙伴骑行'
+
 def move(r,p,dx,dy,dt,home_valid):
     """Return True if a hand step was handled atomically; either partner may release."""
+    if (r.get('bond') or {}).get('mode')=='ride':return bike_move(r,p,dx,dy,dt,home_valid)
     bond,a,b=pair(r)
     if bond.get('mode') not in MODES or 'scene' not in bond:return False
     if not a or not b or life.scene(a)!=life.scene(b) or life.scene(a)!=bond['scene']:
@@ -69,6 +119,13 @@ def remember(r,bond,t):
 
 def tick(r,t,home_valid):
     bond,a,b=pair(r);mode=bond.get('mode')
+    if mode=='ride':
+        if not bike_people(r):r['bond']=None;return True
+        if not bond['remembered'] and bond['distance']>=180 and t-bond['started']>=5:
+            bond['remembered']=True;key=bond['scene']+':ride';last=r['world'].setdefault('companionship_last',{})
+            if key in last and t-last[key]<300:return False
+            last[key]=t;exploration.record(r['world'],'companion','独自骑行' if bond['solo'] else '一起骑行',t,scene=bond['scene']);return True
+        return False
     if mode not in MODES or 'started' not in bond:return False
     if not a or not b or any(life.scene(q)!=bond['scene'] for q in (a,b)) or any(r.get(k) for k in ('combat','party','race','activity')):
         r['bond']=None;return False
