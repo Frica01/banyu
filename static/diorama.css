@@ -526,3 +526,10 @@ body.view476 #controls:focus-within{opacity:1}
 #journeyTabs{flex-wrap:wrap}
 #journeyList .today-r02{background:#ffffff09;border-color:#c6c7a83d}
 #journeyList .today-r02 strong{color:#f1dfbc}
+/* RELEASE 03: align the indoor surround with the coastal cover and keep view mode clean. */
+body[data-scene="interior"] #world::before,body[data-scene="bedroom"] #world::before,body[data-scene="kitchen60"] #world::before{
+  background:radial-gradient(ellipse at 50% 46%,#6d7664 0%,#314a40 56%,#142d2b 100%);opacity:1;filter:none
+}
+body.view476:not(.navigation-active-r03) #navigationStrip{display:none!important}
+.cover-note-r03{font-size:10px;letter-spacing:.025em;color:#d3d7c2b5;margin:3px 0 12px}
+body.hybrid-layout .cover-note-r03{font-size:9px;margin:1px 0 4px}

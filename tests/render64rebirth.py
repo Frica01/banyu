@@ -149,8 +149,15 @@ with sync_playwright() as p:
   assert page.locator('#moreToggle').is_visible();assert not page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click();assert page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click()
   page.screenshot(path=str(out/f'classic-{label}.png'))
   assert page.evaluate("rc().land.texture.key.startsWith('room67-interior-')")
-  page.locator('#view476').click();assert page.locator('#view476').get_attribute('aria-pressed')=='true';assert not page.locator('#stats').is_visible();page.screenshot(path=str(out/f'view476-{label}.png'))
+  page.locator('#view476').click();assert page.locator('#view476').get_attribute('aria-pressed')=='true';assert not page.locator('#stats').is_visible()
+  page.wait_for_function("rc().viewR03&&[...rc().labels.values()].every(l=>!l.visible)")
+  assert page.locator('#navigationStrip').is_hidden()
+  page.screenshot(path=str(out/f'view476-{label}.png'))
   page.locator('#view476').click();assert page.locator('#stats').is_visible()
+  page.wait_for_function("!rc().viewR03&&rc().labels.get('traveler-0')?.visible")
+  assert page.evaluate("rc().labels.get('traveler-0').displayHeight*rc().cameras.main.zoom/game.pixelRatio476<40")
+  assert page.evaluate("rc().entities.get('collection58-shelf').displayWidth===100&&rc().entities.get('collection58-photo').displayWidth===80")
+  page.screenshot(path=str(out/f'normal-r03-{label}.png'))
   assert page.evaluate("game.pixelRatio476>0&&game.pixelRatio476<=1.5")
   # Render the four light/weather moods without changing the world clock implementation.
   for hour,phase,weather in [(6.5,'dawn','clear'),(18.5,'dusk','clear'),(22,'night','clear'),(12,'day','rain')]:
