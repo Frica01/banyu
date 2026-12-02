@@ -10,6 +10,17 @@ SPOTS={
  'picnic':dict(name='林间野餐地',scene='forest',point=(600,500),action='一起野餐',hint='铺开野餐垫，享受不消耗食材的休闲时光。',art='rc5-rc2-forest'),
  'fishing':dict(name='湖边双人垂钓点',scene='home',point=(820,480),action='一起垂钓',hint='并排持竿看水面，不计分也不产出鱼。',art='rc5-court39'),
 }
+SOLO_SPOTS={
+ 'sunset':dict(action='静静看海',hint='海风与夕阳，不必赶时间。'),
+ 'garden':dict(action='独自赏花',hint='看看自己种下的花，慢慢休息。'),
+ 'stars':dict(action='山顶观景',hint='夜晚看星光，白天看山景。需解锁山脉。'),
+ 'picnic':dict(action='林间野餐',hint='铺开野餐垫，不消耗食材。'),
+ 'fishing':dict(name='湖边垂钓点',action='悠闲垂钓',hint='看水面、听风声，不计分也不产出鱼。'),
+}
+
+def spot_for(w,key):
+    return dict(SPOTS[key],**(SOLO_SPOTS[key] if w.get('mode')=='solo' else {}))
+
 RADIUS=66
 ALBUM_LIMIT=60
 
@@ -19,10 +30,16 @@ def blocked(r):return any(r.get(k) for k in ('combat','party','race','activity',
 
 def seats(r,key,home_valid):
     spot=SPOTS.get(key) if isinstance(key,str) else None
-    if not spot or blocked(r) or r.get('date57') or len(r['players'])!=2:return None
+    if not spot or blocked(r) or r.get('date57') or len(r['players'])!=life.required_players(r):return None
     if not navigation.unlocked(r['world'],spot['scene']):return None
     people=sorted(r['players'].values(),key=lambda p:p['id'])
     center=spot['point'];s=spot['scene'];x,y=center
+    if life.solo(r):
+        p=people[0]
+        if r.get('invite') or p['id']!=0 or life.scene(p)!=s or not life.close(p,center,RADIUS):return None
+        candidates=[(x+dx,y+dy) for dx in (0,-22,22) for dy in (0,12,-12)]
+        valid=[pos for pos in candidates if companionship.segment(r,s,(p['x'],p['y']),pos,home_valid)]
+        return [min(valid,key=lambda pos:math.dist((p['x'],p['y']),pos))] if valid else None
     if {p['id'] for p in people}!={0,1} or not all(life.scene(p)==s and life.close(p,center,RADIUS) for p in people):return None
     candidates=[]
     for delta in (0,12,-12):
@@ -34,12 +51,12 @@ def seats(r,key,home_valid):
 
 def start(r,key,t,home_valid):
     pair=seats(r,key,home_valid)
-    if not pair:return '请两人到达约会点附近，并结束其他互动'
+    if not pair:return '请到达赏景点附近，并结束其他互动' if life.solo(r) else '请两人到达约会点附近，并结束其他互动'
     spot=SPOTS[key]
     for p,pos in zip(sorted(r['players'].values(),key=lambda p:p['id']),pair):
         p.update(x=pos[0],y=pos[1],facing=[0,1],fishUntil=0)
         p.pop('scenic',None);p.pop('lifePose',None)
-    r['date57']={'id':secrets.token_hex(8),'key':key,'scene':spot['scene'],'point':list(spot['point']),'seats':[list(p) for p in pair],'started':t,'saved':False}
+    r['date57']={'id':secrets.token_hex(8),'key':key,'scene':spot['scene'],'point':list(spot['point']),'seats':[list(p) for p in pair],'started':t,'saved':False,'solo':life.solo(r)}
     return None
 
 def stop(r):return r.pop('date57',None) is not None
@@ -48,7 +65,7 @@ def active(r):
     d=r.get('date57')
     if not d:return None
     people=sorted(r['players'].values(),key=lambda p:p['id'])
-    if blocked(r) or r.get('invite') or len(people)!=2 or any(life.scene(p)!=d['scene'] or not life.close(p,pos,5) for p,pos in zip(people,d['seats'])):
+    if blocked(r) or r.get('invite') or len(people)!=life.required_players(r) or len(people)!=len(d['seats']) or bool(d.get('solo'))!=life.solo(r) or any(life.scene(p)!=d['scene'] or not life.close(p,pos,5) for p,pos in zip(people,d['seats'])):
         stop(r);return None
     return d
 
@@ -57,25 +74,26 @@ def moment(r,d,t):
     c=atmosphere.clock(t);phase=c['phase'];weather=c['weather'];key=d['key']
     if key=='sunset':return '夕阳染暖海面' if phase=='dusk' else '海风吹过栈道'
     if key=='stars':return '星光在夜空闪烁' if phase=='night' and weather=='clear' else '山间的风轻轻吹过'
-    if key=='garden':return '花瓣上的雨滴' if weather=='rain' else ('共同的花儿盛开了' if any(f.get('ready',t+1)<=t for f in r['world'].get('home44',{}).get('flowers',{}).values()) else '花园里有淡淡的香气')
+    if key=='garden':return '花瓣上的雨滴' if weather=='rain' else (('我的花儿盛开了' if life.solo(r) else '共同的花儿盛开了') if any(f.get('ready',t+1)<=t for f in r['world'].get('home44',{}).get('flowers',{}).values()) else '花园里有淡淡的香气')
     if key=='picnic':return '听着雨声休息' if weather=='rain' else '林间微风与野餐时光'
     return '水面荡起小小的涟漪'
 
 def snapshot(r,t,home_valid):
     current=r.get('date57')
-    return {'spots':[dict(v,id=k,unlocked=navigation.unlocked(r['world'],v['scene'])) for k,v in SPOTS.items()], 'active':dict(current,moment=moment(r,current,t)) if current else None}
+    return {'spots':[dict(spot_for(r['world'],k),id=k,unlocked=navigation.unlocked(r['world'],v['scene'])) for k,v in SPOTS.items()], 'active':dict(current,moment=moment(r,current,t)) if current else None}
 
 def handle(r,p,m,t):
     d=active(r)
-    if not d or m.get('id')!=d['id']:return '没有正在进行的约会'
-    if m.get('action')=='stop':stop(r);return '约会结束，随时可以再来'
+    solo=life.solo(r)
+    if not d or m.get('id')!=d['id'] or not any(q is p for q in r['players'].values()):return '没有正在进行的赏景' if solo else '没有正在进行的约会'
+    if m.get('action')=='stop':stop(r);return '赏景结束，随时可以再来' if solo else '约会结束，随时可以再来'
     if m.get('action')!='save':return '未知约会操作'
-    if d['saved']:return '这段约会已收藏'
-    if t-d['started']<2:return '先一起坐一小会儿'
-    c=atmosphere.clock(t);spot=SPOTS[d['key']]
-    entry={'id':d['id'],'spot':d['key'],'title':spot['name']+' · '+spot['action'],'at':int(t),'phase':c['phase'],'weather':c['weather'],'moment':moment(r,d,t),'players':[dict({k:q[k] for k in ('id','name','look')},**({'appearance60':deepcopy(q['appearance60'])} if q.get('appearance60',{}).get('active') else {})) for q in sorted(r['players'].values(),key=lambda q:q['id'])]}
+    if d['saved']:return '这一刻已收藏' if solo else '这段约会已收藏'
+    if t-d['started']<2:return '先坐一小会儿' if solo else '先一起坐一小会儿'
+    c=atmosphere.clock(t);spot=spot_for(r['world'],d['key'])
+    entry={'id':d['id'],'spot':d['key'],'title':spot['name']+' · '+spot['action'],'at':int(t),'phase':c['phase'],'weather':c['weather'],'moment':moment(r,d,t),'solo':solo,'players':[dict({k:q[k] for k in ('id','name','look')},**({'appearance60':deepcopy(q['appearance60'])} if q.get('appearance60',{}).get('active') else {})) for q in sorted(r['players'].values(),key=lambda q:q['id'])]}
     album=data(r['world'])['album'];album.append(entry);del album[:-ALBUM_LIMIT];d['saved']=True
     exploration.record(r['world'],'date',entry['title'],t,scene=d['scene'],date_id=d['id'])
     from together59 import complete
-    complete(r['world'],p,'date',t)
-    return '已收藏这张共同约会纪念卡'
+    if not solo:complete(r['world'],p,'date',t)
+    return '已收藏个人旅行纪念卡' if solo else '已收藏这张共同约会纪念卡'
