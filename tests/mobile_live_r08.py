@@ -79,6 +79,20 @@ def run(browser,label,w,h,touch):
         b=close.bounding_box()
         assert b['x']>=0 and b['y']>=0 and b['x']+b['width']<=page.viewport_size['width']+1 and b['y']+b['height']<=page.viewport_size['height']+1,(label,b)
         page.keyboard.down('w');page.keyboard.up('w')
+        bag_scroll=page.locator('#modal .dialog-scroll-r11')
+        if bag_scroll.evaluate('el=>el.scrollHeight>el.clientHeight+8'):
+            if touch:
+                r=bag_scroll.bounding_box();cx=r['x']+r['width']/2;cy=r['y']+r['height']/2
+                rotated=page.evaluate("banyuDiagnostics().rotated")
+                dx,dy=(min(65,r['width']*.3),0) if rotated else (0,-min(65,r['height']*.3))
+                cdp=page.context.new_cdp_session(page)
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':cx,'y':cy,'id':9}]})
+                for i in range(1,6):cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':cx+dx*i/5,'y':cy+dy*i/5,'id':9}]})
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+            else:
+                bag_scroll.hover();page.mouse.wheel(0,250)
+            page.wait_for_function("document.querySelector('#modal .dialog-scroll-r11').scrollTop>0",timeout=10000)
+            assert close.is_visible()
         close.click();assert not page.locator('#modal').is_visible()
         # Check each ordinary modal's geometry without invoking game actions.
         # These are layout probes; the real backpack/map entry above is separate.
