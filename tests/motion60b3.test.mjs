@@ -58,3 +58,28 @@ test('pillow anchors stay inside bed art and distinguish two seat positions',()=
     assert.ok(a.u!==b.u||a.v!==b.v);
   }
 });
+
+test('blinks are short, staggered and disabled with reduced motion',()=>{
+  const {blink63}=vm.runInNewContext(part+';({blink63})');
+  assert.equal(blink63(4.6,0,false),true);
+  assert.equal(blink63(4.6,1,false),false);
+  assert.equal(blink63(4.6,0,true),false);
+  assert.equal(blink63(4.71,0,false),false);
+});
+test('pair contact does not bridge invisible or distant travelers',()=>{
+  const {contact63}=vm.runInNewContext(part+';({contact63})');
+  const a={x:0,y:0,visible:true};
+  assert.equal(contact63(a,{x:42,y:0,visible:true}),true);
+  assert.equal(contact63(a,{x:89,y:0,visible:true}),false);
+  assert.equal(contact63(a,{x:42,y:0,visible:false}),false);
+  assert.equal(contact63(a,null),false);
+});
+test('diagonal facing retains hysteresis on movement and stop',()=>{
+  const line=src.split('\n').find(s=>s.startsWith('const directionFor='));
+  const directionFor=vm.runInNewContext(line+';directionFor');
+  assert.equal(directionFor(9,10,'side'),'side');
+  assert.equal(directionFor(9,10,'front'),'front');
+  assert.equal(directionFor(9,-10,'back'),'back');
+  assert.equal(directionFor(0,0,'side'),'side');
+  assert.equal(directionFor(12,-10,'back'),'side');
+});
