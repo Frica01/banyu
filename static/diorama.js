@@ -1,4 +1,4 @@
-import {createGame} from './engine.js?v=60.8-home4';
+import {createGame} from './engine.js?v=60.8-calm5';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
 
@@ -62,7 +62,7 @@ function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
   resetInput();closeDialogs();state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
-  retryCount=0;document.body.classList.remove('solo-play','more-open');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;$('#assetLoading64').hidden=true;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
+  retryCount=0;document.body.classList.remove('solo-play','more-open');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();
 }
 let tapGoal=null, tapFlash=null;
 let navGoal=null, arrivalTimer, mapSignature="", routeCache=null, navMemo=null;
@@ -70,19 +70,23 @@ let heard = new Set();
 
 const now = () => state ? state.now + (performance.now() - stateAt) / 1000 : Date.now() / 1000;
 const me = () => state?.players.find(player => player.id === id);
-const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:touchControls.matches, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
-let game=null,gameReady64=false;
+const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:touchControls.matches, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
+let game=null,gameReady64=false,sceneLoading64=false,sceneLoadingFailed64=false;
+let quiet64=localStorage.getItem('banyu-quiet64')!=='off';
+function applyQuiet64(){document.body.classList.toggle('quiet64',quiet64);$('#quiet64').setAttribute('aria-pressed',String(quiet64));$('#quiet64').textContent=quiet64?'静享：开':'静享：关';}
+$('#quiet64').onclick=()=>{quiet64=!quiet64;localStorage.setItem('banyu-quiet64',quiet64?'on':'off');applyQuiet64();if(state){areaScene='';renderStatus();}};applyQuiet64();
 // Keep the lobby independent of the full texture atlas. A valid state starts the engine once.
 function ensureGame64(){
  const host=$('#world'),loading=$('#assetLoading64'),wasHidden=host.hidden;host.hidden=false;
  if(game){loading.hidden=gameReady64;if(wasHidden&&gameReady64&&host.clientWidth&&host.clientHeight){const ratio=Math.min(window.devicePixelRatio||1,2);game.scale.resize(Math.round(host.clientWidth*ratio),Math.round(host.clientHeight*ratio));}return game;}
  loading.hidden=false;
- game=createGame(readRenderState,{renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;}});
+ game=createGame(readRenderState,{renderer:typeof baseRendererPreference==='function'?baseRendererPreference():'canvas',onProgress:v=>{$('#assetProgress64').value=v;$('#assetPercent64').textContent=Math.round(v*100)+'%';},onReady:()=>{gameReady64=true;loading.hidden=true;},onSceneLoading:(value,failed=false)=>{if(sceneLoading64===value&&sceneLoadingFailed64===failed)return;const changed=sceneLoading64!==value;sceneLoading64=value;sceneLoadingFailed64=failed;$('#sceneLoading64').hidden=!value;$('#sceneLoading64 p').textContent=failed?'暂时无法加载地图，请重试或返回首页。':'正在准备下一处风景…';$('#sceneLoadingRetry64').hidden=!failed;if(value&&changed)resetInput();}});
  if(typeof setupRenderModes==='function')setupRenderModes(game,readRenderState);return game;
 }
 
 function send(message) {
   if (!connected || socket?.readyState !== WebSocket.OPEN) return false;
+  if(sceneLoading64&&message.type==='move'&&(message.dx||message.dy))return false;
   if(orientationBlocked && !(message.type==='ping'||(['move','combat_move'].includes(message.type)&&!message.dx&&!message.dy)||(message.type==='combat_aim'&&!message.hold)))return false;
   if (['move','combat_move','combat_aim'].includes(message.type) && socket.bufferedAmount>16384) return false;
   try{socket.send(JSON.stringify(message));return true;}catch{return false;}
@@ -744,7 +748,7 @@ $('#random').onclick = () => {
   $('#room').value = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
 };
 $('#entryForm').onsubmit = event => { event.preventDefault(); if(entryMode==='duo'&&!$('#room').value.trim())$('#random').click();connect(); };
-$('#returnLobby').onclick=()=>returnToLobby();
+$('#returnLobby').onclick=()=>returnToLobby();$('#sceneLoadingExit64').onclick=returnToLobby;$('#sceneLoadingRetry64').onclick=()=>game?.scene?.getScenes(true)[0]?.retryScenic64();
 $('#invite').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); notice('邀请链接已复制。'); }
   catch { prompt('复制邀请链接', location.href); }
@@ -1329,10 +1333,12 @@ $('#companionClose').onclick=()=>{$('#companionPanel').hidden=true;$('#companion
 $('#companionEnd').onclick=()=>send({type:'interaction',action:'stop'});
 for(const b of all('[data-companion]'))b.onclick=()=>{resetInput();send({type:'interaction',action:b.dataset.companion});$('#companionClose').click();};
 
-let areaExpanded=!touchControls.matches,areaScene='';
+let areaExpanded=!touchControls.matches,areaScene='',areaDate64='';
 function renderAreaPanel(scene){
  const safe=['home','interior','bedroom','kitchen60','town','forest','mountain','park','cave','yard60'].includes(scene)&&!state?.combat&&!state?.party;
- if(areaScene!==scene){areaScene=scene;areaExpanded=!touchControls.matches||(soloPlay()&&scene==='park');}
+ const dateKey=quiet64&&state?.dates57?.active?.id||'';
+ if(areaScene!==scene||areaDate64!==dateKey){areaScene=scene;areaDate64=dateKey;areaExpanded=!dateKey&&(!touchControls.matches||(soloPlay()&&scene==='park'));}
+ document.body.classList.toggle('quiet-date64',!!dateKey);
  const button=$('#areaToggle');button.hidden=!safe;button.textContent=areaExpanded?'收起区域':scene==='interior'?'小屋菜单':'区域';button.setAttribute('aria-expanded',String(areaExpanded));document.body.classList.toggle('area-collapsed',safe&&!areaExpanded);
 }
 $('#areaToggle').onclick=()=>{areaExpanded=!areaExpanded;renderAreaPanel(me()?.scene||'home');};
@@ -1439,7 +1445,7 @@ function skyControls64(active){
 }
 function skyCard64(photo,entry){
  const style=entry?.effect?.style;if(!skyStyles64[entry?.spot]?.[style])return;
- const mark=dateEl('span',({gold:'✧ ✷ ✧',rose:'♡ ♡ ♡',blue:'✩ ✦ ✩',butterfly:'🦋',star:'★',heart:'♡',rabbit:'🐇',ocean:'≈  ◇  ≈',forest:'❧  ✿  ❧',stars:'✦  ☾  ✦',sea:'♧  ✧  ♧',garden:'✿  ❧  ✿',dessert:'♡  ✿  ♡'})[style],'sky64-card-mark');mark.dataset.style=style;mark.setAttribute('aria-hidden','true');photo.append(mark);
+ const mark=dateEl('span',skyStyles64[entry.spot][style],'sky64-card-mark');mark.dataset.style=style;photo.append(mark);
 }
 function renderDates(){
  const btn=$('#dateOpen'),dialog=$('#dateDialog'),d=state?.dates57,own=me(),partner=state?.players.find(p=>p.id!==id),active=d?.active;
@@ -1447,7 +1453,7 @@ function renderDates(){
  if(!dialog.open||!d||!own)return;
  const near=d.spots.map(s=>[s.id,dateNear(own,s),dateNear(partner,s),s.unlocked]);
  const album=state.world.dates57?.album||[],busy=!!state.bond||memoryBusy();
- const signature=JSON.stringify([solo,dateTab,active,near,album.length,album.at(-1)?.id,busy,!!partner,state.atmosphere?.phase,state.atmosphere?.weather,active?now()-active.started>=2:false,active?.effect?now()-active.effect.at>=1.5:false,active?.effect?now()-active.effect.at>=8:false]);
+ const signature=JSON.stringify(dateTab==='album'?[room,solo,dateTab,album]:[room,solo,dateTab,active?{id:active.id,key:active.key,saved:active.saved,started:active.started,effect:active.effect,moment:active.moment}:null,near,busy,!!partner,state.atmosphere?.phase,state.atmosphere?.weather,active?now()-active.started>=2:false,active?.effect?now()-active.effect.at>=1.5:false,active?.effect?now()-active.effect.at>=8:false]);
  if(signature===dateSignature)return;dateSignature=signature;
  $('#dateTitle').textContent=solo?(active?'享受这一刻':'一个人的诗与远方'):(active?'正在享受约会':'今天去哪里约会');
  $('#datePlaces').textContent=solo?'赏景地点':'约会地点';$('#dateAlbum').textContent=solo?'个人纪念卡':'共同纪念卡';

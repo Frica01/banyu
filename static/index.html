@@ -8,12 +8,13 @@
   <link rel="apple-touch-icon" href="/art/banyu-icon-180.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#142721">
-  <title>伴屿 · Together Isle Beta 4.4</title>
-  <link rel="stylesheet" href="/diorama.css?v=60.8-home4">
+  <title>伴屿 · Together Isle Beta 4.5</title>
+  <link rel="stylesheet" href="/diorama.css?v=60.8-calm5">
 </head>
 <body data-scene="home">
   <div id="world" hidden></div>
   <div id="assetLoading64" hidden role="status" aria-live="polite"><div><strong>正在准备你的小岛</strong><p>首次进入需要加载世界素材，之后会使用浏览器缓存。</p><progress id="assetProgress64" max="1" value="0"></progress><small id="assetPercent64">0%</small></div></div>
+  <div id="sceneLoading64" hidden><div><p role="status">正在准备下一处风景…</p><button id="sceneLoadingRetry64" type="button" hidden>重试</button> <button id="sceneLoadingExit64" type="button">返回首页</button></div></div>
   <main id="hud" hidden>
     <header class="topbar">
       <div class="brand"><b>伴屿</b><span>TOGETHER ISLE</span></div>
@@ -22,7 +23,7 @@
         <span class="stat">金币 <b id="coins">0</b></span>
         <span class="stat">材料 <b id="materials">0</b></span>
       </div>
-      <button id="fullscreen" aria-pressed="false" aria-label="切换全屏">全屏</button>
+      <button id="quiet64" aria-pressed="true">静享：开</button><button id="fullscreen" aria-pressed="false" aria-label="切换全屏">全屏</button>
       <button id="moreToggle" aria-expanded="false" aria-controls="moreActions">更多</button>
       <div id="moreActions"><button id="returnLobby" type="button">返回首页</button><button id="bikeOpen" aria-haspopup="dialog">骑行</button><button id="sound" aria-pressed="true">音效</button>
       <button id="guideToggle" aria-controls="guide" aria-expanded="false">玩法</button>
@@ -167,8 +168,8 @@
     <section class="entry" aria-labelledby="title">
       <p class="wordmark">TOGETHER ISLE</p>
       <h1 id="title">伴屿</h1>
-      <p class="subtitle">生活的温度 · Together Isle</p>
-      <p class="intro">独处有乐趣，相伴有温度。</p>
+      <p class="subtitle">海边的慢生活</p>
+      <p class="intro">有自己的生活，也有彼此的时光。</p>
       <form id="entryForm">
         <label for="name">旅人名称</label>
         <input id="name" maxlength="12" placeholder="你的名字" autocomplete="nickname">
@@ -186,6 +187,6 @@
   </div>
   <aside id="connectionPanel" hidden aria-label="连接状态"><p id="connectionText" role="status" aria-live="polite"></p><div><button id="connectionRetry">立即重连</button><button id="connectionExit">返回登录</button></div></aside>
   <script src="/vendor/phaser.min.js" defer></script>
-  <script type="module" src="/diorama.js?v=60.8-home4"></script>
+  <script type="module" src="/diorama.js?v=60.8-calm5"></script>
 </body>
 </html>
