@@ -15,6 +15,11 @@ export function cameraBoundsR07(x,y,width,height,zoom,land){
   const axis=(p,center,size,half)=>half*2>=size?center:Math.max(center-size/2+half,Math.min(center+size/2-half,p));
   return {x:axis(x,land.x,land.w,width/zoom/2),y:axis(y,land.y,land.h,height/zoom/2)};
 }
+// Cosmetic nameplate collision resolution in actual world-space text bounds.
+export function nameplateLift(a,b,pad=4){
+  if(a.right+pad<=b.left||b.right+pad<=a.left||a.bottom+pad<=b.top||b.bottom+pad<=a.top)return 0;
+  return Math.max(0,a.bottom-b.top+pad);
+}
 // Touch contacts only; a multi-touch sequence can never become a single tap on release.
 // A world-space point stays at the requested normalized viewport position.
 export function anchoredCenterR09(anchor,width,height,zoom){
@@ -881,7 +886,7 @@ export function createGame(readState, options = {}) {
         this.motion.set(key, v);
       }
       const dx = target.x - v.x, dy = target.y - v.y;
-      const amount = 1 - Math.exp(-dt * (local?28:14));
+      const amount = 1 - Math.exp(-dt * (local?28:16));
       const gap = Math.hypot(dx, dy);
       const speed=gap*amount/Math.max(dt,.001);
       v.pace+=(Math.min(1,speed/140)-v.pace)*(1-Math.exp(-dt*13));
@@ -976,11 +981,11 @@ export function createGame(readState, options = {}) {
       const compact = width < 760;
       const scenicRegion = !battle && ['forest','mountain','cave'].includes(mode);
       // Larger, player-following camera in the scenic regions; no change to simulation coordinates.
-      let zoom = scenicRegion ? (compact ? Phaser.Math.Clamp(width / 350, .95, 1.35) : Math.max(width / 1000,height / (600*pitch))) : compact ? Phaser.Math.Clamp(width / 440, .76, 1.13) :
+      let zoom = scenicRegion ? (compact ? Phaser.Math.Clamp(width / 350, .95, 1.35) : Math.max(width / 1000,height / (600*pitch))) : compact ? Phaser.Math.Clamp(width / (battle?440:470), .76, battle?1.13:1.08) :
         mode==='yard60'?Math.min(width/1030,height/470):indoor60(mode) ? Math.min(width / 1010, height / 560) : mode==='town' ? Math.min(width / 1080, height / 600) :
         Math.min(width / (battle ? 1080 : 1230), height / 690);
       let focusX = (compact || scenicRegion) && me ? me.x : battle ? 500 : 600;
-      let focusY = ((compact || scenicRegion) && me ? me.y - 32 : battle ? 300 : 287) * pitch;
+      let focusY = ((compact || scenicRegion) && me ? me.y - (battle?32:24) : battle ? 300 : 287) * pitch;
       if(!battle&&!tapMode&&!compact&&indoor60(mode)){const f=indoorFrameR02(width,height);zoom=f.zoom;focusX=f.x;focusY=f.y;}
       if(scenicRegion){const hw=width/zoom/2,hh=height/zoom/2;focusX=hw<500?Phaser.Math.Clamp(focusX,100+hw,1100-hw):600;focusY=hh<300*pitch?Phaser.Math.Clamp(focusY,hh,600*pitch-hh):300*pitch;}
       // A small cinematic close-up for stationary paired actions only. The camera
@@ -1044,7 +1049,16 @@ export function createGame(readState, options = {}) {
         if(mode==='sea'){if(actor.id===state.bond?.leader)this.sprite('boat','boat32',actor.x+11,actor.y+13,82,{width:124,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='race'){this.shadow(actor.x,actor.y,64);this.sprite('kart-'+actor.id,'life-wagon',actor.x,actor.y+8,45,{width:76,depth:actor.y-1});}
         if(mode==='park'&&state.party?.mode==='kitchen'&&state.party.held?.[String(actor.id)]){const held=state.party.held[String(actor.id)];this.sprite('held-'+actor.id,'crop32-'+held.food,actor.x+25,actor.y-18,28,{width:25,depth:actor.y+2});}
-        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const otherView=pairViews?.[actors.indexOf(other)]||other;const pose={...shown,...(date?{...(date.key==='kite'?{}:{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null}}),datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:otherView?.x,partnerY:otherView?.y,visualMotion:pairViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,aboard:true,lifePose:{scene:mode,kind:'sit',item:null,until:null},visualMotion:{...rideViews[actors.indexOf(actor)],y:rideViews[actors.indexOf(actor)].y-29/pitch}}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
+        const social=!battle&&socialModes64.includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const otherView=pairViews?.[actors.indexOf(other)]||other;const pose={...shown,...(date?{...(date.key==='kite'?{}:{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null}}),datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:otherView?.x,partnerY:otherView?.y,visualMotion:pairViews?.[actors.indexOf(actor)],handMotion,scenic:!battle&&actor.scenic===mode};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,aboard:true,lifePose:{scene:mode,kind:'sit',item:null,until:null},visualMotion:{...rideViews[actors.indexOf(actor)],y:rideViews[actors.indexOf(actor)].y-29/pitch}}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
+      }
+      // Only actual text overlap moves the partner name; own name stays anchored.
+      const ownLabel=this.labels.get('traveler-'+id);
+      if(ownLabel?.visible)for(const actor of actors){
+        if(actor.id===id)continue;
+        const otherLabel=this.labels.get('traveler-'+actor.id);
+        if(!otherLabel?.visible)continue;
+        const lift=nameplateLift(otherLabel.getBounds(),ownLabel.getBounds(),4);
+        if(lift>0)otherLabel.y-=lift;
       }
       if(rideBond)this.drawBike64(rideBond,rideViews,state.world.bike64,this.reducedMotion);
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,...petMotion63('follow',v.moving,t,0,this.reducedMotion)});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
@@ -1694,7 +1708,7 @@ export function createGame(readState, options = {}) {
     drawTraveler(actor, profile, own, now, t, dt, battle) {
       const key = `traveler-${actor.id}`;
       const v = actor.visualMotion||this.smoothed(key, actor, dt, own&&!actor.social);
-      const height = 86;
+      const height = battle?86:82;
       const social=actor.social,paired=!!social,facePartner=paired&&social.mode!=='hand';
       const phase=paired?Math.max(0,now-social.started):0;
       if(facePartner&&Math.abs(actor.partnerX-v.x)>3)v.flip=actor.partnerX<v.x;
@@ -1710,7 +1724,7 @@ export function createGame(readState, options = {}) {
       const living=!battle&&actor.lifePose?.scene===this.mode&&(actor.lifePose.until==null||actor.lifePose.until>now)?actor.lifePose:null;
       const seated=!!living&&(['sit','eat','warm'].includes(living.kind)||(['read','rain','sleep'].includes(living.kind)&&living.slot!=null&&living.item!=='bookshelf'));
       const moving = alive && (actor.handMotion?.moving??v.moving)&&!living && !dash && !actor.aboard && !actor.scenic && (!facePartner||social.mode==='dance');
-      if(battle && actor.dir && Math.abs(actor.dir[0])>.15)v.flip=actor.dir[0]<0;
+      if(battle && (!moving||activePose) && actor.dir && Math.abs(actor.dir[0])>.15)v.flip=actor.dir[0]<0;
       const idleLift = 0;
       const roleOutfits={vanguard:'warden',ranger:'ranger30',arcanist:'mystic',support:'mystic-alt'};
       const outfit = battle?roleOutfits[actor.role]||outfits[actor.id]:outfits[profile?.look % outfits.length] || outfits[actor.id];
@@ -1721,7 +1735,7 @@ export function createGame(readState, options = {}) {
         this.ring(v.x, v.y, 31, casting && actor.role === 'vanguard' ? 0xffc378 : 0xa7f9e0, .8, 3);
       }
       const facing=battle&&actor.dir?actor.dir:actor.facing;
-      if((battle||!v.moving)&&facing&&Math.hypot(...facing)>.1)v.direction=directionFor(facing[0],facing[1],v.direction);
+      if((!v.moving||battle&&activePose)&&facing&&Math.hypot(...facing)>.1)v.direction=directionFor(facing[0],facing[1],v.direction);
       if(facePartner&&Number.isFinite(actor.partnerX)&&Number.isFinite(actor.partnerY))v.direction=directionFor(actor.partnerX-v.x,actor.partnerY-v.y,v.direction);
       if(actor.handMotion?.moving){v.direction=actor.handMotion.direction;v.flip=actor.handMotion.flip;}
       const gestureFrame=!battle?(living&&!seated?16:actor.scenic?15:paired&&embrace64(social.mode)?18:paired&&social.mode==='dance'?16:paired&&social.mode==='hand'&&!moving?16:profile?.fishUntil>now?16:profile?.emote==='👋'&&profile?.emoteUntil>now?17:null):null;
@@ -1778,7 +1792,7 @@ export function createGame(readState, options = {}) {
         }
       }
       if(battle){const roleColor={vanguard:0xe7b36d,ranger:0xadd18b,arcanist:0x9fb0ff,support:0x82ddc0}[actor.role]||0xffffff;this.ring(v.x,v.y,19,roleColor,.8,2);}
-      if(!actor.aboard&&!paired&&!actor.sharedSeat&&!actor.sharedUmbrella)this.label(key, profile?.name || '旅人', v.x+(paired?(actor.id===0?-15:15):0), v.y * pitch - height - 10+(actor.nameOffset||0), own ? '#ffe4ad' : '#c6f9e9', 13);
+      if(!actor.aboard&&!paired&&!actor.sharedSeat&&!actor.sharedUmbrella)this.label(key, profile?.name || '旅人', v.x+(paired?(actor.id===0?-15:15):0), v.y * pitch - height - 10, own ? '#ffe4ad' : '#c6f9e9', 13);
       if(living&&!actor.aboard){const g=this.effects,px=v.x+11,py=v.y*pitch-(seated?27:33),u=reduce?0:Math.sin((now-living.started)*7)*2;
         if(living.kind==='read'){g.fillStyle(0xece0ba,1).fillRoundedRect(px-15,py-6,26,14,3);g.lineStyle(1,0x8a785d,1).lineBetween(px-2,py-6,px-2,py+8);}
         if(living.kind==='eat'||living.kind==='cook'){g.fillStyle(0xa6b4a2,1).fillEllipse(px,py,25,13);g.fillStyle(0xcfa476,1).fillEllipse(px,py-1,18,8);g.lineStyle(2,0xebddc2,1).lineBetween(px+4,py-2,px+12+u,py-17);}

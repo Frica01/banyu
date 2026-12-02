@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.window={devicePixelRatio:1};
-const {clampViewZoomR07,wheelZoomR07,cameraBoundsR07,createPinchR07,anchoredCenterR09}=await import('../static/engine.js');
+const {clampViewZoomR07,wheelZoomR07,cameraBoundsR07,createPinchR07,anchoredCenterR09,nameplateLift}=await import('../static/engine.js');
 test('wheel and pinch zoom stay within 75–200 percent',()=>{
  assert.equal(clampViewZoomR07(NaN),1);assert.equal(clampViewZoomR07(.1),.75);assert.equal(clampViewZoomR07(99),2);
  assert.ok(wheelZoomR07(1,-100)>1);assert.ok(wheelZoomR07(1,100)<1);
@@ -28,3 +28,10 @@ test('camera remains within map when zoomed in and centers if viewport is larger
 test('anchored zoom preserves world point at cursor or pinch midpoint',()=>{const a={x:400,y:160,u:.25,v:.75};const c=anchoredCenterR09(a,800,400,2);assert.deepEqual(c,{x:500,y:110});assert.equal(c.x+(a.u-.5)*800/2,a.x);assert.equal(c.y+(a.v-.5)*400/2,a.y);const g=createPinchR07();g.down(1,20,40,1);g.down(2,100,80,1);assert.deepEqual(g.midpoint,{clientX:60,clientY:60});g.up(2,100,80);assert.equal(g.midpoint,null);});
 
 test('multi-touch remains a gesture until all contacts release',()=>{const g=createPinchR07();g.down(1,20,20,1);assert.equal(g.gesture,false);g.down(2,60,20,1);assert.equal(g.gesture,true);assert.equal(g.up(2,60,20),false);assert.equal(g.gesture,true);assert.equal(g.up(1,20,20),false);assert.equal(g.gesture,false);});
+
+test('nameplate collision only moves an overlapping partner above the local name',()=>{
+ const a={left:10,right:100,top:20,bottom:38},b={left:40,right:150,top:24,bottom:42};
+ const lift=nameplateLift(a,b);assert.equal(lift,18);assert.equal(nameplateLift({...a,top:a.top-lift,bottom:a.bottom-lift},b),0);
+ assert.equal(nameplateLift(a,{...b,left:110,right:200}),0);
+ assert.equal(nameplateLift(a,{...b,top:60,bottom:78}),0);
+});

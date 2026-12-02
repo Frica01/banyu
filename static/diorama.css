@@ -848,3 +848,9 @@ body.hybrid-layout:not(.battle-mobile) #ambientStatus #areaToggle{min-width:44px
 body.hybrid-layout #moreActions #ambientAudio{font-size:12px;min-height:40px;padding:5px 9px}
 body.hybrid-layout .dialog-header-r11 .dialog-title-r11{font-size:14px;line-height:1.4;letter-spacing:.025em}
 body.hybrid-layout .dialog-header-r11 .dialog-close-r10 button{min-height:40px;padding-inline:12px}
+/* Feedback III: consistent touch chrome; safe-area geometry remains unchanged. */
+body.hybrid-layout .topbar>button,body.hybrid-layout #menu,body.hybrid-layout #ambientStatus button,body.hybrid-layout #zoomControlsR08 button{border-radius:9px;letter-spacing:.02em}
+body.hybrid-layout .dialog-shell-r11 .dialog-scroll-r11>h2{font-size:18px;line-height:1.35;letter-spacing:.035em;margin:0 0 8px}
+body.hybrid-layout .dialog-shell-r11 .dialog-scroll-r11>p.muted{line-height:1.55}
+body.hybrid-layout .dialog-shell-r11 :is(input,select,textarea){border-radius:8px}
+body.hybrid-layout .dialog-header-r11{background:#203a32}

@@ -57,9 +57,10 @@ def run(browser):
     for c in contexts:c.add_init_script("localStorage.setItem('banyu-quality476','economy')")
     a,b=[c.new_page() for c in contexts];sa,sb=observe(a),observe(b)
     try:
-        join(a,'旅人甲');assert sa['slot']==0
-        join(b,'旅人乙');assert sb['slot']==1
+        join(a,'海边散步的旅人甲');assert sa['slot']==0
+        join(b,'一起看风景的旅人乙');assert sb['slot']==1
         wait(a,lambda:len(players(sa))==len(players(sb))==2,'both clients must see both players')
+        a.screenshot(path=str(OUT/'pair-r15-nearby-a.png'));b.screenshot(path=str(OUT/'pair-r15-nearby-b.png'))
         moved_a=move(a,sa,sb,0);moved_b=move(b,sb,sa,1)
         # Read real authoritative state through WebSocket observations, not app internals.
         assert {p['id'] for p in players(sa)}=={0,1}
