@@ -1,4 +1,18 @@
-# 6.0 Alpha 8 · 测试报告
+# 伴屿 · 当前测试报告
+
+## STABLE 01 · 最终稳定性复核（2026-12-02）
+
+- 功能冻结，运行时 build 仍为 `bugfix15`，不新增玩法、不修改协议、存档 schema 或部署脚本。
+- 基线 [`0e4ded4`](https://github.com/Frica01/banyu/commit/0e4ded4f79ebfcbc2c6602064fbfceafc3169021)： [CI 46863897722](https://github.com/Frica01/banyu/actions/runs/46863897722) 的 test/visual 均 success。已复核实际日志：365 Python、56 Node（0 fail）、9 项真实 WebSocket 回归脚本、JS 语法、Docker 构建、生产/预览健康与不同数据卷均通过。
+- visual 实际执行三种视口 Phaser 回归、真实 HTTP 登录/输入/弹窗/暂停恢复及 R15 双人回归；历史 visual 的 `ReferenceError: game is not defined` 在后续 R14/R15 成功运行中未复现，无当前失败项需要修改运行时代码。
+- R15 使用同一个 headless Chromium 进程中的两个隔离 BrowserContext、实际 Uvicorn、临时 SQLite、实际 UI 输入及服务端 WebSocket 快照；验证双向移动、单方断网与恢复、席位和位置恢复、返回首页和重登、10 秒省电档并发观察、无 pageerror。不是两台物理设备或两个独立浏览器进程。短采样不能证明长期内存/温度或真实 GPU 帧率。
+- CI artifact [15595316560](https://github.com/Frica01/banyu/actions/runs/46863897722/artifacts/15595316560) 已上传（23,270,902 bytes）；截图及性能 JSON 供复核，不将产物存在等同于人工视觉验收。
+- 当前可作为独立预览体验候选，非全面生产放行。真实 iOS Safari/微信/Android、两个实体设备、生产 WSS/网络、长时间性能、真实旧库副本升级及备份回退仍未验收。
+- 本轮仅修正维护文档与发布入口；新提交 CI 需另行核对，不能用基线 CI 替代。默认 main，不创建新标签、不自动部署。
+
+---
+
+## 历史：6.0 Alpha 8 · 测试报告
 
 实际执行于当前开发环境：
 

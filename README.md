@@ -1,12 +1,12 @@
 # 伴屿 Together Isle · Beta 4.7.6 视觉诗篇
 
-> RELEASE 06 · 正式启航：美术重生与六阶段上线打磨的整合候选（PR #17）。版本编号沿用本轮 Beta 美术系列；底层功能继承此前 6.0 Alpha 8 等增量，并非降级或重新迁移存档。
+> STABLE 01 · 最终稳定性复核：R15 / bugfix15 体验候选，功能冻结。版本编号沿用本轮 Beta 美术系列；底层功能继承此前 6.0 Alpha 8 等增量，并非降级或重新迁移存档。
 
-本轮专注 Phaser 2D 美术、镜头与性能，不增加玩法。包含 R07/R08 手机登录适配、双指/滚轮及按钮缩放；登录页显示「移动适配 R08」。包含人物新生、爱有形状、家的温度、岛屿如画、光阴有色及视觉诗篇六阶段；静享之外新增手动观景模式，画质设置支持省电、均衡、高清三档。保留五分钟昼夜、单人/双人、既有存档和联机协议。
+本轮专注 Phaser 2D 美术、镜头与性能，不增加玩法。保留 R07/R08 手机登录适配、双指/滚轮及按钮缩放，并整合 R12–R15 操作、联机、性能与浏览器验收修复；登录页显示「验收版本 R15」。包含人物新生、爱有形状、家的温度、岛屿如画、光阴有色及视觉诗篇六阶段；静享之外新增手动观景模式，画质设置支持省电、均衡、高清三档。保留五分钟昼夜、单人/双人、既有存档和联机协议。
 
-- **状态：** 主线整合版本（R08），尚未完成真机验收。请查看 [PR #17](https://github.com/Frica01/banyu/pull/17) 的最新检查结果。
+- **状态：** R15 已在 main，基线 `0e4ded4` [完整 CI 通过](https://github.com/Frica01/banyu/actions/runs/46863897722)；365 Python、56 Node、9 项 WebSocket 回归，实际双浏览器上下文联机通过。最新提交以 [main CI](https://github.com/Frica01/banyu/actions?query=branch%3Amain) 为准；真机与生产验收尚未完成。
 - **预发布体验：** Windows/Linux 均使用 `docker compose -f compose.preview.yaml up -d --build --wait`，访问 http://127.0.0.1:18000/ 。该配置独立于生产；不要在共享生产 Docker 主机上用 `deploy.bat`/`deploy.py` 测试候选版。
-- **上线与回滚：** [部署文档](docs/DEPLOYMENT.md)；[验收清单](docs/RELEASE-476.md)。
+- **上线与回滚：** [部署文档](docs/DEPLOYMENT.md)；[验收清单](docs/RELEASE-476.md)；[当前测试报告](TEST-REPORT.md)。不要使用历史 Alpha 8 标签或旧 PR 分支代替当前体验基线。
 - **实际截图：** CI 的 visual 任务在 Chromium 三种视口生成截图，产物 `beta476-visual-screenshots`；不等于真机或实景美术质量已经验收。
 - **已知边界：** 原创程序矢量人物与部分场景材质升级，不是完整手绘图集；战斗、部分载具/NPC/家具/地图保留旧资源。没有承诺固定帧率。
 

@@ -18,14 +18,15 @@ git push origin --tags
 ```bash
 git clone https://github.com/Frica01/banyu.git
 cd banyu
-git checkout v6.0-alpha8
+# 已复核的 R15 运行时基线；后续仅切换到完整 CI 通过的明确提交
+git checkout --detach 0e4ded4f79ebfcbc2c6602064fbfceafc3169021
 cp .env.example .env
 # 修改 .env: BANYU_BIND=127.0.0.1 与 GAME_ALLOWED_ORIGINS=https://你的域名
 python3 deploy.py
 curl --fail http://127.0.0.1:8000/healthz
 ```
 
-以上仓库克隆须在首次 push 完成后使用。保留 `banyu-data` 数据卷。`deploy.py` 在升级前备份并检查旧数据库，失败时停止危险迁移；新容器健康失败不等于自动回滚。Windows 本地继续双击 `deploy.bat`，默认端口8000可供局域网体验。生产建议仅绑定127.0.0.1，通过 HTTPS 反代至本机8000；防火墙仅对外开放必要端口，反代需开启 WebSocket upgrade，例如 Nginx HTTPS server 内：
+当前仓库已发布。以上固定提交是已核对的 R15 运行时基线，不是对生产上线的授权；正式部署前须完成真机、旧库副本与恢复验证。保留 `banyu-data` 数据卷。`deploy.py` 在升级前备份并检查旧数据库，失败时停止危险迁移；新容器健康失败不等于自动回滚。Windows 本地继续双击 `deploy.bat`，默认端口8000可供局域网体验。生产建议仅绑定127.0.0.1，通过 HTTPS 反代至本机8000；防火墙仅对外开放必要端口，反代需开启 WebSocket upgrade，例如 Nginx HTTPS server 内：
 
 ```nginx
 location / {
@@ -55,9 +56,9 @@ python3 deploy.py
 游戏内「岁月 → 导出回忆」下载共同日记、时间轴和纪念册 JSON，不含任何时光信或原始数据库。该文件仅供珍藏，不是完整存档、无自动导入；不要公开分享包含私人内容的导出文件。完整备份继续使用既有 `backup.py`。
 
 
-## Beta 4.7.6 候选版独立验收
+## 当前 R15 / STABLE 01 独立体验验收
 
-先查看 PR #17 最新检查及 `docs/RELEASE-476.md`。**新目录并不代表隔离**：`deploy.py` 会探测并替换 `banyu-game`/8000 端口容器及迁移 `banyu-data`。不得用它启动共享 Docker 主机上的预览版。请使用下面独立配置；如需旧存档，只能使用经过验证的独立副本。正式上线仅使用已经审查并合入的明确提交或标签；记录升级前提交、备份位置及健康检查。GitHub Actions 不会自动部署服务器。保留生产 `.env`，不要从示例覆盖真实配置。
+先查看 [R15 基线完整 CI](https://github.com/Frica01/banyu/actions/runs/46863897722)、[main 最新检查](https://github.com/Frica01/banyu/actions?query=branch%3Amain) 及 `docs/RELEASE-476.md`。**新目录并不代表隔离**：`deploy.py` 会探测并替换 `banyu-game`/8000 端口容器及迁移 `banyu-data`。不得用它启动共享 Docker 主机上的预览版。请使用下面独立配置；如需旧存档，只能使用经过验证的独立副本。正式上线仅使用已经审查并合入的明确提交或标签；记录升级前提交、备份位置及健康检查。GitHub Actions 不会自动部署服务器。保留生产 `.env`，不要从示例覆盖真实配置。
 
 
 ### 独立预发布环境（Windows / Linux）
@@ -71,3 +72,15 @@ curl --fail http://127.0.0.1:18000/healthz
 访问 http://127.0.0.1:18000/ 。配置使用独立项目 isle-preview、容器 isle-preview-game、镜像 isle-preview:rc、卷 isle-preview-data，并仅绑定本地回环地址。不要改变卷名为生产卷；不要将两个 Compose 文件合并使用。远程主机可经 SSH 隧道访问，或在受信任的独立测试机另行配置 HTTPS/WSS；当前默认不对外开放。手机真机需独立网络测试环境，不可把生产库直接挂入预览。
 
 停止预览但保留数据：`docker compose -f compose.preview.yaml down`。不加 `-v`。正式部署仍需完整验收、明确提交与有效备份。
+
+### STABLE 01 预览操作（不接触生产存档）
+
+```bash
+git clone https://github.com/Frica01/banyu.git banyu-preview
+cd banyu-preview
+git checkout --detach 0e4ded4f79ebfcbc2c6602064fbfceafc3169021
+docker compose -f compose.preview.yaml up -d --build --wait
+curl --fail http://127.0.0.1:18000/healthz
+```
+
+当前固定基线已通过 Docker 生产与预览同时健康、不同数据卷的 CI 验证。两个隔离 Chromium 上下文的联机测试通过，但本地预览默认只绑定回环地址；两台设备实测需受保护的独立 HTTPS/WSS 测试环境。生产升级前记录原 Git SHA、镜像及备份路径，验证旧库副本及恢复；`deploy.py` 的健康检查失败不会自动回滚。不要删除卷、覆盖真实 .env、直接挂载生产库或公开备份。
