@@ -742,3 +742,15 @@ body.hybrid-layout.battle-mobile #guide{display:none!important}
 body.hybrid-layout.battle-mobile #messageStack{top:var(--mobile-top-edge,55px);width:min(240px,38vw);pointer-events:none}
 body.hybrid-layout.battle-mobile #battleMap{pointer-events:none}
 body.hybrid-layout #zoomResetR07{min-width:62px}
+/* MOBILE III: one vertical scrollport per mobile dialog, no nested scroll trap. */
+body.hybrid-layout dialog .travel-entries,body.hybrid-layout dialog .home56-feed,body.hybrid-layout dialog .home56-archive,body.hybrid-layout dialog #memory60List{max-height:none;overflow:visible;overscroll-behavior:auto}
+body.hybrid-layout .dialog-scroll-r11{overflow-anchor:none;scroll-padding-bottom:16px}
+html:not(.virtual-landscape) body.hybrid-layout :is(.dialog-scroll-r11,#mapScrollR09,#menuBody,#moreActions,.hud-panel) :is(button,a,[role=button]){touch-action:pan-y}
+html.virtual-landscape body.hybrid-layout :is(.dialog-scroll-r11,#mapScrollR09,#menuBody,#moreActions,.hud-panel) :is(button,a,[role=button],img,svg){touch-action:none}
+body.hybrid-layout #lobby{overflow-y:auto}
+body.hybrid-layout :is(#homeStatus,#interiorStatus,#townStatus,#parkStatus,#regionStatus,#annex60Status,#yard60Status){max-height:max(48px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 110px));overflow-y:auto}
+body.hybrid-layout :is(#homeStatus,#interiorStatus,#townStatus,#parkStatus,#regionStatus,#annex60Status,#yard60Status,#menuBody) button{min-height:40px}
+body.hybrid-layout #controls .skills{pointer-events:none}
+body.hybrid-layout #controls .skills :is(button,select,label){pointer-events:auto}
+body.hybrid-layout.battle-mobile #controls{z-index:5}
+body.hybrid-layout.battle-mobile #joystick{touch-action:none;user-select:none;-webkit-user-select:none}

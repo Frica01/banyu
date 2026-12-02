@@ -58,13 +58,30 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Actual Phaser Chromium visual regression
         run: python tests/render64rebirth.py
-      - name: Live HTTP and native wheel / touch input
-        run: python tests/mobile_live_r08.py
       - name: Two independent live browser players
         run: python tests/player_live_r15.py
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: beta476-visual-screenshots
+          path: screenshots/v64rebirth/
+          if-no-files-found: warn
+
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Live HTTP and native wheel / touch input
+        run: python tests/mobile_live_r08.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-live-screenshots
           path: screenshots/v64rebirth/
           if-no-files-found: warn

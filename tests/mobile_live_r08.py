@@ -25,7 +25,7 @@ def swipe_scroll(page,scroll,physical=False,reverse=False):
     if axis=='x':cx-=sign*distance/2
     else:cy-=sign*distance/2
     # Choose a non-form target with room to drag. Native controls retain their own gestures.
-    points=scroll.evaluate("""(el,args)=>{const [axis,d]=args,r=el.getBoundingClientRect();for(let y=r.top+8;y<r.bottom-8;y+=12)for(let x=r.left+8;x<r.right-8;x+=12){const ex=x+(axis==='x'?d:0),ey=y+(axis==='y'?d:0);if(ex<r.left+3||ex>r.right-3||ey<r.top+3||ey>r.bottom-3)continue;const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit)||hit.closest('input,select,textarea,[contenteditable],.design53-plan'))continue;let nested=false;for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))nested=true;if(!nested)return [x,y];}return null;}""",[axis,distance*sign])
+    points=scroll.evaluate("""(el,args)=>{const [axis,d]=args,r=el.getBoundingClientRect();for(let y=Math.max(r.top+12,24);y<Math.min(r.bottom-12,innerHeight-24);y+=10)for(let x=Math.max(r.left+12,24);x<Math.min(r.right-12,innerWidth-24);x+=10){const ex=x+(axis==='x'?d:0),ey=y+(axis==='y'?d:0);if(ex<r.left+3||ex>r.right-3||ey<r.top+3||ey>r.bottom-3)continue;const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit)||hit.closest('input,select,textarea,[contenteditable],.design53-plan'))continue;let nested=false;for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))nested=true;if(!nested)return [x,y];}return null;}""",[axis,distance*sign])
     assert points,('no swipe target',r)
     x,y=points;before=scroll.evaluate('el=>el.scrollTop')
     cdp=page.context.new_cdp_session(page)
@@ -38,7 +38,16 @@ def swipe_scroll(page,scroll,physical=False,reverse=False):
     try:
         page.wait_for_function('([el,before,reverse])=>reverse?el.scrollTop<before-2:el.scrollTop>before+2',arg=[scroll.element_handle(),before,reverse],timeout=5000)
     except Exception:
-        print('SCROLL FAILURE',scroll.evaluate("el=>({dialog:el.closest('dialog')?.id,id:el.id,top:el.scrollTop,client:el.clientHeight,height:el.scrollHeight,touch:getComputedStyle(el).touchAction})"),'before',before,'start',points,'axis',axis,flush=True);raise
+        print('SCROLL FAILURE',scroll.evaluate("el=>({dialog:el.closest('dialog')?.id,id:el.id,top:el.scrollTop,client:el.clientHeight,height:el.scrollHeight,touch:getComputedStyle(el).touchAction})"),'before',before,'start',points,'axis',axis,'trace',page.evaluate('banyuScrollDiagnostics()'),flush=True);raise
+
+def find_world_hit(page,key=None,kind=None,ground=False):
+    return page.evaluate("""({key,kind,ground})=>{const hits=[];for(let y=12;y<innerHeight-12;y+=10)for(let x=12;x<innerWidth-12;x+=10){const h=banyuMobileHit(x,y);if(!h)continue;if(ground){if(!h.target&&h.walkable&&h.distance>65&&h.distance<160)hits.push([x,y,h]);}else if(h.target?.key===key&&(!kind||h.target.type===kind))hits.push([x,y,h]);}hits.sort((a,b)=>ground?Math.abs(a[2].distance-100)-Math.abs(b[2].distance-100):a[2].distance-b[2].distance);return hits[0]||null;}""",{'key':key,'kind':kind,'ground':ground})
+
+def tap_world(page,key=None,kind=None,ground=False):
+    hit=find_world_hit(page,key,kind,ground)
+    assert hit,('no visible world target',key,kind,ground,page.evaluate('banyuDiagnostics().player'))
+    page.touchscreen.tap(hit[0],hit[1])
+    return hit[2]
 
 def run(browser,label,w,h,touch):
     page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
@@ -116,17 +125,55 @@ def run(browser,label,w,h,touch):
             corridor=page.evaluate("""()=>{for(let y=innerHeight*.2;y<innerHeight*.8;y+=12)for(let x=innerWidth*.2;x<innerWidth*.8;x+=12){const dx=innerWidth>innerHeight?42:0,dy=innerWidth>innerHeight?0:42;if([0,.5,1].every(k=>document.elementFromPoint(x+dx*k,y+dy*k)?.closest('#world')))return [x,y,dx,dy];}return null;}""")
             assert corridor,(label,'no pan corridor')
             x,y,dx,dy=corridor;old=page.evaluate("banyuDiagnostics().input.pan||0");frame_start=len(frames)
+            camera_before=page.evaluate('banyuDiagnostics().cameraCenter')
             cdp=page.context.new_cdp_session(page)
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':12}]})
             for i in range(1,6):cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx*i/5,'y':y+dy*i/5,'id':12}]})
             cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});cdp.detach()
             page.wait_for_function("(old)=>(banyuDiagnostics().input.pan||0)>old",arg=old)
             page.wait_for_timeout(250)
+            # Reverse a clamped edge drag and require actual camera movement.
+            if page.evaluate('p=>Math.hypot(banyuDiagnostics().cameraCenter[0]-p[0],banyuDiagnostics().cameraCenter[1]-p[1])<1',camera_before):
+                cdp=page.context.new_cdp_session(page)
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x+dx,'y':y+dy,'id':13}]})
+                for i in range(1,6):cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx*(1-i/5),'y':y+dy*(1-i/5),'id':13}]})
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});cdp.detach()
+            page.wait_for_function('p=>Math.hypot(banyuDiagnostics().cameraCenter[0]-p[0],banyuDiagnostics().cameraCenter[1]-p[1])>1',arg=camera_before,timeout=5000)
             assert page.evaluate("!document.querySelector('dialog[open]')&&document.querySelector('#tapStop').hidden"),(label,'pan became click')
             recent=[json.loads(f) for f in frames[frame_start:] if isinstance(f,str) and '"move"' in f]
             assert not any(m.get('dx',0) or m.get('dy',0) for m in recent if m.get('type')=='move'),(label,'camera drag moved player')
         page.screenshot(path=str(OUT/f'live-r08-zoom-{label}.png'))
         page.locator('#zoomResetR07').click();page.wait_for_function("banyuDiagnostics().zoom===1&&banyuDiagnostics().anchor===null")
+        if touch:
+            before=page.evaluate('banyuDiagnostics().player')
+            tap_world(page,ground=True)
+            page.wait_for_function("p=>{const q=banyuDiagnostics().player;return Math.hypot(q.x-p.x,q.y-p.y)>25}",arg=before,timeout=15000)
+            page.wait_for_function("document.querySelector('#tapStop').hidden",timeout=30000)
+            assert not page.locator('dialog[open]').count(),(label,'ground tap opened dialog')
+            if not find_world_hit(page,'garden44','life'):
+                page.locator('#zoomMinusR08').click();page.wait_for_timeout(350)
+            tap_world(page,'garden44','life')
+            page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
+            page.screenshot(path=str(OUT/f'mobile-object-{label}.png'))
+            page.locator('#lifeDialog .dialog-close-r10 button').click()
+            # Prepare NPC test through real map navigation, never mutate game state.
+            page.locator('#worldMap').click()
+            page.locator('#worldChart [aria-label="神秘森林"]').click()
+            page.locator('#atlasStart').click()
+            page.locator('#navWalk').click()
+            page.wait_for_function("banyuDiagnostics().player?.scene==='forest'&&banyuDiagnostics().zoomAllowed",timeout=30000)
+            if not find_world_hit(page,'walker','npc'):
+                page.locator('#zoomMinusR08').click();page.wait_for_timeout(350)
+            tap_world(page,'walker','npc')
+            page.wait_for_function("document.querySelector('#npcDialog').open&&document.querySelector('#npcOptions').children.length>0",timeout=30000)
+            assert '小岚' in page.locator('#npcName').inner_text()
+            assert any(isinstance(f,str) and '"npc_dialogue"' in f and 'walker' in f for f in frames)
+            page.screenshot(path=str(OUT/f'mobile-npc-{label}.png'))
+            page.locator('#npcDialog .dialog-close-r10 button').click()
+            page.locator('#worldMap').click()
+            page.locator('#mapDestinations .map-destination').filter(has_text='海岸家园').get_by_role('button',name='快旅').click()
+            page.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=30000)
+            print('PASS actual ground movement, object and NPC dialogue:',label,flush=True)
         # Reopen ordinary UI and verify visible return, no keyboard movement
         # through a modal, and no stale zoom state after returning to lobby.
         if not page.locator('#bag').is_visible():page.locator('#menu').click()
@@ -193,8 +240,13 @@ def run(browser,label,w,h,touch):
             cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx,'y':y+dy,'id':41}]})
             page.wait_for_function("Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('#stick')).transform).m41)>12")
             ar=attack.bounding_box();ax=ar['x']+ar['width']/2;ay=ar['y']+ar['height']/2
+            dual_start=len(frames)
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x+dx,'y':y+dy,'id':41},{'x':ax,'y':ay,'id':42}]})
             page.wait_for_timeout(400)
+            dual=[json.loads(f) for f in frames[dual_start:] if isinstance(f,str)]
+            assert any(m.get('type')=='combat_move' and m.get('dx',0)>.3 for m in dual),(label,'second finger stopped movement')
+            assert any(m.get('type')=='combat_aim' and m.get('hold') for m in dual),(label,'attack hold lost')
+            assert all(abs(pad.bounding_box()[k]-r[k])<=1 for k in ('x','y','width','height')),(label,'joystick moved')
             cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});cdp.detach()
             assert any(isinstance(f,str) and 'combat_attack' in f for f in frames),(label,'no simultaneous attack')
             page.wait_for_timeout(300)
@@ -218,6 +270,10 @@ def run(browser,label,w,h,touch):
 
         assert not errors,(label,errors)
         print('PASS actual HTTP, module loading, login, input, modal layout, render suspend/resume:',label,flush=True)
+    except Exception:
+        page.screenshot(path=str(OUT/f'mobile-failure-{label}.png'))
+        print('MOBILE FAILURE',label,json.dumps(page.evaluate('window.banyuDiagnostics?.()'),ensure_ascii=False),flush=True)
+        raise
     finally:page.close()
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:

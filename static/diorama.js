@@ -135,7 +135,7 @@ function renderGuide() {
   if (!visible) return;
   $('#guideMap').hidden=!!combat||hybridControls();$('#guideJourney').hidden=!!combat||!!state?.party||hybridControls();
   const mobile = touchControls.matches;
-  const movement = mobile ? (hybridControls()?'左侧摇杆移动，或轻点地面自动寻路':'使用摇杆或点击移动') : '用 WASD 或方向键移动';
+  const movement = mobile ? (hybridControls()?'轻点地面行走，拖动空地看风景，双指缩放':'使用摇杆或点击移动') : '用 WASD 或方向键移动';
   const interaction = mobile ? '直接点击场景物件，自动走近并互动' : '按 E 或点右下角的交互按钮';
   const role = roles[combat?.actors[String(id)]?.role];
   const fighting = mobile ? '点敌人锁定并攻击，点地面移动，技能与闪避仍在右下角' : '长按 J 自动攻击，鼠标左键瞄准，Tab 切换锁定，K/E/Q/R 放技能，空格闪避';
@@ -669,8 +669,15 @@ function tapHit(pt){
   const targets=tapTargets(),sc=game?.scene?.getScenes(true)[0],py=pt.y*.72;
   // Prefer visible, rendered objects, including their raised icon/label, over the ground underneath.
   const hits=[];
+  // An actual resident body or name tag wins over overlapping shop landmarks.
+  const people=[];
+  for(const q of targets.filter(t=>t.type==='npc')){
+    const h=sc?.landmarkHits?.find(v=>v.id==='npc-'+q.key),x=h?h.sx-20:q.point[0],y=h?h.sy+51:q.point[1]*.72;
+    if((Math.abs(pt.x-x)<=30&&py>=y-70&&py<=y+10)||(h&&Math.abs(pt.x-h.sx)<=20&&Math.abs(py-h.sy+10)<=23))people.push([q,Math.hypot(pt.x-x,py-y+30)]);
+  }
+  if(people.length)return people.sort((a,b)=>a[1]-b[1])[0][0];
   for(const h of sc?.landmarkHits||[]){if(h.muted)continue;const t=targets.find(q=>Math.hypot(q.point[0]-h.x,q.point[1]-h.y)<3);if(!t)continue;const x=h.sx,y=h.sy;if(Math.abs(pt.x-x)<=h.size*.58+7&&py>=y-h.size-8&&py<=y+8)hits.push([t,Math.hypot(pt.x-x,py-(y-h.size*.45))]);}
-  for(const q of targets){let height=16,w=23;if(q.type==='companion'||q.type==='npc'){height=75;w=27;}else if(q.key==='interior'||q.key==='forge'||q.key==='market'){height=110;w=45;}else if(q.key==='furniture'){height=82;w=37;}else if(q.key==='welcome53'){height=40;w=25;}else if(q.key==='garden44'||q.key==='farm'||q.key==='garden'||q.key==='trail'){height=38;w=25;}
+  for(const q of targets){let height=16,w=23;if(q.type==='companion'||q.type==='npc'){height=75;w=27;}else if(q.key==='interior'||q.key==='forge'||q.key==='market'){height=110;w=45;}else if(q.key==='furniture'||q.key==='annexFurniture'){height=82;w=37;}else if(q.type==='pet60'||q.key==='pet'){height=44;w=30;}else if(q.key==='welcome53'){height=40;w=25;}else if(q.key==='garden44'||q.key==='farm'||q.key==='garden'||q.key==='trail'){height=38;w=25;}
     if(Math.abs(pt.x-q.point[0])<=w&&py>=q.point[1]*.72-height&&py<=q.point[1]*.72+12)hits.push([q,Math.hypot(pt.x-q.point[0],py-(q.point[1]*.72-height/2))+9]);}
   return hits.sort((a,b)=>a[1]-b[1])[0]?.[0];
 }
@@ -678,7 +685,7 @@ function clearTap(){tapGoal=null;tapFlash=null;$('#tapStop').hidden=true;}
 function chooseTapPath(g,start,point,target,boat){
   if(!g)return null;const candidates=[];const put=p=>{if(terrainValid(g,...p,boat))candidates.push(p);};
   if(!target)put(point);
-  else {const d=Math.hypot(start[0]-point[0],start[1]-point[1]);if(d<=target.range-7)put(start);else {const r=target.range-16;put([point[0]+(start[0]-point[0])*r/d,point[1]+(start[1]-point[1])*r/d]);for(let i=0;i<16;i++){const a=i*Math.PI/8;put([point[0]+Math.cos(a)*r,point[1]+Math.sin(a)*r]);}put(point);}}
+  else {const d=Math.hypot(start[0]-point[0],start[1]-point[1]);if(d<=target.range-7)put(start);else {const r=Math.max(10,target.range-24);put([point[0]+(start[0]-point[0])*r/d,point[1]+(start[1]-point[1])*r/d]);for(let i=0;i<16;i++){const a=i*Math.PI/8;put([point[0]+Math.cos(a)*r,point[1]+Math.sin(a)*r]);}put(point);}}
   if(!target&&!candidates.length)for(const r of [12,24,36,52])for(let i=0;i<16;i++){const a=i*Math.PI/8;put([point[0]+Math.cos(a)*r,point[1]+Math.sin(a)*r]);}
   const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);candidates.sort((a,b)=>target?distance(start,a)-distance(start,b):distance(point,a)-distance(point,b));
   for(const end of candidates.slice(0,10)){const path=terrainRoute(g,start,end,boat);if(path)return {path,end};}return null;
@@ -698,7 +705,7 @@ function tapMovement(){
   if(!a||goal.scene!==tapScene()||state.combat&&a.hp<=0||pinchR07.gesture){clearTap();return [0,0];}
   if(t-goal.created>25000){clearTap();notice('行走超时，请重新选择目的地');return [0,0];}
   if(goal.target){const target=tapTargets().find(q=>sameTarget(q,goal.target)||(q.type==='companion'&&q.player===goal.target.player));if(!target){clearTap();notice('交互目标已变化');return [0,0];}
-    if(Math.hypot(a.x-target.point[0],a.y-target.point[1])<=target.range-8){clearTap();interact(target);return [0,0];}
+    if(Math.hypot(a.x-target.point[0],a.y-target.point[1])<=target.range-4){clearTap();interact(target);return [0,0];}
     if(Math.hypot(target.point[0]-goal.target.point[0],target.point[1]-goal.target.point[1])>30&&t-goal.replan>550){
       const geometry=tapGeometry(),route=chooseTapPath(geometry,[a.x,a.y],target.point,target,bikeRouteOffset());
       if(!route){clearTap();notice('交互目标暂时无法到达');return [0,0];}
@@ -714,7 +721,7 @@ function tapMovement(){
   }
   goal.index=advanceTapR12(g,goal.path,goal.index,pos,boat);
   if(goal.index>=goal.path.length){
-    if(goal.target){clearTap();notice('目标已移动，请重新点击');}
+    if(goal.target){const target=tapTargets().find(q=>sameTarget(q,goal.target));if(target&&Math.hypot(a.x-target.point[0],a.y-target.point[1])<=target.range-2){clearTap();interact(target);}else if(target&&t-goal.replan>350){const route=chooseTapPath(g,pos,target.point,target,boat);if(route&&route.path.length>1){Object.assign(goal,route,{target,index:1,replan:t,geometry});return [0,0];}clearTap();notice('目标暂时无法到达');}else if(!target){clearTap();notice('目标已移动，请重新点击');}}
     else{tapFlash={point:goal.end,at:t};tapGoal=null;$('#tapStop').hidden=true;}
     return [0,0];
   }
@@ -746,8 +753,10 @@ $('#zoomResetR07').onclick=()=>setZoomR07(1);
 $('#zoomMinusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07-.15);};
 $('#zoomPlusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07+.15);};
 // Read-only build and camera status, without room code, user identity or token.
-window.banyuDiagnostics=()=>({build:'bugfix15',ready:gameReady64,renderRunning:game?.loop?.running??false,connection:{connected,joining,attempts:netTraceR13.attempts,reconnects:netTraceR13.reconnects,closeCode:netTraceR13.closeCode},zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
+window.banyuDiagnostics=()=>({build:'bugfix15',ready:gameReady64,renderRunning:game?.loop?.running??false,connection:{connected,joining,attempts:netTraceR13.attempts,reconnects:netTraceR13.reconnects,closeCode:netTraceR13.closeCode},zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,cameraCenter:(()=>{const p=game?.scene?.getScenes(true)[0]?.cameras?.main?.midPoint;return p?[p.x,p.y]:null;})(),player:(()=>{const p=tapActor();return p?{x:p.x,y:p.y,scene:tapScene()}:null;})(),zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
 // Opt-in, read-only performance summary; do not calculate texture totals in the ordinary input diagnostics.
+// Read-only actual screen hit test; no state mutation or action API.
+window.banyuMobileHit=(x,y)=>{const el=document.elementFromPoint(x,y);if(!el||!sceneEventR08({target:el})||!worldInputR07())return null;const pt=worldPoint({clientX:x,clientY:y}),a=tapActor();if(!pt||!a)return null;const q=tapHit(pt),g=tapGeometry();return {point:[pt.x,pt.y],distance:Math.hypot(pt.x-a.x,pt.y-a.y),target:q?{key:q.key,type:q.type,range:q.range,point:q.point}:null,walkable:!!g&&terrainValid(g,pt.x,pt.y,bikeRouteOffset())};};
 window.banyuPerformance=()=>game?.scene?.getScenes(true)[0]?.performanceR05?.()??null;
 // A single contact either taps or pans; once it crosses the tap threshold
 // it can never trigger movement or interaction on release. Camera only.
@@ -1833,7 +1842,7 @@ $('#memory60Dialog').addEventListener('close',()=>{resetInput();clearTimeout(mem
 // Mobile-first scrolling: one native TouchEvent path for all scrollable UI,
 // including rotated top-layer dialogs and nested lists. Never capture world gestures.
 const scrollRootMobile='#mapScrollR09,.dialog-scroll-r11,#inviteDialog,#menuBody,.hud-panel,#lobby,#moreActions';
-const scrollExcludeMobile='input,textarea,select,[contenteditable],.design53-plan';
+const scrollExcludeMobile='input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable],.design53-plan';
 let scrollDragMobile=null,scrollClickMobile=null;
 function scrollChainMobile(target,root){
  const chain=[];
@@ -1850,43 +1859,42 @@ function scrollMobileDelta(chain,delta){
    if(Math.abs(delta)<.5)break;
  }
 }
-document.addEventListener('touchstart',e=>{
+// Virtual landscape owns the pointer after the drag threshold, even when
+// a live list rerenders under the finger. Native landscape keeps browser scroll.
+const scrollTraceMobile={start:0,move:0,end:0,cancel:0,last:null};
+window.banyuScrollDiagnostics=()=>({...scrollTraceMobile,last:scrollTraceMobile.last});
+function beginScrollMobile(t,id){
  scrollClickMobile=null;
- scrollDragMobile=null;
- if(!hybridControls()||!virtualLandscape()||e.touches.length!==1)return;
- const t=e.changedTouches[0],target=t?.target;
- if(!(target instanceof Element)||target.closest(scrollExcludeMobile))return;
- const root=target.closest(scrollRootMobile);
- if(!root||!root.getClientRects().length)return;
- // The nearest HUD panel may be nested inside the handbook; use its outer scrollport too.
- const outer=root.closest('#menuBody')||root;
- const chain=scrollChainMobile(target,outer);if(!chain.length)return;
- scrollDragMobile={id:t.identifier,root:outer,chain,x:t.clientX,y:t.clientY,last:0,axis:null,rotated:virtualLandscape()};
-},{capture:true,passive:true});
-document.addEventListener('touchmove',e=>{
- const d=scrollDragMobile;if(!d)return;
- if(e.touches.length!==1||!d.root.isConnected||!d.root.getClientRects().length||d.rotated!==virtualLandscape()){scrollDragMobile=null;return;}
- const t=[...e.changedTouches].find(t=>t.identifier===d.id);if(!t)return;
+ if(!hybridControls()||!virtualLandscape()||!(t.target instanceof Element)||t.target.closest(scrollExcludeMobile))return;
+ const root=t.target.closest(scrollRootMobile);if(!root||!root.getClientRects().length)return;
+ const outer=root.closest('#menuBody')||root,chain=scrollChainMobile(t.target,outer);if(!chain.length)return;
+ scrollDragMobile={id,root:outer,chain,x:t.clientX,y:t.clientY,last:0,axis:null,rotated:true};
+ scrollTraceMobile.start++;scrollTraceMobile.last={root:outer.id||outer.closest('dialog')?.id||outer.className,hit:t.target.tagName};
+}
+function moveScrollMobile(t,id,e,capture=false){
+ const d=scrollDragMobile;if(!d||d.id!==id)return;
+ if(!d.root.isConnected||!d.root.getClientRects().length||!virtualLandscape()){scrollDragMobile=null;return;}
  const dx=t.clientX-d.x,dy=t.clientY-d.y;
- if(!d.axis){
-   if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
-   // On an automatically rotated phone, accept both the visible panel's
-   // vertical swipe (physical X) and a conventional physical up/down swipe.
-   if(d.rotated)d.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';
-   else if(Math.abs(dy)>=Math.abs(dx))d.axis='y';
-   else {scrollDragMobile=null;return;}
- }
- const pos=d.axis==='x'?dx:-dy;
- if(e.cancelable)e.preventDefault();
- scrollMobileDelta(d.chain,pos-d.last);d.last=pos;
-},{capture:true,passive:false});
-function finishScrollMobile(e){
- const d=scrollDragMobile;if(!d||![...e.changedTouches].some(t=>t.identifier===d.id))return;
- scrollDragMobile=null;
+ if(!d.axis){if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;d.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';if(capture)try{d.root.setPointerCapture(id);}catch{}}
+ const pos=d.axis==='x'?dx:-dy;if(e.cancelable)e.preventDefault();
+ scrollMobileDelta(d.chain,pos-d.last);d.last=pos;scrollTraceMobile.move++;
+ scrollTraceMobile.last={root:d.root.id||d.root.closest('dialog')?.id||d.root.className,axis:d.axis,delta:pos,top:d.chain.map(el=>el.scrollTop)};
+}
+function endScrollMobile(id,e,cancel=false){
+ const d=scrollDragMobile;if(!d||d.id!==id)return;scrollDragMobile=null;
+ scrollTraceMobile[cancel?'cancel':'end']++;
  if(d.axis){scrollClickMobile={root:d.root,until:performance.now()+450};if(e.cancelable)e.preventDefault();}
 }
-document.addEventListener('touchend',finishScrollMobile,{capture:true,passive:false});
-document.addEventListener('touchcancel',finishScrollMobile,{capture:true,passive:false});
+if(pointerTouchR10){
+ document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;if(scrollDragMobile){if(scrollDragMobile.id!==e.pointerId)scrollDragMobile=null;return;}beginScrollMobile(e,e.pointerId);},{capture:true,passive:true});
+ document.addEventListener('pointermove',e=>moveScrollMobile(e,e.pointerId,e,true),{capture:true,passive:false});
+ document.addEventListener('pointerup',e=>endScrollMobile(e.pointerId,e),true);
+ document.addEventListener('pointercancel',e=>endScrollMobile(e.pointerId,e,true),true);
+}else{
+ document.addEventListener('touchstart',e=>{if(e.touches.length!==1){scrollDragMobile=null;return;}const t=e.changedTouches[0];if(t)beginScrollMobile(t,t.identifier);},{capture:true,passive:true});
+ document.addEventListener('touchmove',e=>{for(const t of e.changedTouches)moveScrollMobile(t,t.identifier,e);},{capture:true,passive:false});
+ for(const type of ['touchend','touchcancel'])document.addEventListener(type,e=>{for(const t of e.changedTouches)endScrollMobile(t.identifier,e,type==='touchcancel');},{capture:true,passive:false});
+}
 document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||e.pointerType==='pen')scrollClickMobile=null;},true);
 document.addEventListener('click',e=>{
  if(e.detail===0||e.pointerType==='mouse'||e.pointerType==='pen')return;
