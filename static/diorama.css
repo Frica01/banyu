@@ -478,3 +478,5 @@ html.virtual-landscape #mapDialog{width:min(780px,calc(100vh - 28px))}
 html.virtual-landscape #memory60Dialog,html.virtual-landscape #collectionDialog,html.virtual-landscape #wardrobeDialog,html.virtual-landscape #lifeDialog{width:min(780px,calc(100vh - 28px))}
 .entry-modes{display:flex;gap:8px;margin:5px 0}.entry-modes button{flex:1}.entry-modes [aria-pressed=true]{background:#d9c998!important;color:#203a31!important;font-weight:700}#soloHint{font-size:12px;color:var(--muted);margin:6px 0}
 body.solo-play [data-home]:not(#stopBond),body.solo-play #indoorHug,body.solo-play #indoorHand,body.solo-play #companionToggle,body.solo-play #mailOpen,body.solo-play [data-journey=together]{display:none!important}
+/* Solo travel dialog uses the logical landscape width, including native top-layer dialogs. */
+html.virtual-landscape #dateDialog{width:min(940px,calc(100vh - 28px))}
