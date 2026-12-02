@@ -163,7 +163,8 @@ with sync_playwright() as p:
   assert page.evaluate("game.pixelRatio476>0&&game.pixelRatio476<=1.5")
   page.wait_for_function("rc().performanceR05().samples>=15")
   stats=page.evaluate("rc().performanceR05()")
-  assert stats['fps']>0 and stats['p95Ms']>0 and stats['updateMs']>=0 and stats['target']==60
+  assert stats['fps']>0 and stats['p95Ms']>0 and stats['updateMs']>=0 and stats['target']==60 and stats['limit']==0
+  assert page.evaluate("game.loop.fpsLimit===0")
   (out/f'performance-r05-{label}.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
   # Render the four light/weather moods without changing the world clock implementation.
   for hour,phase,weather in [(6.5,'dawn','clear'),(18.5,'dusk','clear'),(22,'night','clear'),(12,'day','rain')]:

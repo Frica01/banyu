@@ -628,7 +628,7 @@ export function createGame(readState, options = {}) {
     performanceR05(){
       const stats=this.perfR05?.snapshot()||{samples:0,fps:0,p95Ms:0,updateMs:0,slowFrames:0};
       let generated=0;for(const cache of this.studio66?.values()||[])generated+=cache.size;
-      return {...stats,...this.perfCountsR05,generated,entities:this.entities?.size||0,labels:this.labels?.size||0,startupMs:this.startupMsR05||0,scene:this.mode||'',quality:options.quality||'balanced',target:frameLimitR05(options.quality),width:this.game.canvas.width,height:this.game.canvas.height};
+      return {...stats,...this.perfCountsR05,generated,entities:this.entities?.size||0,labels:this.labels?.size||0,startupMs:this.startupMsR05||0,scene:this.mode||'',quality:options.quality||'balanced',target:frameLimitR05(options.quality),limit:options.quality==='economy'?30:0,width:this.game.canvas.width,height:this.game.canvas.height};
     }
     appearanceCanvas(config,frame=null){
       if(!appearanceValid60(config))return null;
@@ -1854,7 +1854,7 @@ export function createGame(readState, options = {}) {
     }
   }
 
-  const game=new Phaser.Game({type: rendererType, fps:{target:frameLimitR05(options.quality),limit:frameLimitR05(options.quality)}, antialias: true, roundPixels: false, parent: 'world', transparent: true,
+  const game=new Phaser.Game({type: rendererType, fps:{target:frameLimitR05(options.quality),limit:options.quality==='economy'?30:0}, antialias: true, roundPixels: false, parent: 'world', transparent: true,
     input: {keyboard: false, mouse: false, touch: false}, audio: {noAudio: true},
     scale: {mode: Phaser.Scale.NONE, width: Math.round((globalThis.document?.getElementById('world')?.clientWidth||window.innerWidth) * pixelRatio),
       height: Math.round((globalThis.document?.getElementById('world')?.clientHeight||window.innerHeight) * pixelRatio)},

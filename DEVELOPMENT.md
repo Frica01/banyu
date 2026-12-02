@@ -607,4 +607,4 @@ A6 日常与旧 `life.RECIPES`（远征餐盒）共用真实食材来源，但�
 
 ## RELEASE 05 · 丝滑如初
 
-基线53da0a6：visual曾通过，test因petMotion63 play/social角度2.4°超过既有2°约束失败，恢复2°。createPerfR05使用180样本有界环形数组，帧间隔来自Phaser update时间戳，updateMs只量场景JS（不代表GPU完成耗时）；暂停/无状态/地图加载清空窗口，缓存计数累计。FPS为实测采样而非承诺；fps.limit按省电30/其他60配置，实际行为需浏览器验证。applySpriteR05只写变化属性，不更改遮挡/动态覆盖逻辑。地图预计算xPhase/xHash/ySin等保持同一调色公式，测试逐像素比对。外观缓存保护所有挂接纹理，8项满且无可驱逐时沿用调用者回退。Three.js仅实验模式运行RAF；2D性能文本仅面板开启1Hz刷新，关闭/销毁停止。首屏仍保留原资产清单，地图仍懒加载；不冒险延迟战斗资源。没有修改WebSocket频率或碰撞。新增3项Node测试与Chromium性能JSON（fixture、非真实设备/GPU基准）；真机帧率、首屏网络耗时、内存/发热、GPU与Canvas对照待实测。
+基线53da0a6：visual曾通过，test因petMotion63 play/social角度2.4°超过既有2°约束失败，恢复2°。createPerfR05使用180样本有界环形数组，帧间隔来自Phaser update时间戳，updateMs只量场景JS（不代表GPU完成耗时）；暂停/无状态/地图加载清空窗口，缓存计数累计。FPS为实测采样而非承诺；fps.limit仅省电30，均衡/高清目标60而不限帧，跟随浏览器刷新。内置Phaser的stepLimitFPS达到阈值后清零累积delta，若硬锁60可能在60Hz屏幕上跳帧，故避免；省电实际帧率也需浏览器和真机验证。applySpriteR05只写变化属性，不更改遮挡/动态覆盖逻辑。地图预计算xPhase/xHash/ySin等保持同一调色公式，测试逐像素比对。外观缓存保护所有挂接纹理，8项满且无可驱逐时沿用调用者回退。Three.js仅实验模式运行RAF；2D性能文本仅面板开启1Hz刷新，关闭/销毁停止。首屏仍保留原资产清单，地图仍懒加载；不冒险延迟战斗资源。没有修改WebSocket频率或碰撞。新增3项Node测试与Chromium性能JSON（fixture、非真实设备/GPU基准）；真机帧率、首屏网络耗时、内存/发热、GPU与Canvas对照待实测。
