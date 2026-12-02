@@ -748,7 +748,7 @@ $('#random').onclick = () => {
   $('#room').value = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
 };
 $('#entryForm').onsubmit = event => { event.preventDefault(); if(entryMode==='duo'&&!$('#room').value.trim())$('#random').click();connect(); };
-$('#returnLobby').onclick=()=>returnToLobby();
+$('#returnLobby').onclick=()=>returnToLobby();$('#sceneLoadingExit64').onclick=returnToLobby;
 $('#invite').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); notice('邀请链接已复制。'); }
   catch { prompt('复制邀请链接', location.href); }
@@ -1453,7 +1453,7 @@ function renderDates(){
  if(!dialog.open||!d||!own)return;
  const near=d.spots.map(s=>[s.id,dateNear(own,s),dateNear(partner,s),s.unlocked]);
  const album=state.world.dates57?.album||[],busy=!!state.bond||memoryBusy();
- const signature=JSON.stringify([solo,dateTab,active?{id:active.id,key:active.key,saved:active.saved,started:active.started,effect:active.effect,moment:active.moment}:null,dateTab==='album'?null:near,album.length,album.at(-1)?.id,busy,!!partner,state.atmosphere?.phase,state.atmosphere?.weather,active?now()-active.started>=2:false,active?.effect?now()-active.effect.at>=1.5:false,active?.effect?now()-active.effect.at>=8:false]);
+ const signature=JSON.stringify(dateTab==='album'?[room,solo,dateTab,album]:[room,solo,dateTab,active?{id:active.id,key:active.key,saved:active.saved,started:active.started,effect:active.effect,moment:active.moment}:null,near,busy,!!partner,state.atmosphere?.phase,state.atmosphere?.weather,active?now()-active.started>=2:false,active?.effect?now()-active.effect.at>=1.5:false,active?.effect?now()-active.effect.at>=8:false]);
  if(signature===dateSignature)return;dateSignature=signature;
  $('#dateTitle').textContent=solo?(active?'享受这一刻':'一个人的诗与远方'):(active?'正在享受约会':'今天去哪里约会');
  $('#datePlaces').textContent=solo?'赏景地点':'约会地点';$('#dateAlbum').textContent=solo?'个人纪念卡':'共同纪念卡';
