@@ -790,4 +790,4 @@ body.hybrid-layout .topbar>button{flex:0 0 auto;min-height:40px;white-space:nowr
 body.hybrid-layout.more-open #moreActions{display:flex;flex-wrap:wrap;max-width:min(420px,calc(var(--r08-lw,100vw) - 20px));max-height:calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 12px);overflow-y:auto}
 body.hybrid-layout #moreActions button{min-height:40px}
 body.hybrid-layout.view476 #moreActions{display:none!important}
-html.virtual-landscape body.hybrid-layout :is(.dialog-scroll-r11,#mapScrollR09,#menuBody,#moreActions,.hud-panel) :is(input:not([type=range]):not([type=color]):not([type=file]):not([type=date]):not([type=time]),textarea){touch-action:none}
+html.virtual-landscape body.hybrid-layout :is(.dialog-scroll-r11,#mapScrollR09,#menuBody,#moreActions,.hud-panel) :is(input:not([type=range]):not([type=color]):not([type=file]):not([type=date]):not([type=time]),textarea,select){touch-action:none}

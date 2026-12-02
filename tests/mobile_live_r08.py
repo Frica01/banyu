@@ -49,7 +49,7 @@ def swipe_scroll(page,scroll,physical=False,reverse=False,start_selector=None):
         print('EDITOR SWIPE',start_selector,probe,flush=True)
     else:
         # Text fields are valid drag origins. Native pickers and sliders retain their gestures.
-        points=scroll.evaluate("""(el,args)=>{const [axis,d,selector]=args,r=el.getBoundingClientRect();for(let y=Math.max(r.top+12,24);y<Math.min(r.bottom-12,innerHeight-24);y+=10)for(let x=Math.max(r.left+12,24);x<Math.min(r.right-12,innerWidth-24);x+=10){const ex=x+(axis==='x'?d:0),ey=y+(axis==='y'?d:0);if(ex<r.left+3||ex>r.right-3||ey<r.top+3||ey>r.bottom-3)continue;const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit)||hit.closest('input[type=range],input[type=color],input[type=file],input[type=date],input[type=time],select,[contenteditable],.design53-plan')||selector&&!hit.closest(selector))continue;let nested=false;for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))nested=true;if(!nested)return [x,y];}return null;}""",[axis,distance*sign,start_selector])
+        points=scroll.evaluate("""(el,args)=>{const [axis,d,selector]=args,r=el.getBoundingClientRect();for(let y=Math.max(r.top+12,24);y<Math.min(r.bottom-12,innerHeight-24);y+=10)for(let x=Math.max(r.left+12,24);x<Math.min(r.right-12,innerWidth-24);x+=10){const ex=x+(axis==='x'?d:0),ey=y+(axis==='y'?d:0);if(ex<r.left+3||ex>r.right-3||ey<r.top+3||ey>r.bottom-3)continue;const hit=document.elementFromPoint(x,y);if(!hit||!el.contains(hit)||hit.closest('input[type=range],input[type=color],input[type=file],input[type=date],input[type=time],[contenteditable],.design53-plan')||selector&&!hit.closest(selector))continue;let nested=false;for(let p=hit;p&&p!==el;p=p.parentElement)if(p.scrollHeight>p.clientHeight+1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))nested=true;if(!nested)return [x,y];}return null;}""",[axis,distance*sign,start_selector])
         assert points,('no swipe target',r)
     x,y=points;before=scroll.evaluate('el=>el.scrollTop')
     cdp=page.context.new_cdp_session(page)
@@ -241,6 +241,22 @@ def run(browser,label,w,h,touch):
                         assert editor.evaluate('el=>document.activeElement===el'),(label,'textarea lost tap-to-edit')
                         page.keyboard.type('mobile check');assert editor.input_value()=='mobile check'
                         editor.fill('');editor.evaluate('el=>el.blur()')
+                    elif dialog_id=='mailDialog' and page.evaluate('banyuDiagnostics().rotated'):
+                        # Exercise the real failed control, not a nearby label.
+                        gift=d.locator('#mailGift');value=gift.input_value()
+                        before_trace=page.evaluate('banyuScrollDiagnostics()')
+                        swipe_scroll(page,scroll,start_selector='#mailGift')
+                        trace=page.evaluate('banyuScrollDiagnostics()')
+                        assert trace['start']>before_trace['start'] and trace['move']>before_trace['move'] and trace['last']['hitId']=='mailGift',trace
+                        assert gift.input_value()==value,(label,'swipe changed gift selection')
+                        assert not gift.evaluate('el=>document.activeElement===el'),(label,'swipe focused select')
+                        # A new actual tap must still reach the native control.
+                        gift.scroll_into_view_if_needed();gift.tap()
+                        assert gift.evaluate('el=>document.activeElement===el'),(label,'select lost tap-to-focus')
+                        gift.evaluate('el=>el.blur()')
+                        assert gift.input_value()==value,(label,'tap unexpectedly selected gift')
+                        assert d.evaluate('el=>el.open'),(label,'picker dismissed mail dialog')
+                        print('PASS rotated gift select drag and tap:',label,flush=True)
                     else:swipe_scroll(page,scroll)
                     scroll_probes+=1
             except Exception:

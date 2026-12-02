@@ -1880,9 +1880,9 @@ $('#memory60Dialog').addEventListener('close',()=>{resetInput();clearTimeout(mem
 // Mobile-first scrolling: one native TouchEvent path for all scrollable UI,
 // including rotated top-layer dialogs and nested lists. Never capture world gestures.
 const scrollRootMobile='#mapScrollR09,.dialog-scroll-r11,#inviteDialog,#menuBody,.hud-panel,#lobby,#moreActions';
-// Text inputs and textareas share tap-to-edit / drag-to-scroll semantics.
-// Preserve native pickers, sliders and custom editable surfaces.
-const scrollExcludeMobile='input[type=range],input[type=color],input[type=file],input[type=date],input[type=time],select,[contenteditable],.design53-plan';
+// Text editors and selects share tap-to-edit / drag-to-scroll semantics.
+// Preserve date/time/color/file pickers, sliders and custom editable surfaces.
+const scrollExcludeMobile='input[type=range],input[type=color],input[type=file],input[type=date],input[type=time],[contenteditable],.design53-plan';
 let scrollDragMobile=null,scrollClickMobile=null;
 function scrollChainMobile(target,root){
  const chain=[];
@@ -1926,7 +1926,7 @@ function endScrollMobile(id,e,cancel=false){
  if(d.axis){scrollClickMobile={root:d.root,until:performance.now()+450};if(e.cancelable)e.preventDefault();
    // If the browser focused an editor during this drag, dismiss that accidental
    // focus only after scrolling; do not blur a previously focused editor.
-   if(!d.wasFocused&&d.origin.matches?.('input,textarea')&&document.activeElement===d.origin)d.origin.blur();
+   if(!d.wasFocused&&d.origin.matches?.('input,textarea,select')&&document.activeElement===d.origin)d.origin.blur();
  }
 }
 if(pointerTouchR10){
@@ -1940,8 +1940,12 @@ if(pointerTouchR10){
  for(const type of ['touchend','touchcancel'])document.addEventListener(type,e=>{for(const t of e.changedTouches)endScrollMobile(t.identifier,e,type==='touchcancel');},{capture:true,passive:false});
 }
 document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||e.pointerType==='pen')scrollClickMobile=null;},true);
+document.addEventListener('mousedown',e=>{
+ const s=scrollClickMobile;
+ if(e.sourceCapabilities?.firesTouchEvents&&s&&performance.now()<s.until&&s.root.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();}
+},true);
 document.addEventListener('click',e=>{
- if(e.detail===0||e.pointerType==='mouse'||e.pointerType==='pen')return;
+ if(e.detail===0||e.pointerType==='pen'||e.pointerType==='mouse'&&!e.sourceCapabilities?.firesTouchEvents)return;
  const s=scrollClickMobile;if(s&&performance.now()<s.until&&s.root.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();scrollClickMobile=null;}
 },true);
 function clearScrollMobile(){scrollDragMobile=null;scrollClickMobile=null;}
