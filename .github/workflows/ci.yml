@@ -26,6 +26,7 @@ jobs:
       - run: python tests/network6413.py
       - run: python tests/network64bike.py
       - run: python tests/network64sky.py
+      - run: python tests/network64home.py
       - run: docker compose config --quiet && docker compose build
       - name: Container smoke test
         run: |
