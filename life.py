@@ -2,6 +2,9 @@
 import math
 from collections import deque
 
+def solo(r):return r.get('world',{}).get('mode')=='solo'
+def required_players(r):return 1 if solo(r) else 2
+
 # Preserve IDs 0–8 for all old saves; append six intermediate positions.
 SLOTS = [(x,y) for y in (270,350,430) for x in (420,600,780)] + [(x,y) for y in (270,350,430) for x in (510,690)]
 DOOR=(600,505)
