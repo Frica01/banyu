@@ -1653,9 +1653,21 @@ export function createGame(readState, options = {}) {
       this.sprite('coastfarm-coop','coastfarm-coop',350,235,132,{width:160});
       this.sprite('coastfarm-lighthouse','coastfarm-lighthouse',920,205,145,{width:86});
       this.sprite('coastfarm-board','coastfarm-board',575,405,86,{width:91});
-      for(let i=0;i<2;i++){const phase=this.reducedMotion?0:t*.65+i*2.7;const x=324+i*46+Math.sin(phase)*13,y=277+i*11+Math.cos(phase)*5;this.sprite('farm-chicken-'+i,'coastfarm-chicken',x,y,36,{width:40,flip:Math.cos(phase)<0});}
-      for(let i=0;i<2;i++){const phase=this.reducedMotion?i*2:t*.5+i*2.8;this.sprite('farm-duck-'+i,'coastfarm-duck',650+Math.cos(phase)*37,260+Math.sin(phase)*34,34,{width:40,flip:Math.sin(phase)>0});}
-      for(let i=0;i<3;i++){const phase=this.reducedMotion?i*2:t*.7+i*2;this.sprite('farm-fish-'+i,'coastfarm-fish',875+Math.cos(phase)*35,380+Math.sin(phase)*26,16,{width:30,alpha:.8,flip:Math.sin(phase)>0});}
+      // Stable per-member IDs; bounded to 6 chickens, 6 ducks and 7 fish.
+      // Reuse three base textures, tint rare varieties and scale juveniles.
+      for(const key of ['chicken','duck','fish']){
+        const members=f.animals[key]?.members||[];
+        for(const [i,a] of members.entries()){
+          const phase=this.reducedMotion?i*2:t*(key==='duck'?.5:.65)+i*2.7,juvenile=a.adult?1:.65;
+          const x=key==='chicken'?305+(i%3)*34+Math.sin(phase)*10:key==='duck'?650+Math.cos(phase)*37:875+Math.cos(phase)*35;
+          const y=key==='chicken'?277+Math.floor(i/3)*22+Math.cos(phase)*5:key==='duck'?260+Math.sin(phase)*34:380+Math.sin(phase)*26;
+          const id='farm-'+key+'-'+a.id,fish=key==='fish';
+          this.sprite(id,'coastfarm-'+key,x,y,(fish?16:36)*juvenile,{width:(fish?30:40)*juvenile,flip:Math.cos(phase)<0,alpha:fish?.8:1});
+          const sprite=this.entities.get(id);
+          const tint=a.variety==='gold'?0xffd58a:a.variety==='brown'?0xb98a68:a.variety==='red'?0xf2a29b:a.variety==='silver'&&key==='duck'?0xc3d5dc:null;
+          if(tint!==null){if(sprite.tintTopLeft!==tint)sprite.setTint(tint);}else if(sprite.isTinted)sprite.clearTint();
+        }
+      }
       this.sprite('farm-shell','v58-shell',250,430,27,{width:31});
       for(let i=0;i<4;i++)this.sprite('farm-meadow-'+i,'crop32-herb',468+i*11,211+i%2*14,29,{width:23});
       for(const q of f.targets){const [x,y]=q.point,v=f.animals[q.id],ready=v?.ready_at&&v.ready_at<=now,found=f.found.includes(q.id);

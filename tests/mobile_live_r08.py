@@ -569,7 +569,13 @@ def run(browser,label,w,h,touch):
         chicken.get_by_role('button',name='投喂').click()
         page.wait_for_function("document.querySelector('#farmContent [data-farm=chicken]').textContent.includes('成长中')",timeout=10000)
         page.screenshot(path=str(OUT/f'rebirth-ii-feed-{label}.png'))
+        page.locator('[data-farm-tab=catalogue]').click();assert page.locator('.farm-catalogue article').count()==12
+        assert page.locator('.farm-catalogue article[data-found=true]').count()==3
+        page.screenshot(path=str(OUT/f'rebirth-iii-catalogue-{label}.png'))
+        page.locator('[data-farm-tab=trade]').click();assert page.locator('#farmContent [data-farm=chicken]').get_by_role('button',name='出售1份').is_disabled()
+        page.screenshot(path=str(OUT/f'rebirth-iii-trade-{label}.png'))
         page.locator('[data-farm-tab=quests]').click();assert page.locator('#farmContent [data-farm=fisher]').count()==1
+        assert page.locator('#farmContent [data-farm=order-chicken]').count()==1
         page.screenshot(path=str(OUT/f'rebirth-ii-quests-{label}.png'))
         page.locator('#farmDialog .dialog-close-r10 button').click()
         page.locator('#worldMap').click();page.locator('#worldChart [aria-label="海岸家园"]').click();page.locator('#atlasAuto').click()

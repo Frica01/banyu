@@ -347,8 +347,13 @@ def handle(r,p,m,t):
         return furniture_pose(r,p,f,t)
     if a=='cook':
         recipe=m.get('recipe')
-        if not isinstance(recipe,str) or recipe not in RECIPES:return '未知食谱'
+        import coastfarm
+        if not isinstance(recipe,str) or recipe not in RECIPES and recipe not in coastfarm.RECIPES:return '未知食谱'
         if not close(p,(805,240),95):return '请靠近厨房'
+        if recipe in coastfarm.RECIPES:
+            result=coastfarm.cook(w,recipe)
+            if result.startswith('完成'):mark_pose(p,'cook',t,2.5)
+            return result
         label,needs,meal=RECIPES[recipe]
         stores={k:(w.setdefault('town',{}) if k in ('tomatoes','wheat') else d) for k in needs}
         if any(stores[k].get(k,0)<v for k,v in needs.items()):return '食材不足'

@@ -993,3 +993,10 @@ body.hybrid-layout #farmDialog[open]{width:min(700px,calc(var(--r08-lw,100vw) - 
 
 /* Narrow desktop pair-browser screenshot: keep the complete main action row within the viewport. */
 @media(min-width:761px) and (max-width:1200px){body:not(.hybrid-layout) .topbar{gap:4px;left:12px;right:12px}body:not(.hybrid-layout) .topbar .brand span{display:none}body:not(.hybrid-layout) .topbar .brand b{font-size:21px}body:not(.hybrid-layout) .topbar>button{font-size:12px;padding:6px 8px;white-space:nowrap}body:not(.hybrid-layout) .topbar #stats{font-size:11px;padding:5px 7px;gap:5px}body:not(.hybrid-layout) #moreToggle{display:block}body:not(.hybrid-layout) #moreActions{display:none}body:not(.hybrid-layout).more-open #moreActions{display:flex;position:absolute;right:0;top:100%;margin-top:6px;z-index:8;flex-wrap:wrap;max-width:min(420px,calc(100vw - 24px));justify-content:flex-end;padding:6px;gap:5px;background:#233a33f5;border:1px solid #b3b9a95c;border-radius:8px;pointer-events:auto}}
+
+/* REBIRTH III: compact herd detail and a bounded catalogue grid. */
+#farmTabs{gap:4px}#farmTabs button{min-width:0;padding-inline:5px;font-size:12px}
+.farm-card-herd{flex-wrap:wrap}.farm-herd{flex:0 0 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #a9ba9c33;padding-top:5px}.farm-herd p{flex:1;min-width:0;overflow-wrap:anywhere}.farm-herd button{min-height:40px}
+.farm-catalogue{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.farm-catalogue article{padding:9px;border-radius:8px;border:1px solid #b2c2a64a;background:#b1c4a014;min-width:0}.farm-catalogue article[data-found=false]{opacity:.65}.farm-catalogue small,.farm-catalogue strong{display:block}.farm-catalogue small{font-size:10px;color:#d9c496}.farm-catalogue strong{font-size:13px;color:#f0e4ca}.farm-catalogue p{font-size:11px;line-height:1.4;margin:5px 0 0}.farm-catalogue-summary{font-size:12px;color:#d8caa4;margin:4px 0 8px}
+@media(max-width:760px){.farm-herd{flex-wrap:wrap}.farm-herd p{flex-basis:100%}.farm-herd .farm-card-actions{margin-left:auto}}
