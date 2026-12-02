@@ -1310,7 +1310,7 @@ for(const b of all('[data-companion]'))b.onclick=()=>{resetInput();send({type:'i
 let areaExpanded=!touchControls.matches,areaScene='';
 function renderAreaPanel(scene){
  const safe=['home','interior','bedroom','kitchen60','town','forest','mountain','park','cave','yard60'].includes(scene)&&!state?.combat&&!state?.party;
- if(areaScene!==scene){areaScene=scene;areaExpanded=!touchControls.matches;}
+ if(areaScene!==scene){areaScene=scene;areaExpanded=!touchControls.matches||(soloPlay()&&scene==='park');}
  const button=$('#areaToggle');button.hidden=!safe;button.textContent=areaExpanded?'收起区域':scene==='interior'?'小屋菜单':'区域';button.setAttribute('aria-expanded',String(areaExpanded));document.body.classList.toggle('area-collapsed',safe&&!areaExpanded);
 }
 $('#areaToggle').onclick=()=>{areaExpanded=!areaExpanded;renderAreaPanel(me()?.scene||'home');};
