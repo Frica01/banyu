@@ -26,6 +26,7 @@ import story_rebirth
 import coastfarm
 import region_journey
 import wildjourney
+import prosperity
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -108,6 +109,7 @@ def state(r, viewer=None, timestamp=None, shared=None):
     result['coastfarm']=coastfarm.snapshot(r['world'],timestamp)
     result['region_journey']=region_journey.snapshot(r['world'])
     result['wildjourney']=wildjourney.snapshot(r['world'],timestamp)
+    result['prosperity']=prosperity.snapshot(r['world'],timestamp)
     if viewer==1 and result['activity'] and result['activity']['kind']=='puzzle':
         result['activity']={k:v for k,v in result['activity'].items() if k!='symbols'}
     return result
@@ -497,14 +499,28 @@ async def play(ws:WebSocket,code:str):
                     await asyncio.wait_for(ws.send_json({'type':'npc_dialogue','request':request if type(request) is int else None,**atmosphere.conversation(r,p,m.get('npc'),t)}),.35)
                     continue
                 elif kind=='atmosphere':
+                    seen=len(w.get('ecology48',{}).get('observed',{}))
                     msg=atmosphere.handle(r,p,m,t,walkable)
+                    if len(w.get('ecology48',{}).get('observed',{}))>seen:prosperity.record(w,p,'explore')
+                elif kind=='prosperity':
+                    if t<p.get('prosperity_at',0):
+                        await asyncio.wait_for(ws.send_json({'type':'prosperity_result','ok':False,'message':'请稍后再试'}),.35)
+                        continue
+                    p['prosperity_at']=t+.25
+                    updated,msg=prosperity.handle(r,p,m,t)
+                    if updated:save(r)
+                    await asyncio.wait_for(ws.send_json({'type':'prosperity_result','ok':updated,'message':msg}),.35)
+                    if updated:await broadcast(r)
+                    continue
                 elif kind=='wildjourney':
                     if t<p.get('wildjourney_at',0):
                         await asyncio.wait_for(ws.send_json({'type':'wildjourney_result','ok':False,'message':'请稍后再试'}),.35)
                         continue
                     p['wildjourney_at']=t+.25
                     updated,msg=wildjourney.handle(r,p,m,t)
-                    if updated:save(r)
+                    if updated:
+                        if m.get('action')=='discover':prosperity.record(w,p,'explore')
+                        save(r)
                     await asyncio.wait_for(ws.send_json({'type':'wildjourney_result','ok':updated,'message':msg}),.35)
                     if updated:await broadcast(r)
                     continue
@@ -517,7 +533,9 @@ async def play(ws:WebSocket,code:str):
                         continue
                     limits[action]=t+.25
                     updated,msg=region_journey.handle(r,p,m,t)
-                    if updated:save(r)
+                    if updated:
+                        if action=='complete':prosperity.record(w,p,'resident')
+                        save(r)
                     await asyncio.wait_for(ws.send_json({'type':'region_journey_result','ok':updated,'message':msg}),.35)
                     if updated:await broadcast(r)
                     continue
@@ -525,7 +543,10 @@ async def play(ws:WebSocket,code:str):
                     if t<p.get('coastfarm_at',0):continue
                     p['coastfarm_at']=t+.25
                     updated,msg=coastfarm.handle(r,p,m,t)
-                    if updated:save(r)
+                    if updated:
+                        if m.get('action') in ('collect','breed'):prosperity.record(w,p,'farm')
+                        if m.get('action')=='discover':prosperity.record(w,p,'explore')
+                        save(r)
                     await asyncio.wait_for(ws.send_json({'type':'coastfarm_result','ok':updated,'message':msg}),.35)
                     if updated:await broadcast(r)
                     continue
@@ -548,7 +569,9 @@ async def play(ws:WebSocket,code:str):
                 elif kind=='exploration':
                     msg=exploration.handle(r,p,m,t)
                 elif kind=='life':
+                    cooked=w.get('life',{}).get('cooked',0)
                     msg=life.handle(r,p,m,t) if life.scene(p) in ('home','interior') or (life.scene(p)=='kitchen60' and m.get('action') in ('cook','meal')) else '请先回到家园'
+                    if w.get('life',{}).get('cooked',0)>cooked:prosperity.record(w,p,'cook')
                 elif legacy_blocked(r,kind):
                     if kind=='move':continue
                     msg='请先结束当前战斗或游乐园挑战'
@@ -629,7 +652,7 @@ async def play(ws:WebSocket,code:str):
                         if life.data(w)['fish']>=99:p['fishUntil']=0;msg='鲜鱼库存已满，请先烹饪或出售'
                         elif not p['fishUntil'] or t>=p['fishUntil']+2.5: p['fishUntil']=t+2+random.random()*2;msg='等待鱼儿咬钩，提示出现后收杆'
                         elif t<p['fishUntil']: p['fishUntil']=0;msg='太早收杆，鱼儿游走了'
-                        elif t<p['fishUntil']+2.5: p['fishUntil']=0;w['coins']+=4;d=life.data(w);d['fish']=min(99,d['fish']+1);msg='钓到鲜鱼，+4 金币';changed=True
+                        elif t<p['fishUntil']+2.5: p['fishUntil']=0;w['coins']+=4;d=life.data(w);d['fish']=min(99,d['fish']+1);prosperity.record(w,p,'fish');msg='钓到鲜鱼，+4 金币';changed=True
                     elif a=='home' and near(p,'home'):
                         if w['coins']>=10 and w['decor']<3: w['coins']-=10;w['decor']+=1;msg='家园升级了！';changed=True
                         else: msg='家园升级需要 10 金币（最多 3 级）'

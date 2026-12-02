@@ -183,6 +183,10 @@ def run(browser,label,w,h,touch):
         page.wait_for_function("document.querySelector('#storyProgress').value===1&&document.querySelector('#storySteps .story-step[data-status=current] strong')?.textContent==='海岸的第一份收获'",timeout=10000)
         assert page.locator('#storySteps .story-step[data-status=done]').count()==1
         page.locator('#regionOpen').click();page.locator('#regionDialog').wait_for(state='visible')
+        page.locator('[data-region-tab=prosperity]').click();assert page.locator('#regionContent [data-milestone]').count()==15
+        page.locator('[data-milestone=arrival]').get_by_role('button',name='领取 4金币').click()
+        page.locator('[data-milestone=arrival][data-claimed=true]').wait_for(state='visible',timeout=10000)
+        page.screenshot(path=str(OUT/f'rebirth-vi-growth-{label}.png'))
         page.locator('[data-region-tab=explore]').click();assert page.locator('#regionContent [data-region]').count()==9
         page.screenshot(path=str(OUT/f'rebirth-iv-regions-{label}.png'))
         page.locator('#regionDialog .dialog-close-r10 button').click()
