@@ -21,6 +21,7 @@ jobs:
       - run: node --test tests/audio_rc7.test.mjs tests/renderer40.test.mjs tests/preload60a8.test.mjs tests/motion60b3.test.mjs
       - run: python tests/network60a8.py
       - run: python tests/network60b4.py
+      - run: python tests/network6411.py
       - run: docker compose config --quiet && docker compose build
       - name: Container smoke test
         run: |
