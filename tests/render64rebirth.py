@@ -1,0 +1,156 @@
+"""6.0 A6 offline Chromium render of actual Phaser/client code, with explicit fixture state.
+Not an end-to-end network test. Uses local assets, no remote requests.
+"""
+import base64,json,sys,time,re,os
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));import combat
+root=ROOT/'static';out=ROOT/'screenshots'/'v64rebirth';out.mkdir(parents=True,exist_ok=True)
+def data(p):return 'data:'+('image/webp' if p.suffix=='.webp' else 'image/svg+xml')+';base64,'+base64.b64encode(p.read_bytes()).decode()
+assets={p.stem:data(p) for p in (root/'art'/'v25').glob('*.webp')};assets.update({p.stem:data(p) for p in (root/'art').glob('*.svg') if p.stem in ('flowers','bench','lamp','pillar')})
+css=(root/'diorama.css').read_text();css=re.sub(r'url\(/art/v25/([\w-]+)\.webp\)',lambda m:'url('+assets[m[1]]+')',css)
+html=(root/'index.html').read_text();html=re.sub(r'<link rel="stylesheet"[^>]*>','',html);html=re.sub(r'<script[^>]*src=[^>]*></script>','',html);html=html.replace('</head>','<style>'+css+'</style></head>')
+html=re.sub(r'src="/art/v25/([\w-]+)\.webp"',lambda m:'src="'+assets[m[1]]+'"',html)
+world=(root/'world25.js').read_text().replace('export ','');engine=re.sub(r'^import.*\n','',(root/'engine.js').read_text(),flags=re.M).replace('export function','function').replace('`/art/v25/${key}.webp`','ART[key]').replace('`/art/v25/${walkSheet(key)}.webp`','ART[walkSheet(key)]').replace('`/art/v25/${directionSheet(key)}.webp`','ART[directionSheet(key)]').replace("`/art/v25/${'v51-pair-'+key}.webp`","ART['v51-pair-'+key]").replace('`/art/v25/${key}-walk.webp`','ART[`${key}-walk`]').replace('`/art/${key}.svg`','ART[key]');modes=(root/'renderer40.js').read_text().replace('export ','');client=re.sub(r'^import.*\n','',(root/'diorama.js').read_text(),flags=re.M);client=client.replace('`/art/v25/rc9-skill-${actor.role}-${ability}.webp`','ART[`rc9-skill-${actor.role}-${ability}`]').replace('`/art/v25/rc8-portrait-${member.role}.webp`','ART[`rc8-portrait-${member.role}`]').replace('`/art/v25/item-${key}.webp`','ART[`item-${key}`]').replace('`/art/v25/item-${item.slot}.webp`','ART[`item-${item.slot}`]').replace('`/art/v25/item-${loot.slot}.webp`','ART[`item-${loot.slot}`]')
+client=client.replace('`/art/v25/v52-npc-${n.id}.webp`','ART[`v52-npc-${n.id}`]').replace('`/art/v25/rc1-${f.item}.webp`','ART[`rc1-${f.item}`]').replace("'/art/v25/life-cat.webp'","ART['life-cat']").replace("'/art/v25/fox33.webp'","ART['fox33']")
+client=client.replace('`/art/v25/v60-classic-${f.item}-side.webp`','ART[`v60-classic-${f.item}-side`]')
+client=client.replace("`/art/v25/v54-pet-${px.pet_species||'cat'}.webp`","ART[`v54-pet-${px.pet_species||'cat'}`]")
+client=client.replace('`/art/v25/v55-flower-${k}.webp`','ART[`v55-flower-${k}`]').replace("'/art/v25/v56-envelope.webp'","ART['v56-envelope']").replace('`/art/v25/v55-vase-${item.kind}.webp`','ART[`v55-vase-${item.kind}`]')
+players=[{'id':0,'name':'Traveler A','x':540,'y':435,'look':0,'scene':'town'},{'id':1,'name':'Traveler B','x':690,'y':300,'look':1,'scene':'town'}]
+world_state={'coins':35,'materials':10,'plants':[],'furniture':[],'bridge':1,'unlocked':['forest'],'events':[],'interior':[],'life':{'fish':2,'herbs':3},'town':{'plots':{'0':{'crop':'herb','ready':time.time()-1,'watered':False},'4':{'crop':'tomato','ready':time.time()+40,'watered':True}},'tomatoes':2,'wheat':3,'cache_at':0}}
+fixture={'world':world_state,'players':players,'now':time.time(),'combat':None,'invite':None,'bond':None,'activity':None,'race':None}
+fixture['exploration']={'voyage':{'id':'demo','island':'fern','shore':0,'collected':False,'herbs':False},'event':{'cycle':99,'key':'lantern','name':'海风灯会','coins':5,'materials':0,'until':time.time()+190},'fishing':{}}
+world_state['exploration']={'islands':{'fern':{'visits':1,'cache_at':0}},'fish':{'silver':2},'journal':[{'kind':'island','title':'共同登陆蕨语岛','at':int(time.time())},{'kind':'fish','title':'钓到银鳞鱼','at':int(time.time())}],'event_claim':-1,'event_count':1,'pet_species':'fox','pet_follow':0}
+import navigation, atmosphere
+fixture['navigation']=navigation.snapshot({'world':world_state})
+fixture['atmosphere']=atmosphere.snapshot({'world':world_state},0)
+
+fixture['secrets']=navigation.secret_snapshot({'world':world_state},time.time())
+world_state['secrets41']={'found':['clue'],'last_event':-1,'events':0}
+world_state['navigation']={'0':['home','forest','cave'],'1':['home','forest','cave']}
+world_state['unlocked'].append('mountain')
+fixture['navigation']=navigation.snapshot({'world':world_state})
+fixture['secrets']=navigation.secret_snapshot({'world':world_state},time.time())
+
+
+# Shared daylight fixture, with one accepted quest and discovered rabbit.
+t=2550;fixture['now']=t;world_state['ecology48']={'gathered':{},'observed':{'rabbit':t},'quests':{'walker':'active'}}
+fixture['atmosphere']=atmosphere.snapshot({'world':world_state},t)
+n=next(n for n in fixture['atmosphere']['npcs'] if n['id']=='walker');fixture['players']=[{**players[0],'scene':'forest','x':n['x']-44,'y':n['y']+12},{**players[1],'scene':'forest','x':710,'y':270}]
+
+fixture['players']=[{**players[0],'scene':'home','x':439,'y':365},{**players[1],'scene':'home','x':481,'y':365}]
+import dates57
+world_state['home44']={'flowers':{'0':{'kind':'rose','ready':time.time()-60},'1':{'kind':'tulip','ready':time.time()-60},'2':{'kind':'lavender','ready':time.time()-60}}}
+fixture['dates57']=dates57.snapshot({'world':world_state},time.time(),None)
+fixture['now']=time.time();fixture['atmosphere']=atmosphere.snapshot({'world':world_state},fixture['now'])
+fixture['players']=[{**players[0],'scene':'home','x':543,'y':295,'name':'旅人一'},{**players[1],'scene':'home','x':587,'y':295,'name':'旅人二'}]
+client=client.replace("'/art/v25/v57-'+(base||soloPlay()?'base-':'date-')+(spot.cardArt||spot.id)+'.webp'","ART['v57-'+(base||soloPlay()?'base-':'date-')+(spot.cardArt||spot.id)]").replace("'/art/v25/v57-look-'+q.look+'.webp'","ART['v57-look-'+q.look]")
+
+# Browser network is restricted in the build sandbox. Exercise the actual client using
+# deterministic snapshots, and validate authoritative writes independently in network58.py.
+import collections58
+world_state['garden55']={'discovered':['rose','daisy']};world_state['interior']=[{'item':'sofa','slot':0,'pos':[420,340]},{'item':'rug','slot':1,'pos':[600,360]}];world_state['life']['pet_affection']=10
+world_state['exploration']['pet54']={'finds':{'shell':1},'nest':'mint'}
+world_state['dates57']={'album':[{'id':'postcard58','spot':'garden','title':'花园小径 · 并肩赏花','at':int(time.time()),'phase':'day','weather':'clear','players':[{'id':0,'name':'旅人甲','look':6,'name':'旅人一'},{'id':1,'name':'旅人乙','look':7,'name':'旅人二'}]}]}
+collections58.sync(world_state);fixture['collections58']=collections58.snapshot({'world':world_state},time.time());fixture['atmosphere']['pet']={'scene':'interior','x':480,'y':475,'mode':'wander'}
+client=client.replace("'/art/v25/'+q.art+'.webp'","ART[q.art]")
+client=client.replace("'/art/v25/v57-look-'+q.look+'.webp'","ART['v57-look-'+q.look]")
+fixture['players']=[{**fixture['players'][0],'scene':'interior','x':575,'y':490,'look':0},{**fixture['players'][1],'scene':'interior','x':640,'y':490,'look':1}]
+fixture['world']['collection58']['style']='rose';fixture['world']['collection58']['pet']='rose';fixture['world']['collection58']['toy']=True;fixture['world']['collection58']['display']=['flower_rose','petfind_shell',None];fixture['world']['collection58']['photo']=world_state['dates57']['album'][0]
+import together59
+cards=together59.data(world_state)['cards'];cards['0'].update(note='记得给花儿留一点阳光。',plan='date',revision=1,name='旅人一');cards['1'].update(note='今晚想和你一起看海。',plan='flower',revision=1,name='旅人二')
+import house60
+r={'world':world_state,'players':{'a':fixture['players'][0],'b':fixture['players'][1]}}
+house60.handle(r,fixture['players'][0],{'room':'bedroom','action':'expand','revision':0},100)
+house60.handle(r,fixture['players'][0],{'room':'kitchen60','action':'expand','revision':1},101)
+fixture['navigation']=navigation.snapshot(r)
+
+import yard60
+yard=yard60.data(world_state);yard['pieces'][0]['flower']={'kind':'rose','ready':fixture['now']-1};yard['pieces'][1]['flower']={'kind':'hydrangea','ready':fixture['now']-1};yard['pieces'] += [{'id':9,'item':'fence','cell':8},{'id':10,'item':'bed','cell':9,'flower':{'kind':'tulip','ready':fixture['now']-1}},{'id':11,'item':'shell','cell':10},{'id':12,'item':'stone','cell':11}];yard['next_id']=13
+fixture['players']=[{**players[0],'scene':'yard60','x':600,'y':420,'look':6,'name':'旅人一'},{**players[1],'scene':'yard60','x':650,'y':380,'look':7,'name':'旅人二'}];fixture['navigation']=navigation.snapshot({'world':world_state});fixture['atmosphere'].update(hour=12,phase='day',weather='clear');client=client.replace('`/art/v25/v60a3-${f.item}.webp`','ART[`v60a3-${f.item}`]')
+import appearance60
+for i,actor in enumerate(fixture['players']):
+ appearance60.attach(world_state,actor)
+ cfg=dict(appearance60.DEFAULT,hair='bun',hairColor='rose',top='cardigan',topColor='rose',bottom='dress',bottomColor='cream',head='bow',accessory='none') if i==0 else dict(appearance60.DEFAULT,hair='short',hairColor='honey',top='sailor',topColor='ocean',bottom='pants',head='none',accessory='glasses')
+ actor['appearance60'].update(active=True,config=cfg,revision=1);actor.update(x=540+i*65,y=320+i*8)
+
+import pets60,life
+client=client.replace('`/art/v25/v54-pet-${f.species}.webp`','ART[`v54-pet-${f.species}`]').replace('`/art/v25/v58-pet-${f.accessory}-${f.species}.webp`','ART[`v58-pet-${f.accessory}-${f.species}`]')
+pp=fixture['players'][0];pp.update(scene='interior',x=480,y=475);rr={'world':world_state,'players':{'a':pp}}
+pets60.handle(rr,pp,{'action':'adopt','species':'dog','name':'豆豆','revision':0},1000)
+pets60.handle(rr,pp,{'action':'adopt','species':'rabbit','name':'棉棉','revision':1},1001)
+fa,fb=pets60.data(world_state)['pets'];fa.update(accessory='lavender',affection=10,plays=4,gift='shell',milestones=[{'count':3,'at':1000,'by':0},{'count':10,'at':1001,'by':1}]);fb.update(accessory='honey',nest='rose',affection=3,plays=2)
+rr['pets60_runtime'][1].update(scene='yard60',x=500,y=395,mode='play');rr['pets60_runtime'][2].update(scene='yard60',x=685,y=445,mode='sun');fixture['atmosphere']['pets60']=pets60.snapshot(rr);fixture['atmosphere']['pet']={'scene':'yard60','x':790,'y':345,'mode':'greet'}
+pp.update(scene='yard60',x=565,y=420);fixture['players'][1].update(x=630,y=420)
+
+import hearth60
+client=client.replace('`/art/v25/v60a6-${key}.webp`','ART[`v60a6-${key}`]').replace('`/art/v25/v60a6-${q.recipe}.webp`','ART[`v60a6-${q.recipe}`]')
+hearth60.data(world_state);q=world_state['house60']['rooms']['kitchen60'];q['finishes']={'wall':'cream','floor':'oak','curtain':'rose','light':'warm','style':'oak'};q['furniture'].append({'slot':3,'item':'lamp','pos':[740,350]});q['furniture'].append({'slot':4,'item':'sideboard','pos':[375,420]});world_state['house60']['rooms']['bedroom']['finishes']={'light':'warm','curtain':'rose'}
+world_state['interior']=[{'slot':0,'item':'sofa','pos':[600,330]},{'slot':1,'item':'rug','pos':[600,400]},{'slot':2,'item':'lamp','pos':[720,310]},{'slot':3,'item':'bookshelf','pos':[375,270]}];life.design_data(world_state)['finishes']={'light':'warm','curtain':'rose','style':'oak'}
+for i,actor in enumerate(fixture['players']):actor.update(scene='kitchen60',x=780+i*40,y=285,facing=[0,-1]);actor.pop('lifePose',None)
+fixture['atmosphere'].update(hour=21,phase='night',weather='rain');fixture['atmosphere']['pets60'][0].update(scene='kitchen60',x=430,y=420,mode='rest');fixture['atmosphere']['pet'].update(scene='interior',x=480,y=475,mode='rest');fixture['navigation']=navigation.snapshot({'world':world_state})
+
+# Use a real solo catalog/card projection in the simulated client snapshot.
+world_state['mode']='solo';world_state['dates57']={'album':[]};fixture['dates57']=dates57.snapshot({'world':world_state},fixture['now'],None);fixture['collections58']=collections58.snapshot({'world':world_state},fixture['now'])
+second=fixture['players'][1];fixture['players']=fixture['players'][:1];fixture['players'][0].update(scene='home',x=543,y=295)
+
+client=client.replace("'/art/v25/'+spot.coverArt+'.webp'","ART[spot.coverArt]")
+with sync_playwright() as p:
+ browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swshader'])
+ for label,w,h in [('portrait',390,844),('landscape',844,390),('desktop',1440,900)]:
+  page=browser.new_page(viewport={'width':w,'height':h},has_touch=label!='desktop',device_scale_factor=1,reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html);page.add_script_tag(path=str(root/'vendor'/'phaser.min.js'));page.add_script_tag(content='const store=new Map();const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};const ART='+json.dumps(assets)+';'+world+'\n'+engine+'\n'+modes+'\n'+client)
+  assert page.evaluate("game===null && $('#world').hidden && $('#assetLoading64').hidden")
+  page.locator('#soloMode').click();assert page.evaluate("game===null");page.screenshot(path=str(out/f'lobby-{label}.png'))
+  page.evaluate("id=0;connected=true;sound=false;guideMode=null;state="+json.dumps(fixture)+";state.world.mode='solo';window.secondLook64="+json.dumps(second)+";state.players=state.players.slice(0,1);state.players[0].scene='interior';state.players[0].x=578;state.players[0].y=415;stateAt=performance.now();$('#lobby').hidden=true;$('#hud').hidden=false;window.sentRC=[];socket={readyState:WebSocket.OPEN,bufferedAmount:0,send:s=>sentRC.push(JSON.parse(s)),close(){}};window.rc=()=>game?.scene?.getScenes(true)[0];lastPacket=performance.now();setInterval(()=>lastPacket=performance.now(),500);renderGuide();renderStatus();")
+  page.wait_for_function("gameReady64&&rc()?.mode==='interior'&&rc().entities.get('traveler-0')?.visible",timeout=25000)
+  assert page.locator('#assetLoading64').is_hidden();assert page.evaluate("game.canvas.width>game.canvas.height")
+  assert page.evaluate("rc().entities.get('traveler-0').texture.key.startsWith('person67-')")
+  assert page.evaluate("rc().entities.get('interior-0').texture.key.startsWith('prop67-')")
+  page.evaluate("state.atmosphere.hour=14;state.atmosphere.phase='day';state.atmosphere.weather='clear';renderStatus()")
+  page.wait_for_timeout(350);page.screenshot(path=str(out/f'living-{label}.png'))
+  page.locator('#dateOpen').click();assert page.locator('.date57-grid .date57-card').count()==len(dates57.SPOTS)
+  page.locator('.date57-grid .date57-card').filter(has_text='小屋家庭影院').get_by_role('button',name='开始赏景').click();assert page.evaluate("sentRC.some(m=>m.type==='date_invite'&&m.spot==='cinema')")
+  page.evaluate("state.dates57.active={id:'cinema-card',key:'cinema',scene:'interior',point:[600,415],seats:[[578,415]],started:now()-8,saved:false,solo:true,effect:{style:'stars',at:now()-7}};state.atmosphere.hour=21;state.atmosphere.phase='night';state.atmosphere.weather='clear';renderStatus()")
+  page.wait_for_function("rc().labels.get('date-active')?.visible&&rc().labels.get('date-active').text.startsWith('独自观影')")
+  page.screenshot(path=str(out/f'cinema-{label}.png'));page.locator('#dateOpen').click();page.get_by_role('button',name='海风物语',exact=True).click();assert page.evaluate("sentRC.some(m=>m.action==='effect'&&m.style==='ocean')")
+  page.evaluate("state.world.dates57.album=[{id:'cinema-card',spot:'cinema',title:'小屋家庭影院 · 独自观影',at:Math.floor(now()),phase:'night',weather:'clear',solo:true,players:state.players,effect:{style:'stars',at:now()-2},moment:'星河旅人'}];renderDates()")
+  page.locator('#dateAlbum').click();assert page.locator('.sky64-card-mark[data-style=stars]').count()==1;page.evaluate("window.card64=$('#dateBody').firstChild;state.atmosphere.weather='rain';renderDates();if(card64!==$('#dateBody').firstChild)throw Error('album rebuilt after weather update');state.atmosphere.weather='clear'");page.screenshot(path=str(out/f'card-{label}.png'));page.locator('#dateDialog form button').click()
+  page.evaluate("state.world.mode='duo';state.players[0].x=738;state.players[0].y=420;state.players.push({...secondLook64,id:1,name:'伙伴',look:1,scene:'interior',x:782,y:420});state.dates57.active={id:'dinner-card',key:'dinner',scene:'interior',point:[760,420],seats:[[738,420],[782,420]],started:now()-8,saved:false,solo:false,effect:{style:'dessert',at:now()-7}};state.dates57.spots.find(s=>s.id==='dinner').action='共进烛光晚餐';renderStatus()")
+  page.wait_for_function("rc().labels.get('date-active')?.text.startsWith('共进烛光晚餐')&&rc().entities.get('traveler-1')?.visible")
+  assert page.evaluate("[0,1].every(i=>rc().entities.get('traveler-'+i).texture.key.startsWith('person67-'))")
+  page.screenshot(path=str(out/f'dinner-{label}.png'));page.locator('#dateOpen').click();page.locator('#datePlaces').click();page.get_by_role('button',name='花园蔬食',exact=True).click();assert page.evaluate("sentRC.some(m=>m.action==='effect'&&m.style==='garden')");page.locator('#dateDialog form button').click()
+  page.evaluate("window.savedState64=state;window.savedGame64=game;returnToLobby()")
+  assert page.evaluate("game===savedGame64&&$('#world').hidden&&$('#assetLoading64').hidden")
+  page.evaluate("state=savedState64;id=0;connected=true;$('#lobby').hidden=true;$('#hud').hidden=false;renderStatus()")
+  assert page.evaluate("game===savedGame64&&!$('#world').hidden&&$('#assetLoading64').hidden")
+  # Calm mode is reversible, and scenic backgrounds load only on first visit.
+  assert page.locator('#quiet64').get_attribute('aria-pressed')=='true';assert page.evaluate("document.body.classList.contains('quiet-date64')")
+  page.locator('#quiet64').click();assert not page.evaluate("document.body.classList.contains('quiet-date64')");page.locator('#quiet64').click()
+  assert page.evaluate("!rc().textures.exists('rc5-rc2-town')")
+  page.evaluate("state.dates57.active=null;state.players.forEach(q=>{q.scene='town';q.x=650;q.y=435});renderStatus()")
+  page.wait_for_function("rc().mode==='town'&&rc().textures.exists('rc5-rc2-town')&&$('#sceneLoading64').hidden",timeout=15000)
+  page.evaluate("window.townTexture64=rc().textures.get('rc5-rc2-town');state.players.forEach(q=>q.scene='interior');renderStatus()")
+  page.wait_for_function("rc().mode==='interior'")
+  page.evaluate("state.players.forEach(q=>q.scene='town');renderStatus()")
+  page.wait_for_function("rc().mode==='town'&&rc().textures.get('rc5-rc2-town')===townTexture64&&$('#sceneLoading64').hidden")
+  page.evaluate("state.players.forEach(q=>{q.scene='interior';q.appearance60.active=false;q.x=550+q.id*70;q.y=430;q.facing=[0,1]});renderStatus()")
+  page.wait_for_function("rc().mode==='interior'&&[0,1].every(i=>rc().entities.get('traveler-'+i)?.texture.key.startsWith('person67-'))")
+  assert page.evaluate("(()=>{const s=rc(),a=s.portrait66('rc8-daily-warden',0,false),b=s.portrait66('rc8-daily-warden',0,false);return a.asset===b.asset&&s.textures.get(a.asset).get(a.frame).cutWidth===224})()")
+  assert page.evaluate("(()=>{const s=rc(),a=s.furniture66('v60-oak-sofa'),b=s.furniture66('v60-oak-sofa');return a===b&&s.textures.get(a).get().cutWidth===s.textures.get('v60-oak-sofa').get().cutWidth})()")
+  assert page.locator('#moreToggle').is_visible();assert not page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click();assert page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click()
+  page.screenshot(path=str(out/f'classic-{label}.png'))
+  assert page.evaluate("rc().land.texture.key.startsWith('room67-interior-')")
+  assert page.evaluate("[24,29,34,55].every(f=>rc().wardrobe67(state.players[0].appearance60.config,f)?.width===224)")
+  for room in ['bedroom','kitchen60']:
+   page.evaluate("room=>{state.players.forEach(q=>{q.scene=room;q.x=590+q.id*50;q.y=420});renderStatus()}",room)
+   page.wait_for_function("room=>rc().mode===room&&rc().land.texture.key.startsWith('room67-'+room+'-')",arg=room)
+   page.screenshot(path=str(out/f'{room}-{label}.png'))
+  page.evaluate("state.players.forEach(q=>q.scene='interior');renderStatus()")
+  page.wait_for_function("rc().mode==='interior'")
+  if label=='desktop':
+   page.emulate_media(reduced_motion='no-preference')
+   assert page.evaluate("(()=>{const s=rc(),q=state.players[0],v={...q,moving:true,stride:36,direction:'side',flip:false};s.drawTraveler({...q,visualMotion:v},q,true,now(),1,.016,false);const e=s.entities.get('traveler-0');return e.texture.key.startsWith('person67-')&&e.texture.key.includes('-side-3-0-0')})()")
+   assert page.evaluate("(()=>{const s=rc(),q=state.players[0],v={...q,moving:false,stride:0,direction:'front',flip:false};s.drawTraveler({...q,visualMotion:v},q,true,now(),4.6,.016,false);return s.entities.get('traveler-0').texture.key.startsWith('person67-')&&s.entities.get('traveler-0').texture.key.endsWith('-1')})()")
+   page.emulate_media(reduced_motion='reduce')
+  assert not errors,errors;page.close();print('PASS',label,flush=True)
+ browser.close()
