@@ -23,8 +23,8 @@ test('contact uses correct world-facing arm; pat recipient and distant partner e
 });
 test('overlay tracks sprite scaling, mirror and rotation about foot origin',()=>{
   const p={x:100,y:200,displayWidth:224,displayHeight:224,flipX:false,rotation:0};
-  const point=[122,224*.98];assert.deepEqual(pairPoint472(p,point),[110,200]);
-  assert.deepEqual(pairPoint472({...p,flipX:true},point),[90,200]);
+  const point=[122,224*.98];assert.ok(pairPoint472(p,point).every((v,i)=>Math.abs(v-[110,200][i])<1e-8));
+  assert.ok(pairPoint472({...p,flipX:true},point).every((v,i)=>Math.abs(v-[90,200][i])<1e-8));
   const r=pairPoint472({...p,rotation:Math.PI/2},point);
   assert.ok(Math.abs(r[0]-100)<1e-8&&Math.abs(r[1]-210)<1e-8);
 });
