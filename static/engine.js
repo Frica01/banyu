@@ -16,6 +16,10 @@ export function cameraBoundsR07(x,y,width,height,zoom,land){
   return {x:axis(x,land.x,land.w,width/zoom/2),y:axis(y,land.y,land.h,height/zoom/2)};
 }
 // Touch contacts only; a multi-touch sequence can never become a single tap on release.
+// A world-space point stays at the requested normalized viewport position.
+export function anchoredCenterR09(anchor,width,height,zoom){
+ return {x:anchor.x-(anchor.u-.5)*width/zoom,y:anchor.y-(anchor.v-.5)*height/zoom};
+}
 export function createPinchR07(){
   const points=new Map();let multi=false,startDistance=0,startZoom=1;
   const distance=()=>{const [a,b]=points.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;};
@@ -38,6 +42,7 @@ export function createPinchR07(){
       return tap;
     },
     reset(){points.clear();multi=false;startDistance=0;},
+    get midpoint(){const [a,b]=points.values();return points.size===2?{clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2}:null;},
     get active(){return points.size>0;}
   };
 }
@@ -887,7 +892,7 @@ export function createGame(readState, options = {}) {
     retryScenic64(){const key=this.loadingLandKey64;if(!key||this.pendingLand64)return;if(this.attemptLand64)this.attemptLand64[key]=0;if(this.retryLand64)this.retryLand64[key]=0;}
 
     update(ms, elapsed) {
-      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet, scenicView, viewZoom} = readState();
+      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet, scenicView, viewZoom, viewAnchor} = readState();
       if(!state){this.perfR05?.reset();this.retryScenic64();options.onSceneLoading?.(false);return;}this.quiet64=!!quiet;this.viewR03=!!scenicView&&!state.combat&&!state.party;
       let switched=false;
       const battle = state?.combat, mode = battle?.mode || (state?.players.find(p=>p.id===id)?.scene || 'home');
@@ -967,10 +972,10 @@ export function createGame(readState, options = {}) {
       const manual=manualZoom!==1,landBounds={x:this.land.x,y:this.land.y,w:this.land.displayWidth,h:this.land.displayHeight};
       if(manual){
         zoom=Math.max(.1,zoom*manualZoom);
-        if(me&&manualZoom>1){focusX=me.x;focusY=(me.y-32)*pitch;}
+        if(viewAnchor){const f=anchoredCenterR09(viewAnchor,width,height,zoom);focusX=f.x;focusY=f.y;}
         const f=cameraBoundsR07(focusX,focusY,width,height,zoom,landBounds);focusX=f.x;focusY=f.y;
       }
-      const follow = switched||manual&&this.reducedMotion ? 1 : 1 - Math.exp(-dt * 8);
+      const follow = switched||manual&&viewAnchor ? 1 : 1 - Math.exp(-dt * 8);
       let cx=Phaser.Math.Linear(camera.midPoint.x,focusX,follow),cy=Phaser.Math.Linear(camera.midPoint.y,focusY,follow);
       if(manual||tapMode||compact&&height>width){const f=cameraBoundsR07(cx,cy,width,height,zoom,landBounds);cx=f.x;cy=f.y;}
       camera.setZoom(zoom * pixelRatio).centerOn(cx,cy);

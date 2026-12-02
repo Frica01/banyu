@@ -588,3 +588,61 @@ body.hybrid-layout #lobby:focus-within{overflow:auto}
 #zoomControlsR08 button{position:static;transform:none;min-height:32px;min-width:34px;padding:3px 7px;font-size:12px;background:#263c32;color:#f5e6c4;white-space:nowrap}
 #zoomControlsR08 #zoomResetR07{min-width:49px}
 body.hybrid-layout #zoomControlsR08{bottom:48px}
+
+
+/* R09: complete login composition with one consistent card, visible safe-area controls. */
+#lobby .cover-art{background-image:linear-gradient(90deg,#11292335 0%,#10231f25 45%,#10231fe8 100%),url(/art/v25/cover.webp);background-position:center}
+#lobby .entry{grid-area:1/1/2/3;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,390px);grid-template-rows:auto auto;gap:8px 32px;align-items:center;justify-self:center;width:min(1040px,100%);padding:24px 36px}
+#lobby .entry-heading-r07{padding:12px;text-shadow:0 2px 16px #10251ef5}
+#lobby .entry h1{font-size:clamp(54px,8vw,94px);letter-spacing:.13em}
+#lobby .entry .subtitle{color:#f3e5c4}
+#lobby .entry .intro{color:#f1eadc}
+#lobby .login-card-r09{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 10px;padding:20px;border:1px solid #d9c9a26e;border-radius:15px;background:#142c26ee;box-shadow:0 12px 38px #0d201b66;min-width:0}
+.login-card-title-r09{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:5px;color:#f7e8c9}
+.login-card-title-r09 strong{font-size:19px;letter-spacing:.08em}
+.login-card-title-r09 small{font-size:11px;color:#b9cabd}
+#lobby #entryForm>label,#lobby #duoFields>label{margin:0;font-size:12px;white-space:nowrap}
+#lobby #entryForm input{border-radius:7px;background:#0b211bbd;border:1px solid #a7bd9a60;min-height:38px;padding:6px 9px}
+#lobby #entryForm .entry-modes,#lobby #duoFields,#lobby #soloHint,#lobby #join{grid-column:1/-1}
+#lobby .entry-modes{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0;padding:3px;border-radius:9px;background:#0e231dc9}
+#lobby .entry-modes button{min-height:36px;border:1px solid transparent;border-radius:6px;background:transparent;color:#c2d0bc;font-size:13px;white-space:nowrap}
+#lobby .entry-modes button[aria-pressed=true]{background:#e0c997!important;color:#20362c!important;border-color:#efdfb3}
+#lobby #duoFields{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;align-items:center}
+#lobby .room-field{min-width:0;display:flex;gap:5px}
+#lobby .room-field input{flex:1;width:0}
+#lobby #random{background:#304a3d;border:1px solid #9bb18b77;min-height:36px;min-width:44px;padding:4px 8px;font-size:12px}
+#lobby .join-hint,#lobby #soloHint{grid-column:1/-1;font-size:11px;line-height:1.35;margin:0;color:#b9c7b9}
+#lobby #join{justify-content:center;align-items:center;min-height:40px;border-radius:8px;margin:0;font-size:15px;letter-spacing:.06em;background:#e8ce99;color:#22352b}
+#lobby #error{grid-column:2;margin:0;min-height:0;font-size:11px;overflow-wrap:anywhere}
+#lobby #error:empty{display:none}
+body.hybrid-layout #lobby{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.hybrid-layout #lobby .entry{grid-area:1/1;width:min(850px,100%);grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:3px 12px;padding:6px 16px}
+body.hybrid-layout #lobby .entry-heading-r07{padding:3px 0}
+body.hybrid-layout #lobby .entry h1{font-size:clamp(35px,10dvh,57px)}
+body.hybrid-layout #lobby .login-card-r09{padding:9px;gap:5px 7px}
+body.hybrid-layout .login-card-title-r09 strong{font-size:14px}
+body.hybrid-layout .login-card-title-r09 small{font-size:9px}
+body.hybrid-layout #lobby #entryForm input{min-height:34px;font-size:16px;padding:4px 6px}
+body.hybrid-layout #lobby #entryForm label{font-size:11px}
+body.hybrid-layout #lobby #duoFields{gap:3px 7px}
+body.hybrid-layout #lobby #join{min-height:36px;font-size:14px}
+body.hybrid-layout #lobby .entry-modes button{min-height:34px;font-size:12px}
+html.lobby-tight-r08 body.hybrid-layout #lobby .entry .join-hint{display:none}
+html.lobby-tight-r08 body.hybrid-layout #lobby .login-card-r09{gap:3px 6px;padding:7px}
+html.lobby-tight-r08 body.hybrid-layout .login-card-title-r09 small{display:none}
+html.lobby-tight-r08 body.hybrid-layout #lobby .entry .intro,html.lobby-tight-r08 body.hybrid-layout #lobby .cover-note-r03{display:none}
+/* Explicit logical viewport dimensions, fixed header outside scroll content. */
+#mapDialog[open]{display:flex;flex-direction:column;width:min(760px,calc(var(--r08-lw,100vw) - 18px));height:min(650px,calc(var(--r08-lh,100dvh) - 18px));max-width:none;max-height:none;overflow:hidden;padding:0;overscroll-behavior:contain}
+#mapDialog .map-header-r09{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid #c5bb9150;background:#20382e}
+#mapDialog .map-header-r09 h2{font-size:15px;margin:0}
+#mapDialog #mapPosition{margin:3px 0 0;font-size:11px}
+#mapCloseR09{flex-shrink:0;min-height:38px;font-size:12px;padding:5px 10px}
+#mapScrollR09{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 12px;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#mapDialog #worldChart{float:none;width:100%;max-height:220px;margin:0 auto 6px}
+#mapDialog #mapDestinations{clear:both;grid-template-columns:repeat(2,minmax(0,1fr))}
+#mapDialog .map-destination{min-width:0;flex-wrap:wrap}
+#mapDialog .map-destination span{min-width:0}
+html.virtual-landscape #mapDialog[open]{left:calc(var(--r08-pw,100vw)/2);top:calc(var(--r08-ph,100vh)/2);width:min(760px,calc(var(--r08-lw,100vh) - 18px));height:min(650px,calc(var(--r08-lh,100vw) - 18px));max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg)}
+html.virtual-landscape #mapScrollR09,html.virtual-landscape #mapScrollR09 *{touch-action:none}
+body.hybrid-layout #mapDialog #worldChart{max-height:150px}
+body.hybrid-layout #mapDialog #mapDestinations{grid-template-columns:repeat(2,minmax(0,1fr))}

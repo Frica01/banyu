@@ -635,3 +635,8 @@ RELEASE 06 补充：90c93e4 的 visual artifact 15584438387 已获取，46张PNG
 - 缓存回归：41f81f4 常规 test 两项通过、Chromium 构造状态渲染通过；新增真实 HTTP 测试在 GET / 的 no-cache 断言失败，尚未进入实际触控阶段。原因是 StaticFiles 根路径可归一化为 "."；补齐根路径和 HTML 响应的 no-cache,must-revalidate 条件。保留原断言，重新触发 CI；不宣称修复后真实浏览器或 iOS 真机已通过。
 - 测试：Node 单测、Python 单测、八项网络回归、Docker 双环境健康与卷隔离、Chromium fixture、真实 Uvicorn HTTP/WS/CDP 输入回归。查看 Actions 对应最终 main SHA，不能以旧版本结果代替。
 - 部署：生产使用 main，先备份 SQLite 及配置，再以原有部署文档升级；预览用独立 compose.preview.yaml，18000、isle-preview-data，不使用 deploy.py 替换线上固定容器。合并代码不等于自动上线，不打正式 tag。真实手机单屏、双指及滚轮、帧率/发热、旧库副本与双设备体验仍待验收；如页面没有 R08 标识，先核对部署提交、容器镜像及反向代理/浏览器缓存。
+
+
+## R09 · 实际体验回归
+
+以 main cdbea27 为基线。R08 test通过，visual真实HTTP桌面和横屏通过，竖持双指超时（job 143357274437），不能宣称全部输入通过。R09 登录重做左封面右卡片、实际可见尺寸、短屏保留必要项；build mobile09。anchoredCenterR09 使用 Phaser 渲染坐标（不除pitch）与归一化逻辑屏幕点，双指开始捕获世界点、移动保持在中点，滚轮以鼠标点为锚；地图边界优先，手动镜头保持至复位或切换场景。按钮以画面中心缩放，不修改服务器坐标。登岛用户激活时请求文档全屏/尝试orientation lock，浏览器拒绝则保留虚拟横屏；iOS Safari不保证强制全屏。地图头部固定，内部可滚动，虚拟横屏用logicalDelta将横向物理拖动映射为逻辑纵向滚动，防止拖动误点。测试新增锚点单测、真实地图滚动/关闭、触点走廊和多步原生手势；真实iPhone/线上环境仍需验证。
