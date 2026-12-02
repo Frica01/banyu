@@ -1,4 +1,4 @@
-import {createGame} from './engine.js?v=57.0';
+import {createGame} from './engine.js?v=58.0';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=55.0';
 
@@ -137,6 +137,7 @@ function connect(reconnecting=false) {
     if(!message||typeof message!=='object')return;
     lastPacket=performance.now();
     if(message.type==='pong')return;
+    if(message.type==='collection58_result'){const el=$('#collectionFeedback');el.textContent=message.message||'';if(!$('#collectionDialog').open){if($('#npcDialog').open){writeConversationLine(message.message||'');}else notice(message.message||'');}return;}
     if(message.type==='home56_result'){if(message.ok&&message.action==='leave'){home56Draft='';home56Kind='note';lifeSignature='';}if(message.message)notice(message.message);return;}
     if(message.type==='npc_dialogue'){receiveConversation(message);return;}
     if (message.type === 'error') {
@@ -217,6 +218,7 @@ function nearby() {
   if(secret&&!state.navigation?.busy)return {key:secret.id,label:secret.name+(secret.id==='cache'?' · 双人':''),type:'secret',point:secret.point};
   const event=state.secrets?.event;if(event&&!event.claimed&&event.scene===own.scene&&Math.hypot(own.x-event.point[0],own.y-event.point[1])<=70)return {key:'encounter',label:event.name,type:'secret',point:event.point};
   const eco=state.atmosphere?.ecology;
+  const collectible=state.collections58?.catalog?.find(q=>q.category==='nature'&&q.scene===own.scene&&q.point&&q.unlocked&&!state.world.collection58?.owned?.[q.id]&&Math.hypot(own.x-q.point[0],own.y-q.point[1])<=65);if(collectible&&!state.navigation?.busy)return {key:collectible.id,label:'收录'+collectible.name,type:'collection58',point:collectible.point};
   const nature=[...(eco?.resources||[]).filter(q=>q.readyAt<=state.now).map(q=>({...q,action:'gather',label:'采集'+q.name})),...(eco?.wildlife||[]).filter(q=>q.visible&&!q.seen).map(q=>({...q,action:'observe',label:'观察'+q.name}))].filter(q=>q.scene===own.scene&&Math.hypot(own.x-q.point[0],own.y-q.point[1])<=65).sort((a,b)=>Math.hypot(own.x-a.point[0],own.y-a.point[1])-Math.hypot(own.x-b.point[0],own.y-b.point[1]))[0];
   if(nature&&!state.navigation?.busy)return {key:nature.id,label:nature.label,type:'ecology',action:nature.action,point:nature.point};
   if(petNear54()&&!state.navigation?.busy){const v=state.atmosphere.pet;return {key:'pet',label:'陪伴'+(state.world.life?.pet_name||'小伙伴'),type:'life',point:[v.x,v.y]};}
@@ -275,6 +277,7 @@ function interact(selected=null) {
   if(place?.type==='trail'){ $('#trailCheck').click();return;}
   if(place?.key==='fish'&&place.type==='action'&&me()?.fishUntil>now()){notice('等鱼儿咬钩后再收竿。');return;}
   if (place) {
+    if(place.type==='collection58'){send({type:'collection58',action:'discover',item:place.key});return;}
     if(place.type==='ecology'){send({type:'atmosphere',action:place.action,target:place.key});return;}
     if(place.type==='npc'){openConversation(place.key);return;}
     if(place.type==='atmosphere'){send({type:'atmosphere',action:place.key==='scenic'?'scenic':'talk',npc:place.key});return;}
@@ -325,7 +328,7 @@ function renderStatus() {
   if (!state) return;
   const {world, players, combat, bond} = state;
   const two = connected && players.length === 2;
-  syncOrientationGate();renderInvite();renderDates();
+  syncOrientationGate();renderInvite();renderDates();renderCollections58();
   $('#look').disabled=!connected||!!combat||!!state.party;renderWardrobe();
   const t = now();
   const current=me()?.scene||'home',inside=current==='interior',inTown=current==='town',atSea=current==='sea',onIsland=current==='island';
@@ -619,7 +622,7 @@ document.addEventListener('focusin',e=>{if(e.target.matches?.('input,select,text
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });
 addEventListener('keydown', event => {
   if(connected && event.key.toLowerCase()==='m'&&!event.repeat&&!event.target.matches('input,select,textarea')){event.preventDefault();if(all('dialog[open]').some(d=>d.id!=='mapDialog'))return;if($('#mapDialog').open)$('#mapDialog').close();else openMap();return;}
-  if (!connected || ($('#modal').open||$('#lifeDialog').open||($('#mapDialog').open || $('#graphicsDialog').open || $('#mailDialog').open || $('#memoryDialog').open || $('#journeyDialog').open || $('#wardrobeDialog').open||$('#npcDialog').open)) || blockingInvite() || event.target.matches('input,select,textarea')) return;
+  if (!connected || ($('#modal').open||$('#lifeDialog').open||($('#mapDialog').open || $('#graphicsDialog').open || $('#mailDialog').open || $('#memoryDialog').open || $('#journeyDialog').open || $('#wardrobeDialog').open||$('#npcDialog').open||$('#collectionDialog').open)) || blockingInvite() || event.target.matches('input,select,textarea')) return;
   const key = direction[event.key] || event.key.toLowerCase();
   if(key==='tab' && state?.combat && !event.repeat){
     event.preventDefault();const a=state.combat.actors[String(id)],targets=state.combat.enemies.filter(e=>e.hp>0).sort((x,y)=>Math.hypot(x.x-a.x,x.y-a.y)-Math.hypot(y.x-a.x,y.y-a.y));const next=targets.findIndex(e=>e.id===a.locked)+1;send({type:'combat_lock',target:targets[next]?.id||null});
@@ -638,7 +641,7 @@ addEventListener('keydown', event => {
 });
 addEventListener('keyup', event => {keys.delete(direction[event.key] || event.key.toLowerCase());if(event.key.toLowerCase()==='j')autoHeld=false;});
 function movementInput(){
-  if(!connected || document.hidden || !state || blockingInvite() || $('#modal').open || $('#lifeDialog').open || ($('#mapDialog').open || $('#graphicsDialog').open || $('#mailDialog').open || $('#memoryDialog').open || $('#journeyDialog').open || $('#wardrobeDialog').open||$('#npcDialog').open) || state.combat?.pausedAt || state.combat?.returnAt)return [0,0];
+  if(!connected || document.hidden || !state || blockingInvite() || $('#modal').open || $('#lifeDialog').open || ($('#mapDialog').open || $('#graphicsDialog').open || $('#mailDialog').open || $('#memoryDialog').open || $('#journeyDialog').open || $('#wardrobeDialog').open||$('#npcDialog').open||$('#collectionDialog').open) || state.combat?.pausedAt || state.combat?.returnAt)return [0,0];
   if(tapGoal)return tapGoal.input||[0,0];
   const x=Number(keys.has('d'))-Number(keys.has('a'))+stickX,y=Number(keys.has('s'))-Number(keys.has('w'))+stickY,n=Math.max(1,Math.hypot(x,y));return [x/n,y/n];
 }
@@ -683,7 +686,7 @@ $('#menu').onclick = () => {
   $('#menu').setAttribute('aria-expanded', String(open));
 };
 $('#bag').onclick = () => { resetInput(); $('#modal').showModal(); renderStatus(); };
-function renderWardrobe(){const dialog=$('#wardrobeDialog');if(!dialog.open)return;const current=me()?.look;for(const b of all('[data-outfit]')){const selected=+b.dataset.outfit===current;b.setAttribute('aria-pressed',String(selected));b.querySelector('small').textContent=selected?'当前造型':'选择';b.disabled=!connected||!!state?.combat||!!state?.party;}$('#wardrobeStatus').textContent=connected?'选择后立即同步给伙伴':'连接已断开';}
+function renderWardrobe(){const dialog=$('#wardrobeDialog');if(!dialog.open)return;const current=me()?.look;ensureWardrobe58();for(const b of all('[data-outfit]')){const selected=+b.dataset.outfit===current;b.setAttribute('aria-pressed',String(selected));const entry=state?.collections58?.catalog?.find(q=>q.look===+b.dataset.outfit),locked=!!entry&&!state.world.collection58?.owned?.[entry.id];b.querySelector('small').textContent=locked?entry.source:selected?'当前造型':'选择';b.disabled=locked||!connected||!!state?.combat||!!state?.party;}$('#wardrobeStatus').textContent=connected?'选择后立即同步给伙伴':'连接已断开';}
 $('#look').onclick = () => {if(!connected||state?.combat||state?.party)return;resetInput();$('#wardrobeDialog').showModal();renderWardrobe();};
 for(const b of all('[data-outfit]'))b.onclick=()=>{if(!b.disabled)send({type:'look',index:+b.dataset.outfit});};
 $('#wardrobeDialog').addEventListener('close',resetInput);
@@ -784,7 +787,7 @@ function renderLife(){
   const near=p?.scene==='interior'&&nearLife(650,505,85)&&!state.navigation?.busy&&!state.bond;
   line(left,'家的新消息 · '+pending.length,'h3');
   const feed=document.createElement('div');feed.className='home56-feed';left.append(feed);
-  for(const item of [...pending].reverse()){const card=document.createElement('article');card.className='home56-entry';line(card,({flower:'🌷',pet:'🐾',home:'🏡',mail:'💌',gift:'🎁'})[item.kind]+' '+item.title,'strong');line(card,new Date(item.at*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),'small');add(card,'看过了',()=>act('ack',{ids:[item.id]}));feed.append(card);}
+  for(const item of [...pending].reverse()){const card=document.createElement('article');card.className='home56-entry';line(card,({flower:'🌷',pet:'🐾',home:'🏡',mail:'💌',gift:'🎁',collection:'✨'})[item.kind]+' '+item.title,'strong');line(card,new Date(item.at*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),'small');add(card,'看过了',()=>act('ack',{ids:[item.id]}));feed.append(card);}
   if(!pending.length)line(feed,'家里静悄悄的，慢慢生活就好。');
   if(pending.length)add(left,'本次都看过了',()=>act('ack',{ids:pending.map(v=>v.id)}));
   line(left,`花园成熟 ${ripe} 处 · 信箱未读 ${unread} 封`);const search=w.exploration?.pet54?.search;if(search)line(left,search.ready<=now()?'宠物的小惊喜已准备好':'小伙伴正在寻找小物件');
@@ -963,6 +966,7 @@ $('#npcLine').onclick=()=>{clearInterval(conversationTyping);$('#npcLine').textC
 function conversationButton(label,handler){const b=document.createElement('button');b.textContent=label;b.onclick=handler;return b;}
 function showConversationTopics(){if(!conversation)return;writeConversationLine(conversation.line);const root=$('#npcOptions');root.replaceChildren();$('#npcBack').hidden=true;
  for(const topic of conversation.topics)root.append(conversationButton(topic.label,()=>{writeConversationLine(topic.line);root.replaceChildren();$('#npcBack').hidden=false;if(topic.destination&&topic.destination!==me()?.scene)root.append(conversationButton('查看前往'+placeName(topic.destination)+'的路线',()=>{$('#npcDialog').close();mapSelected=topic.destination;openMap(true);}));}));
+ if(state.collections58?.catalog?.some(q=>q.id==='story_'+conversation.npc))root.append(conversationButton('听听生活故事',()=>send({type:'collection58',action:'story',item:'story_'+conversation.npc})));
  root.append(conversationButton('下次再聊',()=>$('#npcDialog').close()));
 }
 function renderConversationQuest(){if(!conversation)return;const n=state.atmosphere?.npcs?.find(x=>x.id===conversation.npc),q=state.atmosphere?.ecology?.quests?.find(x=>x.id===conversation.npc)||conversation.quest,p=me();
@@ -1265,3 +1269,42 @@ function renderDates(){
  const row=dateEl('div','','date57-actions');row.append(dateButton(a?'已抵达':'导航',()=>{dialog.close();setNavigation({scene:spot.scene,point:spot.point,radius:48,label:spot.name});setGuide(null);},a||memoryBusy()),dateButton('邀请约会',()=>{dialog.close();send({type:'date_invite',spot:spot.id});},!spot.unlocked||!a||!b||busy));card.append(row);list.append(card);}body.append(list);
 }
 $('#dateOpen').onclick=openDates;$('#datePlaces').onclick=()=>{dateTab='places';renderDates();};$('#dateAlbum').onclick=()=>{dateTab='album';renderDates();};$('#dateDialog').addEventListener('close',resetInput);
+
+// 5.8: one shared catalog, cosmetic controls and a wall-mounted display.
+let collectionTab58='nature',collectionSig58='';
+const collectionTabs58={nature:'自然',travel:'旅行与故事',wardrobe:'衣橱',furniture:'家具',pet:'宠物',display:'小屋陈列'};
+function ensureWardrobe58(){for(const q of state?.collections58?.catalog||[]){if(q.category!=='wardrobe'||$(`[data-outfit="${q.look}"]`))continue;const b=dateButton('',()=>send({type:'look',index:q.look}));b.dataset.outfit=q.look;b.setAttribute('aria-pressed','false');const im=document.createElement('img');im.src='/art/v25/'+q.art+'.webp';im.alt='';b.append(im,dateEl('span',q.name),dateEl('small','选择'));$('#wardrobeGrid').append(b);}}
+function collectionImage58(q){const im=document.createElement('img');im.src='/art/v25/'+q.art+'.webp';im.alt=q.name;im.loading='lazy';return im;}
+function collectionSend58(action,fields={}){send({type:'collection58',action,revision:state.world.collection58.revision,...fields});}
+function collectionNav58(q){$('#collectionDialog').close();setNavigation({scene:q.scene,point:q.point,radius:55,label:q.name});setGuide(null);}
+function renderCollections58(){
+ const btn=$('#collectionOpen'),dlg=$('#collectionDialog');if(!btn||!dlg)return;const entries=state?.collections58?.catalog,d=state?.world?.collection58,p=me();btn.disabled=!entries||memoryBusy()||!!state?.dates57?.active;
+ if(!dlg.open||!entries||!d||!p)return;
+ const own=d.owned||{},inside=p.scene==='interior',busy=memoryBusy()||!!state.bond||!!state.dates57?.active;
+ const near=q=>q.point&&p.scene===q.scene&&Math.hypot(p.x-q.point[0],p.y-q.point[1])<=85;
+ const sig=JSON.stringify([collectionTab58,d.revision,p.look,inside,busy,entries.filter(q=>q.point).map(q=>[q.id,!!near(q),q.unlocked]),state.world.dates57?.album?.map(e=>e.id)]);
+ if(sig===collectionSig58)return;collectionSig58=sig;
+ $('#collectionSummary').textContent=`共同收藏 ${Object.keys(own).length}/${entries.length} · 永久收录，无签到、抽卡或期限。原有六款免费服装另计。`;
+ const tabs=$('#collectionTabs');tabs.replaceChildren();for(const [k,n] of Object.entries(collectionTabs58)){const b=dateButton(n,()=>{collectionTab58=k;collectionSig58='';renderCollections58();});b.setAttribute('aria-pressed',String(k===collectionTab58));tabs.append(b);}
+ const body=$('#collectionBody');body.replaceChildren();
+ if(collectionTab58==='display'){
+  body.append(dateEl('p',inside?'选择三件珍藏、挂上一张共同纪念卡。':'回到小屋后即可调整共同收藏柜和纪念墙。','muted'));
+  if(!inside)body.append(dateButton('回小屋',()=>{$('#collectionDialog').close();setNavigation('interior');}));
+  const shelf=dateEl('div','','collection58-shelf');for(let i=0;i<3;i++){const box=dateEl('article','','collection58-cell'),q=entries.find(q=>q.id===d.display[i]);box.append(dateEl('strong','陈列格 '+(i+1)));if(q)box.append(collectionImage58(q),dateEl('small',q.name));else box.append(dateEl('p','等一件小小的珍藏'));const select=document.createElement('select');select.setAttribute('aria-label','陈列格 '+(i+1));select.append(new Option('收起 / 留空',''));for(const v of entries.filter(q=>own[q.id]&&['nature','travel'].includes(q.category)&&(!d.display.includes(q.id)||q.id===d.display[i])))select.append(new Option(v.name,v.id));select.value=d.display[i]||'';select.disabled=!inside||busy;box.append(select,dateButton('确认陈列',()=>collectionSend58('display',{item:select.value||null,slot:i}),!inside||busy));shelf.append(box);}body.append(shelf);
+  const photo=dateEl('article','','collection58-photo');photo.append(dateEl('h3','我们的纪念墙'));if(d.photo){const spot=state.dates57?.spots?.find(s=>s.id===d.photo.spot);if(spot){const pic=dateEl('div','','date57-photo');pic.append(dateImage(spot,true));const poses=dateEl('div','','date57-poses');for(const q of d.photo.players){const im=document.createElement('img');im.src='/art/v25/v57-look-'+q.look+'.webp';im.alt=q.name;poses.append(im);}pic.append(poses);photo.append(pic);}photo.append(dateEl('strong',d.photo.title));}else photo.append(dateEl('p','有一天，这里会挂上属于你们的回忆。'));
+  const sel=document.createElement('select');sel.setAttribute('aria-label','选择纪念卡');sel.append(new Option('收起纪念卡',''));for(const e of (state.world.dates57?.album||[]).slice().reverse())sel.append(new Option(e.title+' · '+new Date(e.at*1000).toLocaleDateString(),e.id));if(d.photo&&!Array.from(sel.options).some(o=>o.value===d.photo.id))sel.append(new Option(d.photo.title+'（已保留）',d.photo.id));sel.value=d.photo?.id||'';sel.disabled=!inside||busy;photo.append(sel,dateButton('确认纪念墙',()=>{if(sel.value===d.photo?.id)return;collectionSend58('photo',{item:sel.value||null});},!inside||busy));body.append(photo);return;
+ }
+ const filtered=entries.filter(q=>q.category===collectionTab58);body.append(dateEl('p',`本类 ${filtered.filter(q=>own[q.id]).length}/${filtered.length} · ${collectionTab58==='wardrobe'?'双方共享解锁，各自选择穿搭。':collectionTab58==='furniture'?'家具款式可重复切换，不改变位置或花费。':collectionTab58==='pet'?'宠物装饰免费更换，陪伴不衰减。':'每个小物件都有自己的来历。'}`,'muted'));
+ if(['furniture','pet'].includes(collectionTab58)){body.append(dateButton('恢复原始'+(collectionTab58==='pet'?'领巾':'家具款式'),()=>collectionSend58(collectionTab58==='pet'?'pet':'style',{item:'classic'}),!inside||busy||(collectionTab58==='pet'?d.pet:d.style)==='classic'));if(!inside)body.append(dateEl('small',' · 进入小屋后更换'));}
+ if(collectionTab58==='wardrobe')body.append(dateButton('打开完整衣橱',()=>{dlg.close();$('#look').click();}));
+ const grid=dateEl('div','','collection58-grid');for(const q of filtered){const got=!!own[q.id],card=dateEl('article','','collection58-card');card.dataset.owned=String(got);card.dataset.item=q.id;card.append(collectionImage58(q),dateEl('strong',q.name),dateEl('small',got?'已永久收录':'尚未收录','collection58-status'),dateEl('small',q.source));
+  if(got&&q.story)card.append(dateEl('p',q.story));
+  if(q.point&&(!got||q.npc)){if(near(q))card.append(dateButton(q.npc?'听故事':'观察 / 拾取',()=>collectionSend58(q.npc?'story':'discover',{item:q.id}),busy));else card.append(dateButton(q.unlocked?'前往':'区域尚未解锁',()=>collectionNav58(q),busy||!q.unlocked));}
+  if(got&&q.look!==undefined)card.append(dateButton(p.look===q.look?'正在穿戴':'换上',()=>send({type:'look',index:q.look}),busy||p.look===q.look));
+  if(got&&q.style)card.append(dateButton(d.style===q.style?'正在使用':'应用套装',()=>collectionSend58('style',{item:q.style}),!inside||busy||d.style===q.style));
+  if(got&&q.accessory)card.append(dateButton(d.pet===q.accessory?'正在使用':'戴上领巾',()=>collectionSend58('pet',{item:q.accessory}),!inside||busy||d.pet===q.accessory));
+  if(got&&q.toy)card.append(dateButton(d.toy?'收起玩具':'摆放玩具',()=>collectionSend58('toy',{visible:!d.toy}),!inside||busy));grid.append(card);
+ }body.append(grid);
+}
+$('#collectionOpen').onclick=()=>{if(memoryBusy()||state?.dates57?.active||all('dialog[open]').length)return;resetInput();collectionSig58='';$('#collectionFeedback').textContent='';$('#collectionDialog').showModal();renderCollections58();};
+$('#collectionDialog').addEventListener('close',resetInput);
