@@ -32,3 +32,7 @@ class SoloOutingTests(unittest.TestCase):
         for i,spot in enumerate(d.SPOTS):
             t=1000+i*20;key=self.start(spot,t);d.handle(self.r,self.p,{'action':'save','id':key},t+10);d.stop(self.r)
         c.sync(self.w);self.assertTrue(all('date_'+k in c.data(self.w)['owned'] for k in d.SPOTS))
+    def test_solo_tree_and_no_phantom_partner(self):
+        import life, companionship, together59
+        self.p.update(x=570,y=200)
+        self.assertIn('我的纪念树已种下',life.home_action(self.r,self.p,{'action':'tree_plant'},1000));tree=life.home_data(self.w)['tree'];self.assertEqual(tree['contributors'],[0]);self.assertEqual(tree['planted_at'],1000);self.assertIn('提前60秒',life.home_action(self.r,self.p,{'action':'tree_water'},1001));self.assertEqual(tree['watered_by'],[0]);self.assertIn('时光信箱',companionship.mail(self.r,self.p,{'action':'send','text':'hello'},1002));self.assertFalse(together59.handle(self.r,self.p,{'action':'note','text':'hello'},1002)[0]);self.assertFalse(homecoming.handle(self.r,self.p,{'action':'leave','kind':'note','text':'hello'},1002)[0])
