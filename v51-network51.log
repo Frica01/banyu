@@ -1,0 +1,7 @@
+PASS both clients see same hug hold
+PASS timed separation before completion
+PASS return to original gap and one memory
+PASS shared walking distance and phase
+PASS either partner cancels
+PASS disconnect cancels hug
+PASS persisted completed memory only

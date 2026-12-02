@@ -1,0 +1,4 @@
+PASS client route + real movement reaches gate without auto-portal
+PASS explicit selected portal and independent partner scene
+PASS explicit ecology interaction after route, shared authoritative reward
+PASS persisted reward

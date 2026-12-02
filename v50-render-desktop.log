@@ -1,0 +1,7 @@
+PASS RC6 directional frame selection, left flip, gestures, campfire lighting, sway, bounded trails and reduced motion
+PASS RC9 wardrobe six previews, selection, authoritative update, new sprite
+PASS RC7 park lobby and four minigame backgrounds
+PASS enemy authoritative hit feedback and tint reset
+PASS RC8 four cast styles and three role projectiles, matching portraits
+PASS RC9 all 24 skill icons, cooldown progress and disabled gating
+desktop PASS nine scene transitions, new terrain textures, scenery occlusion/release, focus visibility, HUD category, real client messages, no page errors

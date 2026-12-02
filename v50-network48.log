@@ -1,0 +1,6 @@
+PASS actual forest entry and resident quest acceptance
+PASS real gathering and shared inventory
+PASS gather cooldown
+PASS partner observes rabbit and unlocks shared collection
+PASS shared quest reward once
+PASS SQLite ecology and journal

@@ -1,0 +1,7 @@
+PASS solo starter placement, no currency cost
+PASS partner later sees persistent gift and change
+PASS partner move and shared collision geometry
+PASS stale edit rejected
+PASS theme synchronized
+PASS starter returns to stock, not currency
+PASS SQLite persistence

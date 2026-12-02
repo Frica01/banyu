@@ -1,0 +1,6 @@
+PASS actual legacy equipment equipped and synchronized
+PASS new furniture placed with actual movement, collision and partner sync
+PASS return from furnished interior
+PASS random route invitation, server selection, same route and set bonuses for both clients
+PASS reconnect preserves route and frozen combat build
+PASS SQLite persisted old equipment and new furniture without migration

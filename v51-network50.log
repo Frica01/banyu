@@ -1,0 +1,5 @@
+PASS distant dialogue rejected
+PASS actual movement and contextual dialogue
+PASS dialogue private to requester
+PASS existing quest and contextual state
+PASS unchanged economy and SQLite quest persistence

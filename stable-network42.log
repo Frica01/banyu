@@ -1,0 +1,5 @@
+PASS offline delivery stored
+PASS sender cannot read on recipient behalf
+PASS recipient receives and reads after later login
+PASS read state survives reconnect
+PASS SQLite persisted message and read status

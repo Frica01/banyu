@@ -1,0 +1,7 @@
+PASS solo planting
+PASS offline flower maturation
+PASS partner harvest
+PASS craft shared bouquet
+PASS consumes bouquet and sends offline mail
+PASS recipient sees gift on reconnect
+PASS SQLite persistence

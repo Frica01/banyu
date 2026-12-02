@@ -1,0 +1,12 @@
+PASS real invitation and launch
+   reel {'phase': 'reel', 'bite': 1796147346.3786726, 'expires': 1796147370.5309277, 'progress': 1, 'tension': 45, 'last': 1796147347.3883889} A：继续收线，注意张力
+   reel {'phase': 'reel', 'bite': 1796147346.3786726, 'expires': 1796147370.5309277, 'progress': 2, 'tension': 75, 'last': 1796147348.2479463} A：继续收线，注意张力
+   rest {'phase': 'reel', 'bite': 1796147346.3786726, 'expires': 1796147370.5309277, 'progress': 2, 'tension': 40, 'last': 1796147349.1028519} A：放松鱼线
+   reel {'phase': 'reel', 'bite': 1796147346.3786726, 'expires': 1796147370.5309277, 'progress': 3, 'tension': 70, 'last': 1796147349.960854} A：继续收线，注意张力
+   rest {'phase': 'reel', 'bite': 1796147346.3786726, 'expires': 1796147370.5309277, 'progress': 3, 'tension': 35, 'last': 1796147350.8154652} A：放松鱼线
+   reel None A：成功钓到珊瑚鲈 · +9金币 +1材料
+PASS live fishing and shared collection
+PASS joint landing and journal
+PASS independent island movement and shared herbs
+PASS disconnect safety on island
+PASS persisted fish and travel journal

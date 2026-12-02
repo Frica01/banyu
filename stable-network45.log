@@ -1,0 +1,6 @@
+PASS actual HTTP health endpoint
+PASS ping/pong and invalid non-object packet tolerated
+PASS disconnect restores actual forest position
+PASS duplicate login replaces old socket and preserves safe position
+PASS consistent SQLite snapshot while both players online
+PASS room remains responsive after backup

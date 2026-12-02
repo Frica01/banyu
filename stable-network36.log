@@ -1,0 +1,6 @@
+PASS identical clock, weather, NPC and pet snapshot
+PASS shared scenic rest and journal broadcast
+PASS moving exits own scenic rest only
+PASS independent scene travel and NPC dialogue
+PASS shared pet follows owner across scenes
+PASS persisted journal, no gameplay reward

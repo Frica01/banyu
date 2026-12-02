@@ -1,0 +1,7 @@
+PASS independent umbrella opt-in, partner observes
+PASS both clients observe shared opt-in
+PASS real scene entry folds umbrellas, both sit
+PASS synchronized distinct seat coordinates
+PASS moving releases only the moving player
+PASS explicit stand-up
+PASS unchanged saved economy and transient poses excluded

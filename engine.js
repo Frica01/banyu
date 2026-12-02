@@ -1,0 +1,760 @@
+import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear} from './world25.js?v=55.0';
+
+const Phaser = globalThis.Phaser;
+const pitch = .72;
+const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+const art = ['court', 'ruins', 'rampart', 'cottage', 'lodge', 'warden', 'warden-alt',
+  'mystic', 'mystic-alt', 'turret', 'golem', 'runner', 'grunt', 'guard', 'crystal', 'sprout', 'bloom',
+  'world35-forest','world35-mountain','party34-park','party34-kitchen','party34-race','party34-arena','party34-puzzle','town32','sea32','island33-fern','island33-amber','island33-moon','fox33','boat32','cache32','crop32-herb','crop32-tomato','crop32-wheat','cottage-interior31','life-rug','life-sofa','life-plant','life-bed','life-table','life-lamp','life-hearth','life-bookshelf','life-cat','life-wagon','ranger30', 'room-fight', 'room-elite', 'room-rest', 'room-boss', 'empty-plot', 'pond', 'bridge-broken', 'bridge-fixed', 'grove', 'waystone'];
+const baseOutfits = ['warden', 'mystic', 'warden-alt', 'mystic-alt'];
+const outfits = [...baseOutfits,'warden-sailor','mystic-garden'];
+const dailyOutfit = key => `rc3-daily-${key}`;
+const battleOutfit=key=>`rc3-battle-${key}`;
+const directionSheet=key=>'rc8-'+key.slice(4);
+const immersiveArt=['rc2-interior',...['park','kitchen','race','arena','puzzle'].map(k=>'party34-'+k)];
+const directionFor=(dx,dy,previous='front')=>Math.hypot(dx,dy)<.01?previous:Math.abs(dx)>Math.abs(dy)*.85?'side':dy<0?'back':'front';
+const directionFrame=(direction,walking,stride)=>({front:0,side:5,back:10}[direction]??0)+(walking?1+Math.floor(stride/18)%4:0);
+const graded=['court39','rc2-interior','rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon','party34-park','cottage','lodge','grove','pond','bridge-fixed','bridge-broken','empty-plot','sprout','bloom','waystone'];
+const renewed=['cottage','lodge','grove'];
+const worldArt=['court39','rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon','room-fight','room-elite','room-rest','room-boss','ruins','rampart','grunt','guard','runner','caster','golem','pond','bridge-fixed','bridge-broken','empty-plot','sprout','bloom','pillar'];
+const coastalArt=key=>immersiveArt.includes(key)?'rc7-'+key:worldArt.includes(key)?'rc5-'+key:renewed.includes(key)?'rc4-'+key:graded.includes(key)?'rc3-'+key:key;
+const legacyIdle=key=>key.startsWith('rc3-daily-')?'rc8-idle-'+key.slice(10):key;
+const interactionArt = ['trail','home','town','park','cave','dock','fish','plant','seat','npc','forge','market','kitchen','cache','observe','flag','sofa','bookshelf','bed','table','hearth','lamp','rug','mountain'];
+const furniture = ['flowers', 'bench', 'lamp'];
+
+export function createGame(readState, options = {}) {
+  const rendererType = options.renderer === 'canvas' ? Phaser.CANVAS : options.renderer === 'gpu' ? Phaser.AUTO : Phaser.CANVAS;
+  class Isle extends Phaser.Scene {
+    preload() {
+      for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v53-room-sage','v53-room-rose','v56-envelope',...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) this.load.image(key, `/art/v25/${key}.webp`);
+      for (const key of [...outfits.map(dailyOutfit),...[...baseOutfits,'ranger30'].map(battleOutfit)]) {
+        this.load.spritesheet(directionSheet(key), `/art/v25/${directionSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
+      }
+      for (const key of outfits) this.load.spritesheet('v51-pair-'+key, `/art/v25/${'v51-pair-'+key}.webp`, {frameWidth:224,frameHeight:224});
+      for (const key of [...furniture,'pillar']) this.load.svg(key, `/art/${key}.svg`);
+    }
+
+    create() {
+      this.land = this.add.image(0, 0, 'court').setDepth(-2000);
+      this.groundDetail = this.add.graphics().setDepth(-1100);
+      this.floor = this.add.graphics().setDepth(-1000);
+      this.waterSurface = this.add.graphics().setDepth(-638);
+      this.effects = this.add.graphics().setDepth(990);
+      this.pairArms=this.add.graphics().setDepth(0);
+      this.markerLabels = this.add.graphics().setDepth(999);
+      this.atmosphereLayer = this.add.graphics().setDepth(985);
+      this.ambientShade=0;this.weatherOpacity=0;
+      this.entities = new Map();
+      this.labels = new Map();
+      this.motion = new Map();
+      this.occlusion = new Map();
+      this.traces=[];this.steps=new Map();this.lifeLayer=this.add.graphics().setDepth(-620);this.lightLayer=this.add.graphics().setDepth(-610);
+      this.cameras.main.centerOn(600, 300 * pitch);
+      this.game.canvas.setAttribute('aria-label', '伴屿游戏场景');
+      const resize = () => {const host=document.getElementById('world');this.scale.resize(Math.round(host.clientWidth * pixelRatio),Math.round(host.clientHeight * pixelRatio));};
+      window.addEventListener('resize', resize);window.visualViewport?.addEventListener('resize',resize);document.addEventListener('fullscreenchange',resize);
+      this.events.once('shutdown', () => {window.removeEventListener('resize', resize);window.visualViewport?.removeEventListener('resize',resize);document.removeEventListener('fullscreenchange',resize);});
+    }
+
+    sprite(id, asset, x, y, height, pose = {}) {
+      asset=legacyIdle(coastalArt(asset));
+      let sprite = this.entities.get(id);
+      if (!sprite) {
+        sprite = this.add.image(0, 0, asset).setOrigin(.5, .98);
+        this.entities.set(id, sprite);
+      }
+      if (sprite.texture.key !== asset || pose.frame !== undefined && sprite.frame.name !== pose.frame) {
+        sprite.setTexture(asset, pose.frame);
+      }
+      const depth = pose.depth ?? y;
+      if (sprite.depth !== depth) sprite.setDepth(depth);
+      sprite.setVisible(true).setPosition(x + (pose.x || 0), y * pitch - (pose.lift || 0))
+        .setDisplaySize(pose.width ?? height * sprite.width / sprite.height, height * (pose.stretch || 1))
+        .setFlipX(!!pose.flip).setAngle(pose.angle || 0).setAlpha(pose.alpha ?? 1);
+    }
+
+    label(id, text, x, y, color = '#fff1d3', size = 12) {
+      let label = this.labels.get(id);
+      if (!label) {
+        label = this.add.text(0, 0, '', {fontFamily: 'system-ui, sans-serif', fontStyle: 'bold',
+          stroke: '#202c28', strokeThickness: 3, resolution: 2}).setDepth(1000).setOrigin(.5, .5);
+        this.labels.set(id, label);
+      }
+      if (label.text !== text) label.setText(text);
+      if (label.style.color !== color) label.setColor(color);
+      if (label.style.fontSize !== `${size}px`) label.setFontSize(size);
+      label.setScale(['forest','mountain','cave'].includes(this.mode)?Math.min(1,1.25*pixelRatio/this.cameras.main.zoom):1);
+      label.setVisible(true).setPosition(x, y);
+    }
+
+    landmark(id, name, x, y, kind, opts = {}) {
+      const {size=47, dx=0, dy=0, lift=0, muted=false, sign=false, badge=false, focus=true, labelLift=0}=opts;
+      const distance=this.viewer?Math.hypot(this.viewer.x-x,this.viewer.y-y):Infinity;
+      const target=this.interaction?.point;
+      const active=focus&&!!target&&Math.hypot(x-target[0],y-target[1])<8;
+      // Tiny local accent, not a gameplay hitbox; props have no collision or input handlers.
+      const opacity=muted?.48:badge&&!active?.72:1;
+      this.landmarkHits?.push({id,x,y,sx:x+dx,sy:(y+dy)*pitch-lift,size,muted:muted||!focus});
+      this.sprite('rc1-'+id,'rc1-'+kind,x+dx,y+dy,size,{width:size,depth:y+2,lift:lift+(active&&!this.reducedMotion&&badge?Math.sin(this.markerTime*3)*1.6:0),alpha:opacity});
+      if(active){
+        const g=this.floor,py=y*pitch;
+        g.fillStyle(0xd5f5d3,.13).fillEllipse(x,py,42,17);
+        g.lineStyle(2,0xcdf6da,.88).lineBetween(x-10,py+9,x-4,py+12).lineBetween(x-4,py+12,x+4,py+12).lineBetween(x+4,py+12,x+10,py+9);
+      }
+      if(!this.pairFocus&&(active||(sign&&distance<175)||(!focus&&distance<90))){
+        const labelId='rc1-label-'+id;
+        const text=active?this.interaction.label:name;
+        this.label(labelId,text,x+dx,y*pitch+dy*pitch-lift-size-7-labelLift,active?'#fff9e9':'#e3f3e8',active?13:11);
+        const label=this.labels.get(labelId);
+        if(!label.rc1Styled){label.setPadding(7,4,7,4).setStroke('#152b28',0);label.rc1Styled=true;}
+        const w=label.displayWidth,h=label.displayHeight,g=this.markerLabels;g.fillStyle(0x142a32,.22).fillRoundedRect(label.x-w/2+1,label.y-h/2+3,w,h,7);g.fillStyle(active?0x294a4b:0x304b4d,.96).fillRoundedRect(label.x-w/2,label.y-h/2,w,h,7);g.lineStyle(1,active?0xd0eacb:0x9cb9b5,active?.85:.35).strokeRoundedRect(label.x-w/2,label.y-h/2,w,h,7);
+      }
+    }
+    gateKind(to){return ({home:'home',interior:'home',town:'town',park:'park',cave:'cave',forest:'trail',mountain:'mountain'})[to]||'flag';}
+
+    shadow(x, y, width) {
+      const py=y*pitch;
+      if(width>=65){const hour=this.worldHour??12,offset=hour<12?1:-1;const distance=width*(.20+.28*Math.min(1,Math.abs(hour-12)/8));
+        for(let i=4;i>=1;i--)this.floor.fillStyle(0x2d5146,.038).fillEllipse(x+offset*distance,py+width*.10,width*(.85+i*.12),width*(.22+i*.08));}
+      for(let i=4;i>=1;i--)this.floor.fillStyle(0x18271e,.075).fillEllipse(x+3,py,width*(.62+i*.13),width*(.15+i*.06));
+    }
+
+    ring(x, y, radius, color, opacity, line = 2) {
+      this.floor.lineStyle(line, color, opacity).strokeEllipse(x, y * pitch, radius * 2, radius * 2 * pitch, 48);
+    }
+
+    smoothed(key, target, dt, local=false) {
+      let v = this.motion.get(key);
+      const snap = false;
+      if (!v || snap || Math.hypot(target.x - v.x, target.y - v.y) > 210) {
+        v = {...target, flip: v?.flip ?? (target.id === 1), moving: false, stride: 0, pace:0, direction:v?.direction||'front'};
+        this.motion.set(key, v);
+      }
+      const dx = target.x - v.x, dy = target.y - v.y;
+      const amount = 1 - Math.exp(-dt * (local?28:14));
+      const gap = Math.hypot(dx, dy);
+      const speed=gap*amount/Math.max(dt,.001);
+      v.pace+=(Math.min(1,speed/140)-v.pace)*(1-Math.exp(-dt*13));
+      v.moving = v.pace > .10 || gap > 2.5;
+      if(v.moving)v.stride+=gap*amount;
+      if (Math.abs(dx) > 1.8) v.flip = dx < 0;
+      if(gap>2.5)v.direction=directionFor(dx,dy,v.direction);
+      v.x += dx * amount;
+      v.y += dy * amount;
+      v.shield = target.shield;
+      return v;
+    }
+
+    update(ms, elapsed) {
+      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode} = readState();
+      let switched=false;
+      const battle = state?.combat, mode = battle?.mode || (state?.players.find(p=>p.id===id)?.scene || 'home');
+      const t = ms / 1000, dt = Math.min(elapsed / 1000, .05);
+      const island=state?.exploration?.voyage?.island||'fern';const partyMode=state?.party?.mode||'park';const sceneKey=mode+':'+(mode==='park'?partyMode:'')+':' +(battle?.adventure?.index??(mode==='island'?island:'classic'));
+      if (sceneKey !== this.sceneKey) {
+        switched=true;
+        if(this.sceneKey&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){const transition={interior:[520,105,77,51],forest:[580,36,63,44],mountain:[540,72,85,87],cave:[720,19,29,43],sea:[650,38,91,104],island:[620,46,92,91],town:[510,92,85,62],park:[480,74,102,79]}[mode]||[340,23,40,38];this.cameras.main.resetFX();this.cameras.main.fadeIn(...transition);}
+        this.sceneKey=sceneKey;
+        this.mode = mode;
+        for (const item of [...this.entities.values(), ...this.labels.values()]) item.destroy();
+        this.entities.clear();
+        this.labels.clear();
+        this.motion.clear();
+        this.occlusion.clear();
+        this.traces=[];this.steps.clear();
+        this.land.setTexture(coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home: 'court39', interior:'rc2-interior', town:'rc2-town', forest:'rc2-forest', mountain:'rc2-mountain', cave:'cave41', park:'party34-'+partyMode, sea:'sea32',island:'island33-'+island, dungeon: 'ruins', defense: 'rampart'}[mode]));
+        this.land.clearTint();
+        if (battle) this.land.setPosition(500, 293 * pitch).setDisplaySize(1140, 937 * pitch);
+        else if(['interior','town','sea','island','park','forest','mountain','cave'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
+        else this.land.setPosition(600, 277 * pitch).setDisplaySize(1370, 1080 * pitch);
+        this.drawGroundDetail(mode);
+        this.ambientShade=0;this.weatherOpacity=0;
+      }
+      if(mode==='interior'){const theme=state?.world?.home53?.theme;const key=['sage','rose'].includes(theme)?'v53-room-'+theme:coastalArt('rc2-interior');if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
+      this.landmarkHits=[];
+      this.floor.clear();
+      this.waterSurface.clear();
+      this.lifeLayer.clear();
+      this.lightLayer.clear();
+      this.effects.clear();
+      this.markerLabels.clear();
+      this.atmosphereLayer.clear();
+      for (const item of [...this.entities.values(), ...this.labels.values()]) item.setVisible(false);
+      const actors = battle ? Object.values(battle.actors) : (state?.players || []).filter(p=>(p.scene||'home')===mode);
+      const me = actors.find(actor => actor.id === id);
+      const date=!battle&&state?.dates57?.active?.scene===mode&&actors.length===2?state.dates57.active:null;
+      const sharedSeat=!battle&&actors.length===2&&actors.every(a=>a.lifePose?.scene===mode&&a.lifePose?.until==null&&a.lifePose?.slot!=null)&&actors[0].lifePose.slot===actors[1].lifePose.slot&&['sit','eat','warm'].includes(actors[0].lifePose.kind);
+      const sharedUmbrella=!battle&&state?.atmosphere?.weather==='rain'&&actors.length===2&&actors.every(a=>a.umbrella)&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<=62&&['home','town','forest','mountain','island','park'].includes(mode);
+      this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const camera = this.cameras.main;
+      this.pairFocus=!battle&&actors.length===2&&(date||['hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion;
+      const width = camera.width / pixelRatio, height = camera.height / pixelRatio;
+      const compact = width < 760;
+      const scenicRegion = !battle && ['forest','mountain','cave'].includes(mode);
+      // Larger, player-following camera in the scenic regions; no change to simulation coordinates.
+      let zoom = scenicRegion ? (compact ? Phaser.Math.Clamp(width / 350, .95, 1.35) : Math.max(width / 1000,height / (600*pitch))) : compact ? Phaser.Math.Clamp(width / 440, .76, 1.13) :
+        mode==='interior' ? Math.min(width / 1010, height / 560) : mode==='town' ? Math.min(width / 1080, height / 600) :
+        Math.min(width / (battle ? 1080 : 1230), height / 690);
+      let focusX = (compact || scenicRegion) && me ? me.x : battle ? 500 : 600;
+      let focusY = ((compact || scenicRegion) && me ? me.y - 32 : battle ? 300 : 287) * pitch;
+      if(scenicRegion){const hw=width/zoom/2,hh=height/zoom/2;focusX=hw<500?Phaser.Math.Clamp(focusX,100+hw,1100-hw):600;focusY=hh<300*pitch?Phaser.Math.Clamp(focusY,hh,600*pitch-hh):300*pitch;}
+      // A small cinematic close-up for stationary paired actions only. The camera
+      // returns to its normal framing on cancel/scene change; no gameplay positions move.
+      this.pairZoom=switched?0:(this.pairZoom||0);
+      this.pairZoom=this.reducedMotion?0:Phaser.Math.Linear(this.pairZoom,this.pairFocus?1:0,1-Math.exp(-dt*6));
+      if(this.pairZoom>.002&&actors.length===2){const [a,b]=actors,f=this.pairZoom;zoom=Phaser.Math.Linear(zoom,Math.max(zoom,Math.min(1.65,height/270)),f);focusX=Phaser.Math.Linear(focusX,(a.x+b.x)/2,f);focusY=Phaser.Math.Linear(focusY,((a.y+b.y)/2-35)*pitch,f);}
+      // Portrait view covers the actual scene rather than leaving opaque bars around a short map.
+      // Keep authoritative coordinates unchanged. Touch layouts cover the canvas in either orientation.
+      if(tapMode||compact&&height>width){
+        const bw=this.land.displayWidth,bh=this.land.displayHeight;
+        zoom=Math.max(zoom,width/bw,height/bh);
+        const hw=width/zoom/2,hh=height/zoom/2;
+        focusX=Phaser.Math.Clamp(focusX,this.land.x-bw/2+hw,this.land.x+bw/2-hw);
+        focusY=Phaser.Math.Clamp(focusY,this.land.y-bh/2+hh,this.land.y+bh/2-hh);
+      }
+      const follow = switched ? 1 : 1 - Math.exp(-dt * 8);
+      let cx=Phaser.Math.Linear(camera.midPoint.x,focusX,follow),cy=Phaser.Math.Linear(camera.midPoint.y,focusY,follow);
+      if(tapMode||compact&&height>width){const bw=this.land.displayWidth,bh=this.land.displayHeight,hw=width/zoom/2,hh=height/zoom/2;cx=Phaser.Math.Clamp(cx,this.land.x-bw/2+hw,this.land.x+bw/2-hw);cy=Phaser.Math.Clamp(cy,this.land.y-bh/2+hh,this.land.y+bh/2-hh);}
+      camera.setZoom(zoom * pixelRatio).centerOn(cx,cy);
+
+      if (battle) this.drawBattle(battle, now, t, dt, id);
+      else if(mode==='interior')this.drawInterior(state,now,t);
+      else if(mode==='park')this.drawPark(state,now,t,id);
+      else if(mode==='town')this.drawTown(state,now,t);
+      else if(mode==='sea')this.drawSea(state,now,t);
+      else if(mode==='island')this.drawIsland(state,now,t,island);
+      else if(['forest','mountain','cave'].includes(mode))this.drawRegion(state,mode,t);
+      else this.drawHome(state, now, t, guideGarden);
+      if(!battle&&!state?.party&&state?.navigation){this.drawGates(state,mode,t);if(nav?.point&&me)this.drawNavigation(me,nav,t);}
+      if(tap?.point&&me){const [x,y]=tap.point,g=this.floor;g.lineStyle(1.5,0xe3f4d4,.8).strokeEllipse(x,y*pitch,23,10);g.fillStyle(0xe3f4d4,.32).fillEllipse(x,y*pitch,10,5);let prev=[me.x,me.y];for(const p of tap.route||[]){const d=Math.hypot(p[0]-prev[0],p[1]-prev[1]);for(let i=18;i<d;i+=24)g.fillStyle(0xe4f4d6,.56).fillCircle(prev[0]+(p[0]-prev[0])*i/d,(prev[1]+(p[1]-prev[1])*i/d)*pitch,1.8);prev=p;}if(tap.label)this.label('tap-target',tap.label,x,y*pitch-28,'#e9f9e6',11);}
+      for (const actor of actors) {
+        const profile = state.players.find(player => player.id === actor.id);
+        const own=actor.id===id;
+        // Bounded visual prediction only; authority and attacks still use the server.
+        let shown=own&&battle&&battle.phase==='playing'&&!battle.pausedAt&&actor.hp>0&&actor.dashUntil<=now ? this.predict(actor,battle,input,snapshotAge,now):actor;
+        if(own&&!battle&&!state.party&&!state.bond&&!actor.scenic&&!actor.lifePose&&!date&&mode!=='sea'&&state.navigation?.geometry?.[mode]&&!state.navigation.busy)shown=this.predictWalk(actor,state.navigation.geometry[mode],input,snapshotAge);
+        const riding=!battle&&mode==='home'&&state.bond?.mode==='ride'&&actors.length===2&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<65;
+        if(riding&&actor.id===state.bond.leader)this.sprite('wagon','life-wagon',actor.x+10,actor.y+6,62,{width:116,depth:actor.y-1});
+        if(mode==='sea'){if(actor.id===state.bond?.leader)this.sprite('boat','boat32',actor.x+11,actor.y+13,82,{width:124,depth:actor.y-1});}
+        if(mode==='park'&&state.party?.mode==='race'){this.shadow(actor.x,actor.y,64);this.sprite('kart-'+actor.id,'life-wagon',actor.x,actor.y+8,45,{width:76,depth:actor.y-1});}
+        if(mode==='park'&&state.party?.mode==='kitchen'&&state.party.held?.[String(actor.id)]){const held=state.party.held[String(actor.id)];this.sprite('held-'+actor.id,'crop32-'+held.food,actor.x+25,actor.y-18,28,{width:25,depth:actor.y+2});}
+        const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&['hand','hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,y:pose.y-12}:pose, profile, own, now, t, dt, !!battle);
+      }
+      if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,lift:Math.sin(t*7)*1.5});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
+      if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+12,'#f9db9f',12);}
+      if(!battle&&!state?.party&&state?.dates57)this.drawDates(state,mode,t,actors,date);
+      if(!battle&&!state?.party&&state?.atmosphere){this.drawAtmosphere(state,mode,t,dt);this.drawUmbrellas(actors,state,mode);}
+      else {this.land.clearTint();this.ambientShade=0;this.weatherOpacity=0;}
+      if(mode==='sea'&&me){const leader=actors.find(p=>p.id===state.bond?.leader);if(leader)this.label('boat-label','双人航行 · '+leader.name+' 掌舵',leader.x+11,leader.y*pitch-91,'#ffe5ad',12);}
+      if(!battle&&me)this.applyOcclusion(me,dt);
+      this.drawLivingWorld(state,mode,t,dt,!!battle);
+      this.pairArms.clear();
+      const social=state?.bond;
+      if(!battle&&social&&['hand','hug','dance'].includes(social.mode)&&actors.length===2&&social.scene===mode){
+        const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+        const phase=Math.max(0,now-social.started),reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.floor.fillStyle(0xf1d3a2,.13).fillEllipse(cx,cy*pitch,Math.abs(a.x-b.x)+37,Math.abs(a.y-b.y)*pitch+14);
+        this.drawPairContact(actors,a,b,social,phase);
+        const label={hand:'牵手同行',hug:phase<.88?'靠近彼此':phase>3.12?'轻轻分开':'拥抱',dance:'共舞'}[social.mode];
+        this.label('social-pair',label,cx,cy*pitch+25,'#ffe4bf',11);
+        this.label('social-names',actors.map(q=>q.name||'旅人').join(' · '),cx,cy*pitch-97,'#f3e7c7',12);
+        if(!reduce&&social.mode==='hug'){const u=(phase*.7)%1,yy=cy*pitch-86-u*13,alpha=Math.sin(Math.PI*u)*.8;this.effects.fillStyle(0xffbcae,alpha).fillCircle(cx-3,yy,4).fillCircle(cx+3,yy,4).fillTriangle(cx-7,yy+1,cx+7,yy+1,cx,yy+9);}
+        if(!reduce&&social.mode!=='hand')for(let j=0;j<5;j++){const angle=j*Math.PI*2/5+phase*.8,r=23+Math.sin(phase*2+j)*7;this.effects.fillStyle(0xffd8a0,.35+.25*Math.sin(phase*3+j)).fillCircle(cx+Math.cos(angle)*r,cy*pitch-54+Math.sin(angle)*15,1.5);}
+      }
+    }
+
+    drawPairContact(actors,a,b,social,phase){
+      // Both sleeves meet the very same screen-space contact point. Draw at the
+      // pair's depth (not the HUD layer), so foreground scenery can occlude them.
+      const g=this.pairArms,pa=this.entities.get('traveler-'+actors[0].id),pb=this.entities.get('traveler-'+actors[1].id);
+      if(!pa||!pb)return;
+      const colors=[0x578f89,0xad84a0,0xca8f60,0x84a773,0x739ec0,0xe5b07f];
+      const hug=social.mode==='hug',dance=social.mode==='dance';
+      const blend=hug?Math.max(0,Math.min(1,phase/.88,(4-phase)/.88)):1;
+      if(blend<.12)return;
+      const sign=pb.x>=pa.x?1:-1,ax=pa.x+sign*12,bx=pb.x-sign*12;
+      const ay=pa.y-(hug?35:28),by=pb.y-(hug?35:28);
+      g.setDepth(Math.max(a.y,b.y)+.5);
+      const cx=(ax+bx)/2,cy=(ay+by)/2+(dance?-9:3);
+      const sleeve=(x,y,tx,ty,color)=>{g.lineStyle(7,0x5a5149,.65*blend).lineBetween(x,y,tx,ty);g.lineStyle(5,color,blend).lineBetween(x,y,tx,ty);g.fillStyle(0xe9b997,blend).fillCircle(tx,ty,3.4);};
+      if(hug){sleeve(ax,ay,cx+sign*7,cy,colors[actors[0].look%6]??colors[0]);sleeve(bx,by,cx-sign*7,cy+5,colors[actors[1].look%6]??colors[1]);}
+      else{sleeve(ax,ay,cx,cy,colors[actors[0].look%6]??colors[0]);sleeve(bx,by,cx,cy,colors[actors[1].look%6]??colors[1]);g.fillStyle(0xf2c7a3,1).fillCircle(cx,cy,3.2);}
+    }
+
+    drawGroundDetail(mode){
+      // Static, walkable ground accents, independent from hitboxes and navigation.
+      const g=this.groundDetail;g.clear();
+      if(!['home','town','forest','mountain'].includes(mode))return;
+      const beds={home:[[310,250],[410,242],[806,243],[898,245],[285,397],[550,452],[925,300],[374,463],[487,429]],town:[[300,250],[405,244],[605,243],[705,249],[815,258],[934,370],[315,464]],forest:[[420,259],[462,260],[663,407],[705,401],[775,231],[815,228]],mountain:[[403,257],[448,255],[628,410],[684,410],[775,210]]}[mode];
+      for(const [i,[x,y]] of beds.entries()){
+        const py=y*pitch;g.fillStyle(0x395a4a,.08).fillEllipse(x+5,py+4,67,26);g.fillStyle(0x61784d,.16).fillEllipse(x,py,55,22);g.lineStyle(1,0xe9ddb0,.22).lineBetween(x-21,py-6,x+15,py-8);
+        for(let j=0;j<15;j++){
+          const px=x+Math.sin(i*17+j*2.7)*26, yy=py+Math.cos(i*11+j*1.9)*10;
+          g.lineStyle(1, j%3===0?0xc1bd80:0x668650,.55).lineBetween(px,yy,px+Math.sin(j)*4,yy-3-j%4);
+          if(j%5===0)g.fillStyle(j%2?0xf1e0aa:0xddb08c,.8).fillCircle(px,yy-4,1.7);
+        }
+      }
+    }
+    applyOcclusion(me,dt){
+      // Only existing solid scenery fades, never interaction markers or combat telegraphs.
+      const v=this.motion.get('traveler-'+me.id)||me;
+      for(const [key,sprite] of this.entities){
+        if(!sprite.visible||!(/^(cottage|lodge|grove(?:-.*)?|region-obs-\d+|forge|market|inn|interior-\d+)$/.test(key)))continue;
+        if(sprite.texture.key==='rc1-rug')continue;
+        const b=sprite.getBounds(),feet=v.y*pitch;
+        const overlap=v.y<sprite.depth&&v.x>b.left-12&&v.x<b.right+12&&feet>b.top+8&&feet-46<b.bottom;
+        const target=overlap?.36:1,prev=this.occlusion.get(key)??1;
+        const alpha=this.reducedMotion?target:prev+(target-prev)*(1-Math.exp(-dt*12));
+        this.occlusion.set(key,alpha);sprite.setAlpha(alpha);
+      }
+    }
+
+    drawAtmosphere(state,mode,t,dt){
+      const a=state.atmosphere,layer=this.atmosphereLayer,indoor=mode==='interior'||mode==='cave',reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // Smooth blend, shared phase and weather come from server time.
+      
+      const hour=a.hour, night=hour<5||hour>=20?1:hour<8?(8-hour)/3:hour>=17?(hour-17)/3:0;
+      const shade=indoor?.04:.42*night;
+      this.ambientShade+=(shade-this.ambientShade)*(1-Math.exp(-dt*1.8));
+      const view=this.cameras.main.worldView, x=view.x-30,y=view.y-30,w=view.width+60,h=view.height+60;
+      layer.fillStyle(0x162a51,this.ambientShade).fillRect(x,y,w,h);
+      const warmth=indoor?0:Math.max(0,1-Math.abs(hour-18.5)/2.5)*.15+Math.max(0,1-Math.abs(hour-6.5)/2.5)*.06;
+      if(warmth)layer.fillStyle(0xe39a55,warmth).fillRect(x,y,w,h);
+      if(!indoor&&night>.25){
+        const lamps=mode==='town'?[[350,220],[650,220],[870,235]]:mode==='home'?[[360,230],[850,225]]:[];
+        for(const [lx,ly] of lamps){
+          const flicker=reduce?1:.96+.04*Math.sin(t*2+lx*.02);
+          this.warmPool(lx,ly+12,68,night*.85*flicker);
+          for(let j=5;j>0;j--)layer.fillStyle(0xffcd74,.018*night*flicker).fillEllipse(lx,ly*pitch-32,j*24,j*17);
+        }
+        if(!reduce)for(let i=0;i<22;i++){const px=230+(i*137%730)+Math.sin(t*.6+i)*16,py=160+(i*83%230)+Math.cos(t*.9+i)*10;layer.fillStyle(0xffe3a0,.25+.55*Math.pow(Math.sin(t*1.1+i),2)).fillCircle(px,py,1.7);}
+      }
+      // Foliage animation is handled after the actual RC4/RC5 textures have been placed.
+      const target=indoor||a.weather==='clear'?0:1;this.weatherOpacity+=(target-this.weatherOpacity)*(1-Math.exp(-dt*1.6));
+      if(!indoor&&a.weather==='rain'&&!reduce){layer.lineStyle(1,0xcce9f3,.36*this.weatherOpacity);for(let i=0;i<85;i++){const px=x+((i*113+t*55)%w),py=y+((i*71+t*270)%h);layer.lineBetween(px,py,px-6,py+15);}}
+      if(!indoor&&a.weather==='mist'){for(let i=0;i<7;i++){const px=x+w*(i/6)+Math.sin(t*.12+i)*70;layer.fillStyle(0xc8d8d5,.035*this.weatherOpacity).fillEllipse(px,y+h*(.35+i%3*.2),w*.55,90);}}
+      if(!indoor&&a.weather==='clear'&&!reduce&&a.phase!=='night'){
+        if(['sea','home','island'].includes(mode)){layer.lineStyle(1,0xe0f4ed,.45);for(let i=0;i<4;i++){const px=250+((t*25+i*180)%710),py=100+i*28+Math.sin(t*2+i)*3;layer.lineBetween(px-7,py,px,py-3).lineBetween(px,py-3,px+7,py);}}
+        if(['forest','mountain','home','town'].includes(mode))for(let i=0;i<12;i++){const px=220+(i*173+t*13)%760,py=140+(i*91+t*7)%230;layer.fillStyle(0xf2e7b1,.45).fillEllipse(px,py,3,2);}
+      }
+      if(mode==='interior'){for(const f of state.world.interior||[]){if(!['lamp','hearth'].includes(f.item)||!interiorSlots[f.slot])continue;const [lx,ly]=furniturePos(f);this.warmPool(lx,ly,48,(f.item==='hearth'?.7:.45)*(reduce?1:.96+.04*Math.sin(t*2+lx)));}}
+      const eco=a.ecology;
+      for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
+      for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen)this.landmark('eco-wild-'+v.id,v.name,x,y,'observe',{size:25,dx:15,lift:31,badge:true});}
+      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:directionFrame(v.direction,n.moving&&v.moving&&!reduce,v.stride)});this.landmark('npc-'+n.id,n.name+(n.routineLabel?' · '+n.routineLabel:''),n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});}
+      const pet=a.pet;if(pet?.scene===mode){const v=this.smoothed('ambient-pet',pet,dt);const growth=state.world.life?.pet_affection||0,scale=growth>=30?1.12:growth>=10?1:growth>=3?.92:.84;this.shadow(v.x,v.y,27);this.sprite('ambient-pet','v54-pet-'+(state.world.exploration?.pet_species||'cat')+(pet.mode==='rest'?'-sleep':''),v.x,v.y,36*scale,{width:44*scale,flip:v.flip,lift:!reduce&&pet.mode==='play'?Math.abs(Math.sin(t*5))*4:0,stretch:pet.mode==='rest'?.85:1});if(pet.mode==='play'){const tx=v.x+26,ty=v.y*pitch-3;this.effects.fillStyle(0x608d7b,.25).fillEllipse(tx,ty+3,12,5);this.effects.fillStyle(0xc7a789,1).fillCircle(tx,ty,5);this.effects.lineStyle(1,0xf8ead3,1).lineBetween(tx-4,ty-2,tx+4,ty+2);}this.label('ambient-pet',`${state.world.life?.pet_name||'小橘'} · ${ {rest:'休息',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
+      const spot=a.scenic?.[mode];if(spot){const {x,y,name}=spot;if(mode==='forest'){this.sprite('scenic-fire','campfire39',x,y+5,44,{width:50,depth:y-4});const glow=reduce ? .58 : .58+.09*Math.sin(t*3);this.warmPool(x,y,57,glow+night*.35);if(!reduce)for(let j=0;j<5;j++){const a=(t*.7+j*.21)%1;layer.fillStyle(0xffd697,(1-a)*.75).fillCircle(x+Math.sin(t*2+j)*7,y*pitch-22-a*22,1.2);}}else{this.sprite('scenic-bench','bench',x,y,32,{width:76,depth:y-5});}if(!state.dates57?.active||state.dates57.active.scene!==mode||Math.hypot(state.dates57.active.point[0]-x,state.dates57.active.point[1]-y)>80)this.landmark('scenic',name,x,y,'seat',{size:41,dx:31,sign:true});}
+    }
+
+    drawDates(state,mode,t,actors,date){
+      for(const spot of state.dates57.spots||[]){if(spot.scene!==mode||!spot.unlocked)continue;const [x,y]=spot.point;this.floor.lineStyle(1.5,0xf3d5a4,.65).strokeEllipse(x,y*pitch,84,27);if(!date||date.key!==spot.id)this.label('date-spot-'+spot.id,'♡ '+spot.name,x,y*pitch+23,'#fce6bb',12);}
+      if(!date)return;const spot=state.dates57.spots.find(s=>s.id===date.key);if(!spot)return;const [x,y]=date.point,g=this.floor,e=this.effects,cy=y*pitch;
+      if(date.key==='picnic'){g.fillStyle(0xc99898,.95).fillRoundedRect(x-53,cy-24,106,49,7);g.lineStyle(1,0xf7e4c8,.8);for(let j=-40;j<=40;j+=13)g.lineBetween(x+j,cy-22,x+j,cy+22);for(let j=-17;j<=17;j+=11)g.lineBetween(x-50,cy+j,x+50,cy+j);g.fillStyle(0xf7e2c2,1).fillEllipse(x,cy+13,22,10);g.fillStyle(0xd7ad76,1).fillEllipse(x,cy+12,12,6);}
+      if(date.key==='garden'){const ripe=Object.values(state.world.home44?.flowers||{}).filter(f=>f.ready<=state.now);if(ripe.length&&!this.reducedMotion)for(let j=0;j<5;j++){const a=(t*.24+j*.2)%1;e.fillStyle(0xf1b5c0,(1-a)*.7).fillEllipse(x-45+j*20+Math.sin(t+j)*7,cy-60+a*80,5,3);}}
+      if(date.key==='fishing'){for(const a of actors){const q=this.motion.get('traveler-'+a.id)||a,px=q.x,py=q.y*pitch;const sign=a.id===0?-1:1;const tx=px+sign*29,ty=py-38;e.lineStyle(3,0xa9855d,1).lineBetween(px+sign*8,py-22,tx,ty);e.lineStyle(1,0xf2e7c8,.85).lineBetween(tx,ty,tx+sign*20,py+27);e.fillStyle(0xe4a7a0,1).fillCircle(tx+sign*20,py+27,3);e.lineStyle(1,0xd4e8d9,.5).strokeEllipse(tx+sign*20,py+29,16+(!this.reducedMotion?Math.sin(t*3)*4:0),6);}}
+      if(date.key==='sunset'){this.warmPool(x,y,65,.7);for(let j of [-53,53]){e.fillStyle(0xcfb58b,1).fillRoundedRect(x+j-4,cy-14,8,12,3);e.fillStyle(0xffd79f,.95).fillCircle(x+j,cy-16,3);}}
+      if(date.key==='stars'&&state.atmosphere?.phase==='night'&&state.atmosphere?.weather==='clear'){for(let j=0;j<7;j++){const sx=x-92+j*31,sy=cy-96+(j*17%42);e.fillStyle(0xffedbf,this.reducedMotion?.8:.45+.5*Math.pow(Math.sin(t*1.5+j),2)).fillCircle(sx,sy,2);e.lineStyle(1,0xffedbf,.6).lineBetween(sx-5,sy,sx+5,sy).lineBetween(sx,sy-5,sx,sy+5);}}
+      this.label('date-active',spot.action+(date.moment?' · '+date.moment:''),x,cy+34,'#ffe6b6',12);
+    }
+
+    warmPool(x,y,r,strength){
+      const g=this.lightLayer;for(let j=9;j>=1;j--)g.fillStyle(j>5?0xf6bf79:0xffd18d,.018*strength*(10-j)/3).fillEllipse(x,y*pitch,r*j/4,r*j/8);
+    }
+
+    drawLivingWorld(state,mode,t,dt,battle){
+      const g=this.lifeLayer,reduce=this.reducedMotion,weather=state?.atmosphere?.weather||'clear';
+      // Bounded purely cosmetic particles. All hitboxes and interaction anchors stay unchanged.
+      if(reduce){this.traces=[];this.steps.clear();return;}
+      this.traces=this.traces.filter(p=>t-p.at<.65);
+      for(const p of this.traces){const a=1-(t-p.at)/.65;g.fillStyle(0xdee5c2,.26*a).fillEllipse(p.x+p.side*4,p.y*pitch+2,6,3);}
+      if(battle)return;
+      for(const sprite of this.entities.values()){
+        if(!sprite.visible)continue;
+        if(sprite.texture.key==='rc4-grove')sprite.setAngle(Math.sin(t*1.35+sprite.x*.037)*(weather==='rain'?1.55:.9));
+        if(['rc5-bloom','rc5-sprout','crop32-herb','crop32-wheat','crop32-tomato'].includes(sprite.texture.key))sprite.setAngle(Math.sin(t*2.1+sprite.x*.04)*2.3);
+      }
+      const patches={home:[[310,250],[410,242],[806,243],[898,245],[285,397],[550,452],[925,300],[374,463],[487,429]],town:[[300,250],[405,244],[605,243],[705,249],[815,258],[934,370],[315,464]],forest:[[420,259],[462,260],[663,407],[705,401],[775,231],[815,228]],mountain:[[403,257],[448,255],[628,410],[684,410],[775,210]]}[mode]||[];
+      for(const [i,[x,y]] of patches.entries())for(let j=0;j<5;j++){
+        const px=x+Math.sin(i*19+j*2.7)*22,py=y*pitch+Math.cos(i*13+j*2.2)*8;
+        const sway=Math.sin(t*2.2+i+j*.7)*(weather==='rain'?3.5:2);
+        g.lineStyle(1.1,0x71945e,.68).lineBetween(px,py,px+sway,py-6-j%3);
+        if(j%3===0)g.fillStyle(0xf2d8a7,.75).fillCircle(px+sway,py-6-j%3,1.8);
+      }
+      if(weather==='clear'&&state?.atmosphere?.phase!=='night'){
+        for(const [i,[x,y]] of patches.slice(0,5).entries()){
+          const px=x+Math.sin(t*.48+i*2)*23,py=y*pitch-17+Math.cos(t*.72+i)*9;
+          const wing=1+Math.abs(Math.sin(t*12+i))*3.2;
+          this.effects.fillStyle(i%2?0xf4d7a0:0xf2e8c9,.72).fillEllipse(px-wing*.7,py,wing*1.5,3.5).fillEllipse(px+wing*.7,py,wing*1.5,3.5);
+        }
+      }
+      if(mode==='sea')for(let i=0;i<15;i++){
+        const x=140+(i*127+t*9)%920,y=(100+i*47%460)*pitch;
+        if([[540,265,112],[830,340,94]].some(([cx,cy,r])=>Math.hypot(x-cx,y/pitch-cy)<r))continue;
+        const a=.12+.09*Math.sin(t*1.8+i);g.lineStyle(1.1,0xd0eee6,a).lineBetween(x-13,y,x+13,y-1);
+      }
+    }
+
+    predictWalk(a,g,input,age){
+      if(!input||age>.2||Math.hypot(...input)<.05)return a;
+      const lead=Math.min(.075,.025+age)*210;let x=a.x,y=a.y;
+      for(let i=0;i<5;i++){const nx=x+input[0]*lead/5,ny=y+input[1]*lead/5;if(segmentClear(g,[x,y],[nx,y]))x=nx;if(segmentClear(g,[x,y],[x,ny]))y=ny;}
+      return {...a,x,y};
+    }
+    predict(a,battle,input,age,now){
+      if(!input||age>.25)return a;
+      const speed={vanguard:190,ranger:205,arcanist:190,support:195}[a.role]||190;
+      const lead=Math.min(.10,.035+age)*speed*(a.buffs?.haste>now?1.25:1);
+      let x=a.x,y=a.y;const valid=(x,y)=>x>=65&&x<=935&&y>=85&&y<=555&&!(battle.obstacles||[]).some(o=>Math.hypot(x-o.x,y-o.y)<o.radius+16);
+      for(let i=0;i<5;i++){const nx=x+input[0]*lead/5,ny=y+input[1]*lead/5;if(valid(nx,y))x=nx;if(valid(x,ny))y=ny;}
+      return {...a,x,y};
+    }
+
+    drawPark(state,now,t,id){
+      const g=state?.party;
+      if(!g){this.landmark('lobby','欢乐广场 · 双人集合',600,365,'park',{size:82,sign:true});if(!state.navigation)this.landmark('exit','返回海岸',245,505,'home',{size:52,sign:true});for(const [i,[x,y]] of [[320,270],[850,275],[345,420],[865,420]].entries()){this.sprite('park-tree'+i,'grove',x,y,105);this.shadow(x,y,78);}return;}
+      if(g.mode==='kitchen'){
+        for(const [key,x,y,name,asset] of [['tomato',285,245,'番茄','crop32-tomato'],['wheat',430,245,'小麦','crop32-wheat'],['cut',585,245,'切菜台','life-table'],['stove',750,245,'炉灶','life-hearth'],['serve',900,245,'上菜','life-table'],['counter',600,405,'交接台','life-table']]){this.sprite('station-'+key,asset,x,y,key==='counter'?46:50,{width:60});this.landmark('station-'+key,name,x,y,key==='tomato'||key==='wheat'?'plant':'kitchen',{size:33,dx:30,sign:true});}
+        if(g.counter)this.sprite('counter-food','crop32-'+g.counter.food,600,390,35,{depth:406});
+      }else if(g.mode==='race'){
+        const cp=[[850,190],[950,350],[850,505],[350,505],[250,350],[350,190]],c=g.cars[String(id)];for(const [i,[x,y]] of cp.entries()){this.ring(x,y,45,i===c?.checkpoint?0xffdf85:0x93b2ad,i===c?.checkpoint ? .95 : .32,3);this.label('cp-'+i,String(i+1),x,y*pitch-24,i===c?.checkpoint?'#ffe19e':'#b4c9c4');}for(const [i,item] of (g.pickups||[]).entries())if(now>=item.ready){this.ring(item.x,item.y,22,0xffd48a,.9);this.label('pickup-'+i,'加速补给',item.x,item.y*pitch-16,'#ffe0a4');}
+      }else if(g.mode==='arena'){
+        for(const [i,gem] of g.gems.entries()){const x=gem.x,y=gem.y*pitch+Math.sin(t*5+i)*4;this.effects.fillStyle(0x74e0e4,.2).fillCircle(x,y,15);this.effects.fillStyle(0x9df4f2,1).fillTriangle(x,y-11,x-8,y,x+8,y).fillTriangle(x-8,y,x+8,y,x,y+11);}
+        for(const h of g.hazards){this.ring(h.x,h.y,78,0xff8866,.9,4);this.floor.fillStyle(0xe75a44,.25).fillEllipse(h.x,h.y*pitch,156,156*pitch);this.label('bomb-'+h.at,'爆炸预警',h.x,h.y*pitch-15,'#ffd3a4');}
+      }else if(g.mode==='puzzle'){
+        for(const [i,x] of [360,840].entries()){const pressed=state.players.some(p=>Math.hypot(p.x-x,p.y-300)<=45);this.ring(x,300,44,pressed?0x9cf7bd:0xf1ce89,.9,4);this.label('plate-'+i,pressed?'已激活':'踏板 '+(i+1),x,300*pitch+28);}
+        this.sprite('crate','cache32',g.crate.x,g.crate.y,55);this.label('crate',g.open?'共同搬运':'机关锁定',g.crate.x,g.crate.y*pitch-57,'#ffe1ae');this.ring(600,490,42,0xa5e6b3,.9,3);this.label('goal','运送终点',600,490*pitch+26);
+      }
+    }
+    drawInterior(state,now,t){
+      const w=state.world;
+      for(let i=0;i<interiorSlots.length;i++){
+        const f=(w.interior||[]).find(v=>v.slot===i);
+        const [x,y]=f?furniturePos(f):interiorSlots[i];
+        if(f&&this.textures.exists('life-'+f.item)){if(f.item!=='rug')this.shadow(x,y,70);const asset=({sofa:'rc1-sofa',bookshelf:'rc1-bookshelf',bed:'rc1-bed',table:'rc1-table',hearth:'rc1-hearth',lamp:'rc1-lamp',rug:'rc1-rug',plant:'rc1-plant'})[f.item]||'life-'+f.item;this.sprite('interior-'+i,asset,x,y,f.item==='rug'?60:f.item==='sofa'?100:85,{width:f.item==='rug'?100:f.item==='sofa'?108:82,depth:f.item==='rug'?-800:y});}
+        else if(!(w.interior||[]).some(v=>v.pos)&&this.viewer&&Math.hypot(this.viewer.x-x,this.viewer.y-y)<65){this.floor.lineStyle(1,0xe3dfc8,.24).strokeRoundedRect(x-30,y*pitch-12,60,24,7);this.label('slot-'+i,String(i+1),x,y*pitch,'#e3dfc8',10);}
+      }
+      if(state.homecoming?.gift){this.sprite('v56-surprise','v56-envelope',650,505,32,{width:46,depth:506});this.label('v56-surprise','给你的心意',650,505*pitch-44,'#f8e6be',11);}
+      const bouquet=w.garden55?.display;if(bouquet&&this.textures.exists('v55-vase-'+bouquet)){const table=(w.interior||[]).find(v=>v.item==='table');const [x,y]=table?furniturePos(table):[805,240];this.sprite('v55-bouquet','v55-vase-'+bouquet,x,y,35,{width:34,depth:y+2,lift:table?35:30});}
+      const shelf=(w.interior||[]).find(v=>v.item==='bookshelf');const exhibit=w.home44?.display;if(shelf&&exhibit){const [x,y]=furniturePos(shelf);this.sprite('home44-exhibit',exhibit==='cave'?'crystal':exhibit==='fish'?'pond':'boat32',x,y,25,{width:30,depth:y+1,lift:45});this.label('home44-exhibit',({island:'远航纪念',fish:'海钓纪念',cave:'萤石纪念'})[exhibit],x,y*pitch-90,'#ffe1a4',11);}
+      const owner=state.players.find(p=>p.id===w.exploration?.pet_follow);if(!state.atmosphere&&(!owner||owner.scene==='sea'))this.sprite('cat','v54-pet-'+(w.exploration?.pet_species||'cat'),480,475,42,{width:48});this.label('cat',owner?'宠物休息点':w.life?.pet_name||'小橘',480,475*pitch-40,'#ffe0ab',12);
+      if(!state.navigation){this.landmark('exit','回到海岸',600,505,'home',{size:52,sign:true});}
+      this.landmark('kitchen','厨房',805,240,'kitchen',{size:65,sign:true});this.sprite('pet-nest','v54-nest-'+(w.exploration?.pet54?.nest||'mint'),480,475,29,{width:67,depth:474});this.landmark('pet','宠物小窝',480,475,'seat',{size:28,dx:38,badge:true});
+    }
+    drawTown(state,now,t){
+      const td=state?.world?.town||{};const e=state?.exploration?.event;if(e){this.landmark('event',e.name,760,395,'flag',{size:45,sign:true});if(e.key==='merchant'){this.sprite('event-merchant',dailyOutfit('mystic-alt'),760,395,72);this.label('event',e.name,760,395*pitch-80,'#ffe0a5',12);}else for(let i=0;i<6;i++){const a=i*1.047+t*.5;const x=760+Math.cos(a)*30,y=395*pitch+Math.sin(a)*18;if(e.key==='meteor'){this.effects.lineStyle(2,0xd9e8ff,.7).lineBetween(x-14,y-20,x,y);this.effects.fillStyle(0xe1f0ff,.9).fillCircle(x,y,2);}else{this.effects.fillStyle(0xffce80,.22).fillCircle(x,y,8);this.effects.fillStyle(0xffc077,.85).fillRoundedRect(x-3,y-5,6,10,2);}}}for(const [key,x,y,asset,label] of [['forge',350,220,'lodge','铁匠工坊'],['market',650,220,'cottage','海滨集市'],['inn',870,235,'lodge','海风驿站']]){this.shadow(x,y,115);this.sprite(key,asset,x,y,143);}
+      for(const [key,x,y,label] of [['forge-npc',350,300,'锻造'],['market-npc',650,300,'交易'],['dock',870,460,'双人出海'],['exit',240,505,'回家']]){if(key==='exit'&&state.navigation)continue;this.landmark(key,label,x,y,({'forge-npc':'forge','market-npc':'market',dock:'dock',exit:'home'})[key],{size:key==='dock'?79:58,sign:true});if(key.endsWith('npc')&&!state.atmosphere)this.sprite(key,dailyOutfit('warden-alt'),x+32,y,67);}
+      for(let i=0;i<6;i++){const x=420+i%3*120,y=400+Math.floor(i/3)*70,f=td.plots?.[i];if(f){const ripe=f.ready<=now;for(let j=0;j<3;j++)this.sprite(`crop-${i}-${j}`,ripe?'crop32-'+f.crop:'sprout',x+(j-1)*23,y-3,ripe?34:23,{width:ripe?26:19});this.landmark('plot-'+i,`${{herb:'香草',tomato:'番茄',wheat:'小麦'}[f.crop]} · ${ripe?'成熟':Math.ceil(f.ready-now)+'秒'}`,x,y,'plant',{size:27,dx:37,badge:true,muted:!ripe});}else this.landmark('plot-'+i,`${i+1}号田 · 空地`,x,y,'plant',{size:29,dx:34,badge:true});}
+    }
+    drawIsland(state,now,t,kind){const v=state.exploration?.voyage||{},obs={fern:[[440,240,40],[690,345,46]],amber:[[520,245,45],[690,410,44]],moon:[[475,245,45],[760,370,42]]}[kind];for(const [i,[x,y,r]] of obs.entries()){this.shadow(x,y,r*2);this.sprite('grove-'+i,'grove',x,y,110,{width:r*2.3});}this.landmark('island-exit','共同登船',290,480,'dock',{size:65,sign:true});if(!v.herbs)this.sprite('island-herb','crop32-herb',465,365,54);this.landmark('island-herb',v.herbs?'已采集':'海岛香草',465,365,'plant',{size:35,dx:22,muted:v.herbs});const ready=!v.collected&&!(state.world.exploration?.islands?.[kind]?.cache_at>now);if(ready)this.sprite('island-chest','cache32',820,260,57);this.landmark('island-chest',ready?'遗迹宝箱 · 双人':'宝箱已取走',820,260,'cache',{size:42,dx:31,muted:!ready,sign:true});}
+    drawSea(state,now,t){for(const [i,[x,y]] of [[540,395],[830,445]].entries()){this.landmark('landing-'+i,(({fern:'蕨语岛',amber:'琥珀湾',moon:'月影礁'})[state.exploration?.voyage?.destinations?.[i]]||'岛屿')+' · 登陆',x,y,'dock',{size:61,sign:true});}this.landmark('fishing','双人海钓',710,450,'fish',{size:53,sign:true});for(const [slot,f] of Object.entries(state.exploration?.fishing||{})){const p=state.players.find(q=>String(q.id)===slot);if(p&&p.scene==='sea'&&now<f.expires){const x=p.x+38,y=p.y+32;this.effects.lineStyle(1,0xe0e3cc,.8).lineBetween(p.x,p.y*pitch-34,x,y*pitch);this.effects.fillStyle(now>=f.bite?0xffce7d:0xffffff,.95).fillCircle(x,y*pitch+Math.sin(t*7)*2,4);}}const td=state?.world?.town||{};this.landmark('port','港口 · 返航',260,475,'dock',{size:65,sign:true});if(!(td.cache_at>now)){this.sprite('cache','cache32',735,175,39,{width:35});this.landmark('cache','漂流宝箱',735,175,'cache',{size:38,dx:25,sign:true});}else this.landmark('cache','宝箱已取走',735,175,'cache',{size:31,muted:true,sign:true});}
+    drawRegion(state,mode,t){
+      for(const [i,[x,y,r]] of (state.navigation?.obstacles?.[mode]||[]).entries()){this.shadow(x,y,r*2);this.sprite('region-obs-'+i,mode==='forest'?'grove':'pillar',x,y,mode==='forest'?130:105,{width:r*2.2});}
+      if(mode!=='cave'){this.sprite('survey-stone','waystone',600,300,78);this.landmark('survey-stone','调查路标',600,300,'trail',{size:40,dx:34,sign:true});}
+      for(const q of state.secrets?.points||[]){if(q.scene!==mode)continue;const [x,y]=q.point;
+        if(q.id==='falls'){this.floor.fillStyle(0x73b7c1,.55).fillEllipse(x,y*pitch,82,36);for(let i=0;i<8;i++){const u=(t*.65+i/8)%1;this.effects.fillStyle(0xd2f0ed,.7*(1-u)).fillEllipse(x-25+i*7,y*pitch-52+u*58,3,15);} }
+        else if(q.id==='clue')this.sprite('secret-clue','grove',x,y,100,{width:70});else if(!q.found)this.sprite('secret-cache','cache32',x,y,62);
+        this.landmark('secret-'+q.id,q.name+(q.found?' · 已发现':q.id==='cache'?' · 双人':''),x,y,q.id==='cache'?'cache':'observe',{size:33,dx:32,muted:q.found,sign:true});
+      }
+      const event=state.secrets?.event;if(event?.scene===mode&&!event.claimed){const [x,y]=event.point;this.landmark('secret-event',event.name,x,y,'flag',{size:50,sign:true});}
+
+    }
+    drawGates(state,mode,t){for(const e of state.navigation.edges||[]){if(e.from!==mode||e.kind!=='walk')continue;const [x,y]=e.point;this.landmark('gate-'+e.to,state.navigation.names[e.to]+(e.locked?' · 未解锁':''),x,y,this.gateKind(e.to),{size:e.to==='cave'?82:e.to==='park'?75:56,dx:e.to==='interior'?36:0,muted:e.locked,sign:true});}}
+    drawNavigation(me,nav,t){
+      const path=nav.route||[ [me.x,me.y], nav.point ];let total=0;
+      if(!nav.unrouted)for(let j=1;j<path.length;j++){const [ax,ay]=path[j-1],[bx,by]=path[j],len=Math.hypot(bx-ax,by-ay);if(len<1)continue;
+        for(let i=24-((total-t*22)%24+24)%24;i<len&&total+i<320;i+=24){if(total+i<18)continue;const x=ax+(bx-ax)*i/len,y=(ay+(by-ay)*i/len)*pitch,ux=(bx-ax)/len,uy=(by-ay)/len*pitch;this.floor.lineStyle(2,0xd8f1c9,.72).lineBetween(x-ux*5-uy*4,y-uy*5+ux*4,x,y).lineBetween(x,y,x-ux*5+uy*4,y-uy*5-ux*4);}total+=len;if(total>320)break;}
+      const [x,y]=nav.point;this.landmark('nav',nav.label||'目的地',x,y,'flag',{size:34,dx:25,focus:false,sign:true});
+    }
+    drawHome(state, now, t, guideGarden) {
+      const world = state?.world;
+      const h=world?.home44||{},tree=h.tree||{contributors:[],planted_at:null};
+      const tx=570,ty=200;const planted=tree.planted_at!=null,progress=planted?Math.max(0,Math.min(1,(now-tree.planted_at+60*(tree.watered_by?.length||0))/600)):0;
+      this.shadow(tx,ty,planted?32+progress*48:22);this.sprite('home44-tree',planted?(progress<.18?'sprout':'grove'):'empty-plot',tx,ty,planted?23+progress*96:18,{width:planted?25+progress*68:32});this.landmark('memory-tree',planted?(progress>=1?'共同纪念树':'纪念树生长中'):`共同纪念树 · ${tree.contributors.length}/2`,tx,ty,'plant',{size:34,dx:32,sign:true});
+      for(let i=0;i<3;i++){const x=530+i*40,y=270,f=h.flowers?.[i],ripe=f&&f.ready<=now;this.sprite('home44-bed-'+i,f?(ripe&&this.textures.exists('v55-flower-'+f.kind)?'v55-flower-'+f.kind:ripe?'bloom':'sprout'):'empty-plot',x,y,ripe?28:18,{width:33,depth:-640});if(this.interaction?.key==='garden44'&&this.interaction?.point?.[0]===x&&this.interaction?.point?.[1]===y)this.landmark('memory-bed-'+i,'共同纪念花园',x,y,'plant',{size:29,dx:19,badge:true});}
+
+      if(!state?.navigation){this.landmark('party-entry','欢乐游乐园',850,200,'park',{size:75,sign:true});this.landmark('town-entry','海滨小镇',910,335,'town',{size:56,sign:true});}
+      this.shadow(360, 230, 133);
+      this.shadow(850, 225, 108);
+      this.sprite('cottage', 'cottage', 360, 230, 171 + (world?.decor || 0) * 4);
+      this.sprite('lodge', 'lodge', 850, 225, 140);
+      this.sprite('merchant',dailyOutfit('warden-alt'),780,260,70);this.landmark('home-merchant','海滨商人',780,260,'market',{size:48,dx:-34,sign:true});
+      const [gx, gy] = spots.garden;
+      if (guideGarden) this.landmark('garden-guide','共育花圃',gx,gy,'flag',{size:38,dx:-53,sign:true,focus:false});
+      for (let index = 0; index < 6; index++) {
+        const x = gx + (index % 3 - 1) * 36, y = gy + Math.floor(index / 3) * 30 - 8;
+        const planted = world?.plants[index];
+        const art = planted ? (planted <= now ? 'bloom' : 'sprout') : 'empty-plot';
+        this.sprite(`plot-${index}`, art, x, y, planted ? 23 : 18, {width:32, depth:-650});
+      }
+      for (const [index, piece] of (world?.furniture || []).entries()) {
+        if (furniture.includes(piece.item)) this.sprite(`furniture-${index}`, piece.item, piece.x, piece.y, 38);
+      }
+      const [bx, by] = spots.bridge;
+      this.sprite('bridge', world?.bridge ? 'bridge-fixed' : 'bridge-broken', bx, by + 50, 73, {width:100, depth:-640});
+      const [fx, fy] = spots.fish;
+      this.sprite('pond', 'pond', fx + 52, fy + 57, 90, {width:164, depth:-641});
+      // Compatibility renderer: subtle animated glints inside the existing painted pond.
+      if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const px=fx+65,py=(fy+57)*pitch-43,g=this.waterSurface;
+        for(let i=0;i<3;i++){const phase=(t*.30+i/3)%1;g.lineStyle(.7,0xc1eddd,.28*Math.sin(phase*Math.PI));g.strokeEllipse(px,py,7+phase*41,3+phase*19,32);}
+        for(let i=0;i<4;i++){const u=t*.7+i*1.7,x=px-18+i*10+Math.sin(u)*3,y=py+Math.cos(u*1.3)*7;g.lineStyle(.8,0xcde7d1,.12+.10*Math.sin(u));g.lineBetween(x-3,y,x+3,y-.6);}
+      }
+      for (const [key, [x, y, name]] of Object.entries(spots)) {
+        if(key==='home'&&state?.navigation)continue;
+        this.landmark('spot-'+key,name,x,y,({home:'home',garden:'plant',fish:'fish',bridge:'trail'})[key],{size:key==='fish'?60:45,dx:key==='garden'?-43:key==='bridge'?-33:0,sign:true});
+      }
+      this.sprite('grove', 'grove', 544, 437, 74);
+      this.sprite('grove-west', 'grove', 244, 395, 88);
+      this.sprite('grove-east', 'grove', 937, 277, 104);
+      for (const [key, [x, y, label]] of Object.entries(regions)) {
+        if (!world?.unlocked?.includes(key)||key==='forest'&&state?.navigation) continue;
+        this.landmark('region-'+key,label,x,y,key==='coast'?'flag':'trail',{size:42,sign:true});
+      }
+      if (world) {
+        const step = world.trail?.step || 0;
+        const [x, y] = trailPoints[step];
+        this.landmark('trail',`路标 ${step + 1}`,x,y,'flag',{size:41,dx:21,focus:false,sign:true});
+      }
+    }
+
+    drawUmbrellas(actors,state,mode){
+      if(state.atmosphere?.weather!=='rain'||!['home','town','forest','mountain','island','park'].includes(mode))return;
+      const wearers=actors.filter(a=>a.umbrella);if(!wearers.length)return;
+      const pts=wearers.map(a=>this.motion.get('traveler-'+a.id)||a),shared=pts.length===2&&Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)<=62;
+      const groups=shared?[{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2,w:114}]:pts.map(p=>({...p,w:76}));
+      for(const p of groups){const g=this.effects,x=p.x,y=p.y*pitch-92,w=p.w;g.lineStyle(3,0x82755d,.95).lineBetween(x,y+2,x,y+46);g.fillStyle(0x526d68,.22).fillEllipse(x,y+3,w+6,27);g.fillStyle(0x759f92,1).fillEllipse(x,y-4,w,34);g.fillStyle(0xbcd5b2,1).fillEllipse(x,y-9,w*.72,24);g.lineStyle(1.4,0xe1e7c6,.85).lineBetween(x,y-20,x-w*.25,y+7).lineBetween(x,y-20,x+w*.25,y+7);g.lineStyle(1.5,0x4f786d,.9).strokeEllipse(x,y-4,w,34);g.fillStyle(0xf2dca7,1).fillCircle(x,y-21,2.4);if(shared&&!state.bond)this.label('umbrella-pair','一起撑伞',x,y-28,'#e9f3d8',11);}
+    }
+
+    drawTraveler(actor, profile, own, now, t, dt, battle) {
+      const key = `traveler-${actor.id}`;
+      const v = this.smoothed(key, actor, dt, own&&!actor.social);
+      const height = 86;
+      const social=actor.social,paired=!!social,facePartner=paired&&social.mode!=='hand';
+      const phase=paired?Math.max(0,now-social.started):0;
+      if(facePartner&&Math.abs(actor.partnerX-v.x)>3)v.flip=actor.partnerX<v.x;
+      else if(actor.facing&&Math.abs(actor.facing[0])>.15)v.flip=actor.facing[0]<0;
+      const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const gesture=paired&&social.mode==='hug'?Math.sin(Math.PI*Math.min(1,phase/4)):0;
+      const dance=paired&&social.mode==='dance'&&!reduce?Math.sin(phase*Math.PI*2/1.4):0;
+      const dash = actor.dashUntil > now;
+      const activePose=actor.pose?.until>now;
+      const attack=activePose&&actor.pose.kind==='attack'?Math.sin(Math.PI*(1-(actor.pose.until-now)/actor.pose.duration))*.4:0;
+      const casting=activePose&&actor.pose.kind==='cast';
+      const alive = !battle || actor.hp > 0;
+      const living=!battle&&actor.lifePose?.scene===this.mode&&(actor.lifePose.until==null||actor.lifePose.until>now)?actor.lifePose:null;
+      const seated=!!living&&['sit','eat','warm'].includes(living.kind);
+      const moving = alive && v.moving&&!living && !dash && !actor.aboard && !actor.scenic && (!facePartner||social.mode==='dance');
+      if(battle && actor.dir && Math.abs(actor.dir[0])>.15)v.flip=actor.dir[0]<0;
+      const idleLift = alive && !paired && !dash && !moving && !reduce ? Math.sin(t * 3 + actor.id) * .8 : 0;
+      const roleOutfits={vanguard:'warden',ranger:'ranger30',arcanist:'mystic',support:'mystic-alt'};
+      const outfit = battle?roleOutfits[actor.role]||outfits[actor.id]:outfits[profile?.look % outfits.length] || outfits[actor.id];
+      if(!actor.aboard){if(!(seated&&['sofa','bed'].includes(living.item)))this.shadow(v.x, v.y, 48);if(!paired&&battle)this.ring(v.x,v.y,24,own?0xffdc91:0xa2f4dd,own?1:.75);else if(!paired&&own)this.floor.fillStyle(0xd4f6d8,.23).fillEllipse(v.x,v.y*pitch,29,9);}
+      if (actor.barrier>0 && battle) this.ring(v.x,v.y,35,0x8ce9ed,.9,3);
+      if (dash || casting) {
+        this.ring(v.x, v.y, 31, casting && actor.role === 'vanguard' ? 0xffc378 : 0xa7f9e0, .8, 3);
+      }
+      const facing=battle&&actor.dir?actor.dir:actor.facing;
+      if(facing&&Math.hypot(...facing)>.1)v.direction=directionFor(facing[0],facing[1],v.direction);
+      if(facePartner&&Number.isFinite(actor.partnerX)&&Number.isFinite(actor.partnerY))v.direction=directionFor(actor.partnerX-v.x,actor.partnerY-v.y,v.direction);
+      const gestureFrame=!battle?(living&&!seated?16:actor.scenic?15:paired&&social.mode==='hug'?18:paired&&social.mode==='dance'?16:paired&&social.mode==='hand'&&!moving?16:profile?.fishUntil>now?16:profile?.emote==='👋'&&profile?.emoteUntil>now?17:null):null;
+      const handWalk=!battle&&paired&&social.mode==='hand'&&moving;
+      const handFacing=paired&&social.mode==='hand'&&Number.isFinite(actor.partnerX)&&Math.abs(actor.partnerX-v.x)>3?actor.partnerX<v.x:v.flip;
+      const pairArt=!battle&&(paired||actor.scenic||seated);
+      const sharedStride=paired?social.distance||0:v.stride;
+      const pairFrame=seated?12:actor.scenic?(this.mode==='forest'?13:12):social?.mode==='hug'?10:social?.mode==='dance'?11:(v.direction==='back'?5:0)+(handWalk?1+Math.floor(sharedStride/18)%4:0);
+      const frame=pairArt?pairFrame:gestureFrame??directionFrame(v.direction,moving,v.stride);
+      const seatLift=seated&&living.item==='sofa'?28:seated&&living.item==='bed'?16:0;
+      const artHeight=(seated&&living.item==='sofa'?78:height)+(alive&&!dash&&!actor.scenic&&!seated?2*v.pace:0),artWidth=artHeight;
+      const footX=0,footY=artHeight*.035;
+      const costume=battle?battleOutfit(outfit):dailyOutfit(outfit);
+      this.sprite(key, pairArt?'v51-pair-'+outfit:directionSheet(costume), v.x, v.y, artHeight, {
+        frame, width:artWidth,
+        flip: pairArt?(actor.scenic||seated?false:social.mode==='hand'?handFacing:v.flip):gestureFrame===16||gestureFrame===18||v.direction==='side'?v.flip:false, lift: idleLift - footY + seatLift + (paired&&social.mode==='dance'&&!reduce?Math.abs(dance)*3:0) + (moving&&!reduce?Math.abs(Math.sin(sharedStride/23*Math.PI/2))*1.3*(paired?1:v.pace):0),
+        x: footX + attack * (v.flip ? -1 : 1) * (actor.role==='vanguard'?32:8) + (facePartner?(v.flip?-1:1)*(-gesture*3+dance*2):0), angle: (v.flip ? -1 : 1) * (dash ? 14 : attack * (actor.role==='vanguard'?23:7))+(facePartner?(v.flip?-1:1)*(gesture*3+dance*4):0),
+        stretch: casting ? 1.09 : dash ? .87 : alive ? 1 : .7, alpha: alive ? 1 : .48,
+      });
+      this.entities.get(key).setTint(battle&&actor.hurtUntil>now?0xffa99a:0xffffff);
+      if(moving&&!reduce&&!actor.aboard&&this.mode!=='sea'&&this.mode!=='interior'){
+        const last=this.steps.get(key);if(!last||Math.hypot(v.x-last.x,v.y-last.y)>25){this.steps.set(key,{x:v.x,y:v.y});this.traces.push({x:v.x,y:v.y,at:t,side:Math.floor(v.stride/18)%2?1:-1});if(this.traces.length>28)this.traces.shift();}
+      }else this.steps.delete(key);
+      if(battle&&activePose&&alive&&casting){
+        const progress=Phaser.Math.Clamp(1-(actor.pose.until-now)/actor.pose.duration,0,1),alpha=Math.sin(progress*Math.PI),g=this.effects,py=v.y*pitch;
+        const color={vanguard:0xffca80,ranger:0xbfe99e,arcanist:0xb2b5ff,support:0x8df3c7}[actor.role]||0xffffff;
+        g.lineStyle(2,color,alpha*.8).strokeEllipse(v.x,py,54+progress*42,(54+progress*42)*pitch);
+        if(!reduce){
+          for(let i=0;i<6;i++){
+            const a=i*Math.PI/3+progress*1.2,px=v.x+Math.cos(a)*32,sy=py-12-Math.sin(a)*20;
+            if(actor.role==='vanguard')g.fillStyle(color,alpha*.9).fillTriangle(px-3,sy+4,px+3,sy+4,px,sy-6);
+            else if(actor.role==='ranger')g.lineStyle(2,color,alpha).lineBetween(px-4,sy+4,px+5,sy-5).lineBetween(px+5,sy-5,px+1,sy-5).lineBetween(px+5,sy-5,px+5,sy-1);
+            else if(actor.role==='arcanist')g.lineStyle(2,color,alpha).strokeRect(px-3,sy-3,6,6).lineBetween(px-5,sy,px+5,sy);
+            else g.lineStyle(2,color,alpha).lineBetween(px-4,sy,px+4,sy).lineBetween(px,sy-4,px,sy+4);
+          }
+        }
+      }
+      if(battle){const roleColor={vanguard:0xe7b36d,ranger:0xadd18b,arcanist:0x9fb0ff,support:0x82ddc0}[actor.role]||0xffffff;this.ring(v.x,v.y,19,roleColor,.8,2);}
+      if(!actor.aboard&&!paired&&!actor.sharedSeat&&!actor.sharedUmbrella)this.label(key, profile?.name || '旅人', v.x+(paired?(actor.id===0?-15:15):0), v.y * pitch - height - 10+(actor.nameOffset||0), own ? '#ffe4ad' : '#c6f9e9', 13);
+      if(living){const g=this.effects,px=v.x+11,py=v.y*pitch-(seated?27:33),u=reduce?0:Math.sin((now-living.started)*7)*2;
+        if(living.kind==='read'){g.fillStyle(0xece0ba,1).fillRoundedRect(px-15,py-6,26,14,3);g.lineStyle(1,0x8a785d,1).lineBetween(px-2,py-6,px-2,py+8);}
+        if(living.kind==='eat'||living.kind==='cook'){g.fillStyle(0xa6b4a2,1).fillEllipse(px,py,25,13);g.fillStyle(0xcfa476,1).fillEllipse(px,py-1,18,8);g.lineStyle(2,0xebddc2,1).lineBetween(px+4,py-2,px+12+u,py-17);}
+        if(living.kind==='water'){g.fillStyle(0x8cb2b3,1).fillRoundedRect(px-9,py-6,17,15,4);g.lineStyle(4,0x8cb2b3,1).lineBetween(px+7,py,px+20,py+6);for(let j=0;j<3;j++)g.fillStyle(0xbce6e2,.8).fillCircle(px+21+j*3,py+10+j*4+u,1.7);}
+        if(living.kind==='gather'||living.kind==='tend'){g.fillStyle(0x8dab76,1).fillEllipse(px,py,13,7);g.fillStyle(0xd3cc87,1).fillEllipse(px+6,py-5,7,11);}
+        if(living.kind==='warm')g.fillStyle(0xf2c38f,.65).fillEllipse(px-11,py+1,22,7);
+        if(!actor.sharedSeat)this.label('living-'+actor.id,({sit:'休息中',eat:'共享晚餐',warm:'围炉',read:'阅读',cook:'烹饪',water:'浇水',gather:'采集',tend:'照料'})[living.kind]||'',v.x,v.y*pitch+18,'#f9db9f',11);
+      }
+      if(actor.scenic)this.label('rest-'+actor.id,'休息中',v.x,v.y*pitch+19,'#f9db9f',11);
+      if (battle) this.health(v.x, v.y * pitch - height + 2, actor.hp, actor.max || 100, 0x99ded0);
+      if (!battle && profile?.fishUntil <= now && profile?.fishUntil > now - 2.5) {
+        this.sprite('fish-ready-'+actor.id,'rc1-fish',v.x+27,v.y,28,{width:28,lift:height-2,depth:1001});this.label(`${key}-fish`, '现在收杆', v.x, v.y*pitch-height-29, '#fff4ce',11);
+      } else if (!battle&&profile?.fishUntil>now&&this.mode==='home'){const sign=v.flip?-1:1,handX=v.x+sign*13,handY=v.y*pitch-height*.28,tipX=handX+sign*32,tipY=handY-25;this.effects.lineStyle(3,0x9a7650,.95).lineBetween(handX,handY,tipX,tipY);this.effects.lineStyle(1,0xf1ead1,.8).lineBetween(tipX,tipY,tipX+sign*18,v.y*pitch+9);this.effects.fillStyle(0xe9ac80,.95).fillCircle(tipX+sign*18,v.y*pitch+9+Math.sin(t*4),3);this.sprite('fish-wait-'+actor.id,'rc1-fish',v.x+27,v.y,23,{width:23,lift:height-2,depth:1001,alpha:.65});} else if (!battle && profile?.emoteUntil > now) {
+        this.label(`${key}-emote`, profile.emote, v.x+22, v.y*pitch-height, '#ffddaf', 22);
+      }
+    }
+
+    health(x, y, current, maximum, color) {
+      this.effects.fillStyle(0x17201f, .94).fillRoundedRect(x - 23, y - 3, 46, 6, 3);
+      this.effects.fillStyle(color).fillRect(x - 21, y - 1.5, 42 * Math.max(0, current) / maximum, 3);
+    }
+
+    drawCombatEffect(effect, now, index) {
+      const remaining = Phaser.Math.Clamp((effect.until - now) / (effect.duration || .35), 0, 1);
+      if (remaining === 0) return;
+      const progress = 1 - remaining;
+      const x = effect.x, y = effect.y * pitch;
+      const graphics = this.effects;
+      switch (effect.kind) {
+        case 'slash': {
+          const heading = Math.atan2((effect.toY - effect.y) * pitch, effect.toX - x);
+          const center = heading - .6 + 1.2 * progress;
+          graphics.lineStyle(8, 0xffa451, remaining * .65).beginPath()
+            .arc(x, y - 18, 36 + progress * 24, center - .85, center + .85).strokePath();
+          graphics.lineStyle(3, 0xffebba, remaining).beginPath()
+            .arc(x, y - 18, 38 + progress * 24, center - .85, center + .85).strokePath();
+          break;
+        }
+        case 'bolt': {
+          const flight = Math.min(1, progress * 1.6);
+          const tail = Math.max(0, flight - .34);
+          const targetY = effect.toY * pitch - 23;
+          const headX = Phaser.Math.Linear(x, effect.toX, flight);
+          const headY = Phaser.Math.Linear(y - 37, targetY, flight);
+          graphics.lineStyle(6, 0x53d8e7, remaining * .75).lineBetween(
+            Phaser.Math.Linear(x, effect.toX, tail), Phaser.Math.Linear(y - 37, targetY, tail), headX, headY);
+          graphics.fillStyle(0xdafcff, remaining).fillCircle(headX, headY, 4);
+          break;
+        }
+        case 'cleave': {
+          const radius = effect.radius * (.3 + progress * .7);
+          graphics.lineStyle(9, 0xc76633, remaining * .62).strokeEllipse(x, y, radius * 2, radius * 2 * pitch, 48);
+          graphics.lineStyle(3, 0xffcf81, remaining).strokeEllipse(x, y, radius * 2, radius * 2 * pitch, 48);
+          break;
+        }
+        case 'link': {
+          const r=(effect.radius||45)*(.65+progress*.55);this.ring(x,effect.y,r,0x9cf9de,remaining,3);this.label(`link-${index}`,'连携！',x,y-65-progress*20,'#a8ffe3',18);break;
+        }
+        case 'heal': {
+          const radius = effect.radius * (.58 + progress * .42);
+          this.floor.fillStyle(0x5fdca0, remaining * .12).fillEllipse(x, y, radius * 2, radius * 2 * pitch);
+          this.ring(x, effect.y, radius, 0x96f4b7, remaining * .85, 3);
+          if(!this.reducedMotion)for(let j=0;j<6;j++){const a=j*Math.PI/3+progress*.8,px=x+Math.cos(a)*radius*.72,py=y+Math.sin(a)*radius*pitch*.72-progress*18;graphics.fillStyle(0xdaf6c0,remaining*.82).fillCircle(px,py,2.3);graphics.lineStyle(1.2,0xb9e9b7,remaining*.5).lineBetween(px,py,px,py+5);}
+          break;
+        }
+        case 'heal_gain': {
+          const height = y - 35 - progress * 28;
+          graphics.lineStyle(3, 0x94efac, remaining).lineBetween(x - 24, height, x - 14, height)
+            .lineBetween(x - 19, height - 5, x - 19, height + 5);
+          this.label(`heal-${index}`, `+${effect.amount}`, x + 3, height, '#baffc8', 17);
+          break;
+        }
+        default: {
+          const radius = (effect.radius || 30) * (.74 + progress * .26);
+          const color = {dash:0xb5e8fe, hurt:0xfa7254, blast:0xfca259}[effect.kind] ?? 0xffd08d;
+          graphics.lineStyle(3, color, remaining).strokeEllipse(x, y, radius * 2, radius * 2 * pitch, 40);
+          if (effect.damage) this.label(`damage-${index}`, `−${effect.damage}`, x, y - 37 - progress * 25, '#ffe0a1', 17);
+        }
+      }
+    }
+
+    drawBattle(battle, now, t, dt, id) {
+      if(battle.adventure){const a=battle.adventure;const {x,y,radius}=a.gate;if(a.gateOpen){this.sprite('rc1-battle-exit','rc1-cave',x,y,95,{width:95,depth:y-4,alpha:.85});this.floor.fillStyle(0x75dec0,.2).fillEllipse(x,y*pitch,radius*2,radius*2*pitch);this.ring(x,y,radius,0x98f4d0,.85,3);this.ring(x,y,30+Math.sin(t*3)*7,0xc4ffdf,.9,2);this.label('gate','出口 · '+a.ready.length+'/2',x,y*pitch-112,'#d3ffdd',18);}else if(a.kind!=='boss'){this.ring(x,y,35,0xc8ab7a,.55,2);this.label('gate','出口封锁',x,y*pitch-32,'#e2ceaa',16);}} 
+      for(const [i,p] of (battle.sigils?.pads||[]).entries()){const ready=!!battle.sigils.ready?.[i]?.length;this.floor.fillStyle(ready?0x7eefd0:0x58bcbf,.23).fillEllipse(p.x,p.y*pitch,p.radius*2,p.radius*2*pitch);this.ring(p.x,p.y,p.radius,ready?0xbaffd6:0x80d8e6,.95,3);this.label(`sigil-${i}`,ready?'符印已激活':'站入符印',p.x,p.y*pitch+26,'#bdf8e5',15);}
+      for(const [i,o] of (battle.obstacles||[]).entries()){
+        this.shadow(o.x,o.y,o.radius*2.2);this.ring(o.x,o.y,o.radius,0xbeb6a0,.6,2);
+        this.sprite(`pillar-${i}`,'pillar',o.x,o.y,90,{width:72});
+      }
+      if (battle.mode === 'defense') {
+        this.shadow(500, 520, 67);
+        this.ring(500, 520, 38 + Math.sin(t*3)*3, 0x69e9df, .85, 3);
+        this.sprite('crystal', 'crystal', 500, 520, 77);
+      }
+      for (const [index, tower] of battle.towers.entries()) {
+        const kind=tower.kind||'arrow', colors={arrow:0xe1c58c,cannon:0xe9966a,frost:0x8fdfff,life:0x9be7a0},ranges={arrow:180,cannon:205,frost:165,life:170}, names={arrow:'箭塔',cannon:'炮塔',frost:'冰霜塔',life:'生命塔'};
+        this.ring(tower.x, tower.y, ranges[kind], colors[kind], .38, 1);
+        this.ring(tower.x,tower.y,30,colors[kind],.9,3);
+        this.shadow(tower.x, tower.y, 62);
+        this.sprite(`tower-${index}`, 'turret', tower.x, tower.y, 65 + tower.level*5);
+        this.label(`tower-${index}`, `${names[kind]} Lv.${tower.level || 1}`, tower.x - 28, tower.y*pitch + 12, '#ffe0a5');
+      }
+      const enemyKeys = new Set();
+      for (const enemy of battle.enemies) {
+        const key = `enemy-${enemy.id}`;
+        enemyKeys.add(key);
+        const p = this.smoothed(key, enemy, dt), height = enemy.boss ? 115 : 56;
+        if (battle.phase === 'playing' && enemy.cast) {
+          const {x,y,radius,until} = enemy.cast;
+          const progress = Phaser.Math.Clamp(1 - (until-now)/(enemy.cast.duration||1.1), 0, 1);
+          if(enemy.cast.kind==='volley'){
+            const angle=Math.atan2(enemy.cast.dy,enemy.cast.dx);
+            this.effects.lineStyle(3,0xff916a,.35+progress*.55);
+            for(const spread of [-.48,-.24,0,.24,.48])this.effects.lineBetween(x,y*pitch,x+Math.cos(angle+spread)*650,(y+Math.sin(angle+spread)*650)*pitch);
+            this.label(`warning-${enemy.id}`,'躲避扇形弹幕',x,y*pitch+36,'#ffc19e',17);
+          }else{
+          this.floor.fillStyle(0xe03436, .25 + progress*.33).fillEllipse(x, y*pitch, radius*2, radius*2*pitch);
+          this.ring(x, y, radius, 0xff916a, .95, 3);
+          this.ring(x, y, Math.max(8, radius*progress), 0xffc39a, .55);
+          if(enemy.cast.kind==='charge')this.effects.lineStyle(3,0xffae80,.65).lineBetween(p.x,p.y*pitch,x,y*pitch);
+          this.label(`warning-${enemy.id}`, enemy.cast.kind==='charge'?'冲锋预警':'离开红圈', x, y*pitch + radius*pitch + 13, '#ffc19e', 17);
+          }
+        }
+        if(enemy.link?.until>now)this.ring(p.x,p.y,enemy.boss?52:33,0x8adcc7,.8,2);
+        if(enemy.boss&&(battle.sigils?.boss===enemy.id||battle.enemies.some(v=>v.summonedBy===enemy.id&&v.hp>0)))this.ring(p.x,p.y,65,0x9ce3ff,.9,4);
+        if(battle.actors[String(id)]?.locked===enemy.id)this.ring(p.x,p.y,enemy.boss?48:34,0xffdf8b,1,3);
+        this.shadow(p.x, p.y, enemy.boss ? 115 : 60);
+        const hit=(battle.fx||[]).some(f=>f.kind==='hit'&&f.until>now&&Math.hypot(f.x-enemy.x,f.y-enemy.y)<18);
+        const hop=this.reducedMotion?0:p.moving?Math.abs(Math.sin(p.stride*.20))*3.5:Math.sin(t*2.4+enemy.x)*.65;
+        const windup=enemy.cast&&!this.reducedMotion ? .94 : 1;
+        this.sprite(key, enemy.boss ? 'golem' : (['grunt','runner','guard','caster'].includes(enemy.breed)?enemy.breed:'grunt'), p.x, p.y, height,
+          {flip:p.flip,lift:hop,stretch:windup,angle:this.reducedMotion?0:p.moving?Math.sin(p.stride*.18)*2:0,alpha:enemy.hp>0?1:.48});
+        this.entities.get(key).setTint(hit?0xffc4ad:0xffffff);
+        this.health(p.x, p.y*pitch - height - 5, enemy.hp, enemy.max, 0xf38966);
+      }
+      for (const key of this.motion.keys()) {
+        if (key.startsWith('enemy-') && !enemyKeys.has(key)) {
+          this.motion.delete(key);
+          this.entities.get(key)?.destroy();
+          this.entities.delete(key);
+        }
+      }
+      const shotKeys=new Set();
+      for (const shot of battle.shots || []) {
+        const key=`shot-${shot.id}`;shotKeys.add(key);const pos=this.smoothed(key,shot,dt);const color=shot.enemy?0xff8a60:({ranger:0xf1db9b,arcanist:0xa9b3ff,support:0x9df5be}[shot.role]||0x8beaff);
+        const g=this.effects,x=pos.x,y=pos.y*pitch-22,dx=shot.dx*10,dy=shot.dy*10*pitch,r=Math.max(3,shot.radius*.36);
+        g.lineStyle(5,color,.48).lineBetween(x-dx*2.2,y-dy*2.2,x,y);
+        if(shot.role==='ranger'&&!shot.enemy){g.lineStyle(2,0xfff4d6,1).lineBetween(x-dx,y-dy,x+dx,y+dy);g.fillStyle(color,1).fillTriangle(x+dx*1.4,y+dy*1.4,x-dy*.4,y+dx*.4,x+dy*.4,y-dx*.4);}
+        else if(shot.role==='arcanist'&&!shot.enemy){g.fillStyle(color,.22).fillCircle(x,y,r*1.9);g.fillStyle(color,.95).fillTriangle(x-r,y,x,y-r*1.4,x+r,y).fillTriangle(x-r,y,x,y+r*1.4,x+r,y);g.fillStyle(0xf0eaff,1).fillCircle(x,y,r*.42);}
+        else if(shot.role==='support'&&!shot.enemy){g.fillStyle(color,.25).fillCircle(x,y,r*1.8);g.fillStyle(color,.9).fillCircle(x,y,r);g.lineStyle(2,0xeaffda,.95).lineBetween(x-r*.7,y,x+r*.7,y).lineBetween(x,y-r*.7,x,y+r*.7);}
+        else {g.fillStyle(color,.3).fillCircle(x,y,r*1.5);g.fillStyle(color,1).fillCircle(x,y,r);}
+
+      }
+      for(const key of this.motion.keys())if(key.startsWith('shot-')&&!shotKeys.has(key))this.motion.delete(key);
+      for (const [index, effect] of battle.fx.entries()) {
+        this.drawCombatEffect(effect, now, index);
+      }
+    }
+  }
+
+  return new Phaser.Game({type: rendererType, antialias: true, roundPixels: false, parent: 'world', transparent: true,
+    input: {keyboard: false, mouse: false, touch: false}, audio: {noAudio: true},
+    scale: {mode: Phaser.Scale.NONE, width: Math.round(window.innerWidth * pixelRatio),
+      height: Math.round(window.innerHeight * pixelRatio)},
+    scene: [Isle], banner: false});
+}

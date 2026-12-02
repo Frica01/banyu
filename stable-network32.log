@@ -1,0 +1,7 @@
+PASS actual independent town entry
+PASS shared farm synchronized
+PASS actual sail invitation & consent
+PASS boat movement & shared cache
+PASS return both players to town
+PASS disconnect returns remaining player safely
+PASS SQLite persisted farm and voyage rewards

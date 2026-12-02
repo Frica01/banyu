@@ -1,0 +1,18 @@
+PASS both clients see same hug hold
+PASS timed separation before completion
+PASS return to original gap and one memory
+PASS shared walking distance and phase
+PASS either partner cancels
+PASS disconnect cancels hug
+PASS persisted completed memory only
+PASS distant dialogue rejected
+PASS actual movement and contextual dialogue
+PASS dialogue private to requester
+PASS existing quest and contextual state
+PASS unchanged economy and SQLite quest persistence
+PASS actual forest entry and resident quest acceptance
+PASS real gathering and shared inventory
+PASS gather cooldown
+PASS partner observes rabbit and unlocks shared collection
+PASS shared quest reward once
+PASS SQLite ecology and journal

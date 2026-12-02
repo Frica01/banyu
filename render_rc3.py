@@ -1,0 +1,107 @@
+"""Offline Chromium render of actual Phaser/client code, with explicit fixture state.
+Not an end-to-end network test. Uses local assets, no remote requests.
+"""
+import base64,json,sys,time,re,os
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));import combat
+root=ROOT/'static';out=ROOT/'screenshots'/'rc3';out.mkdir(parents=True,exist_ok=True)
+def data(p):return 'data:'+('image/webp' if p.suffix=='.webp' else 'image/svg+xml')+';base64,'+base64.b64encode(p.read_bytes()).decode()
+assets={p.stem:data(p) for p in (root/'art'/'v25').glob('*.webp')};assets.update({p.stem:data(p) for p in (root/'art').glob('*.svg') if p.stem in ('flowers','bench','lamp','pillar')})
+css=(root/'diorama.css').read_text();css=re.sub(r'url\(/art/v25/([\w-]+)\.webp\)',lambda m:'url('+assets[m[1]]+')',css)
+html=(root/'index.html').read_text();html=re.sub(r'<link rel="stylesheet"[^>]*>','',html);html=re.sub(r'<script[^>]*src=[^>]*></script>','',html);html=html.replace('</head>','<style>'+css+'</style></head>')
+html=re.sub(r'src="/art/v25/([\w-]+)\.webp"',lambda m:'src="'+assets[m[1]]+'"',html)
+world=(root/'world25.js').read_text().replace('export ','');engine=re.sub(r'^import.*\n','',(root/'engine.js').read_text(),flags=re.M).replace('export function','function').replace('`/art/v25/${key}.webp`','ART[key]').replace('`/art/v25/${key}-walk.webp`','ART[`${key}-walk`]').replace('`/art/${key}.svg`','ART[key]');modes=(root/'renderer40.js').read_text().replace('export ','');client=re.sub(r'^import.*\n','',(root/'diorama.js').read_text(),flags=re.M);client=client.replace('`/art/v25/skill-${actor.role}-${ability}.webp`','ART[`skill-${actor.role}-${ability}`]').replace('`/art/v25/portrait-${member.role}.webp`','ART[`portrait-${member.role}`]').replace('`/art/v25/item-${key}.webp`','ART[`item-${key}`]').replace('`/art/v25/item-${item.slot}.webp`','ART[`item-${item.slot}`]').replace('`/art/v25/item-${loot.slot}.webp`','ART[`item-${loot.slot}`]')
+client=client.replace('`/art/v25/rc1-${f.item}.webp`','ART[`rc1-${f.item}`]').replace("'/art/v25/life-cat.webp'","ART['life-cat']").replace("'/art/v25/fox33.webp'","ART['fox33']")
+players=[{'id':0,'name':'Traveler A','x':540,'y':435,'look':0,'scene':'town'},{'id':1,'name':'Traveler B','x':690,'y':300,'look':1,'scene':'town'}]
+world_state={'coins':35,'materials':10,'plants':[],'furniture':[],'bridge':1,'unlocked':['forest'],'events':[],'interior':[],'life':{'fish':2,'herbs':3},'town':{'plots':{'0':{'crop':'herb','ready':time.time()-1,'watered':False},'4':{'crop':'tomato','ready':time.time()+40,'watered':True}},'tomatoes':2,'wheat':3,'cache_at':0}}
+fixture={'world':world_state,'players':players,'now':time.time(),'combat':None,'invite':None,'bond':None,'activity':None,'race':None}
+fixture['exploration']={'voyage':{'id':'demo','island':'fern','shore':0,'collected':False,'herbs':False},'event':{'cycle':99,'key':'lantern','name':'海风灯会','coins':5,'materials':0,'until':time.time()+190},'fishing':{}}
+world_state['exploration']={'islands':{'fern':{'visits':1,'cache_at':0}},'fish':{'silver':2},'journal':[{'kind':'island','title':'共同登陆蕨语岛','at':int(time.time())},{'kind':'fish','title':'钓到银鳞鱼','at':int(time.time())}],'event_claim':-1,'event_count':1,'pet_species':'fox','pet_follow':0}
+import navigation, atmosphere
+fixture['navigation']=navigation.snapshot({'world':world_state})
+fixture['atmosphere']=atmosphere.snapshot({'world':world_state},0)
+
+fixture['secrets']=navigation.secret_snapshot({'world':world_state},time.time())
+world_state['secrets41']={'found':['clue'],'last_event':-1,'events':0}
+world_state['navigation']={'0':['home','forest','cave'],'1':['home','forest','cave']}
+world_state['unlocked'].append('mountain')
+fixture['navigation']=navigation.snapshot({'world':world_state})
+fixture['secrets']=navigation.secret_snapshot({'world':world_state},time.time())
+
+
+# Shared daylight fixture, with one accepted quest and discovered rabbit.
+t=2550;fixture['now']=t;world_state['ecology48']={'gathered':{},'observed':{'rabbit':t},'quests':{'walker':'active'}}
+fixture['atmosphere']=atmosphere.snapshot({'world':world_state},t)
+n=next(n for n in fixture['atmosphere']['npcs'] if n['id']=='walker');fixture['players']=[{**players[0],'scene':'forest','x':n['x']-44,'y':n['y']+12},{**players[1],'scene':'forest','x':710,'y':270}]
+
+import copy
+# Fixture snapshots for individual scenes. Same local renderer and actual client handlers.
+with sync_playwright() as p:
+ browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swshader'])
+ for label,w,h in [('desktop',1440,900),('mobile',390,844)]:
+  page=browser.new_page(viewport={'width':w,'height':h},has_touch=label=='mobile',device_scale_factor=1,reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html);page.add_script_tag(path=str(root/'vendor'/'phaser.min.js'));page.add_script_tag(content='const localStorage={getItem:()=>null,setItem:()=>{}};const ART='+json.dumps(assets)+';'+world+'\n'+engine+'\n'+modes+'\n'+client+'\n'+"id=0;connected=true;sound=false;guideMode=null;state="+json.dumps(fixture)+";stateAt=performance.now();$('#lobby').hidden=true;$('#hud').hidden=false;renderGuide();renderStatus();window.sentRC=[];socket={readyState:WebSocket.OPEN,bufferedAmount:0,send:s=>sentRC.push(JSON.parse(s))};window.rc=()=>game.scene.getScenes(true)[0];")
+  page.wait_for_function("rc()?.entities?.get('rc1-npc-walker')?.visible",timeout=12000)
+  assert page.evaluate("rc().labels.get('rc1-label-npc-walker')?.visible && nearby().type==='npc'")
+  expect(page.locator('#interact')).to_have_attribute('data-kind','npc');page.screenshot(path=str(out/f'forest-{label}.png'))
+  def scene(mode,x,y,other=None):
+   page.evaluate("([mode,x,y,other])=>{clearTap();navGoal=null;navMemo=null;state.players[0]={...state.players[0],scene:mode,x,y,fishUntil:0};state.players[1]={...state.players[1],scene:mode,x:other?other[0]:x+95,y:other?other[1]:y+30};stateAt=performance.now();renderStatus()}",[mode,x,y,other]);page.wait_for_timeout(450)
+   if label=='mobile':assert page.evaluate('rc().land.displayHeight*rc().cameras.main.zoom>=game.canvas.height-.5'),mode
+  def marker(key,asset):
+   assert page.evaluate("([key,asset])=>rc().entities.get('rc1-'+key)?.visible && rc().entities.get('rc1-'+key).texture.key==='rc1-'+asset",[key,asset]),key
+  assert page.evaluate("rc().land.texture.key==='rc3-rc2-forest' && rc().groundDetail.depth===-1100")
+  scene('forest',440,170,[710,270]);assert page.evaluate("rc().entities.get('region-obs-0').alpha<.5"), 'local occlusion'
+  scene('forest',520,365);assert page.evaluate("rc().entities.get('region-obs-0').alpha===1"), 'occlusion release';
+  if label=='desktop':
+   page.emulate_media(reduced_motion='no-preference');scene('forest',440,170,[710,270]);page.wait_for_timeout(450);assert page.evaluate("rc().entities.get('region-obs-0').alpha<.5"), 'animated occlusion'
+   page.screenshot(path=str(out/'occlusion-desktop.png'));scene('forest',520,365);page.wait_for_timeout(450);assert page.evaluate("rc().entities.get('region-obs-0').alpha>.98"), 'animated release';page.emulate_media(reduced_motion='reduce')
+  marker('eco-resource-forest_herb','plant');expect(page.locator('#interact')).to_have_attribute('data-kind','plant');page.locator('#interact').click();assert page.evaluate("sentRC.some(x=>x.action==='gather'&&x.target==='forest_herb')")
+  scene('home',850,480,[760,430]);marker('spot-fish','fish');marker('gate-town','town');marker('gate-interior','home');marker('gate-park','park');expect(page.locator('#interact')).to_have_attribute('data-kind','fish');assert page.evaluate("rc().labels.get('rc1-label-spot-fish')?.visible && !rc().labels.get('rc1-label-gate-interior')?.visible");page.screenshot(path=str(out/f'home-{label}.png'))
+  scene('home',360,245);expect(page.locator('#interact')).to_have_attribute('data-kind','home');page.locator('#interact').click();assert page.evaluate("sentRC.some(x=>x.action==='enter'&&x.destination==='interior')")
+  page.evaluate("state.world.interior=[{slot:0,item:'sofa'},{slot:2,item:'bookshelf'},{slot:4,item:'table'},{slot:8,item:'bed'}]")
+  scene('interior',805,240,[600,350]);assert page.evaluate("rc().land.texture.key==='rc3-rc2-interior'");assert page.evaluate("rc().entities.get('interior-0')?.texture.key==='rc1-sofa'&&rc().entities.get('interior-2')?.texture.key==='rc1-bookshelf'");marker('kitchen','kitchen');expect(page.locator('#interact')).to_have_attribute('data-kind','kitchen');page.screenshot(path=str(out/f'interior-{label}.png'))
+  scene('town',350,300,[650,300]);assert page.evaluate("rc().land.texture.key==='rc3-rc2-town'");marker('forge-npc','forge');marker('market-npc','market');marker('dock','dock');page.screenshot(path=str(out/f'town-{label}.png'))
+  scene('mountain',600,300);assert page.evaluate("rc().land.texture.key==='rc3-rc2-mountain'");marker('survey-stone','trail');marker('gate-town','town')
+  scene('cave',310,505);marker('gate-forest','trail');marker('secret-cache','cache')
+  scene('sea',710,450,[732,450]);page.evaluate("state.bond={mode:'sail',leader:0}");page.wait_for_timeout(250);marker('fishing','fish');marker('port','dock');page.screenshot(path=str(out/f'sea-{label}.png'))
+  page.evaluate("state.bond=null");scene('island',820,260);marker('island-chest','cache');marker('island-exit','dock')
+  scene('park',600,365);marker('lobby','park');marker('gate-home','home')
+  # All props remain noninteractive and renderer resets old entities on scene change.
+  assert page.evaluate("!rc().entities.has('rc1-island-chest') && [...rc().entities.values()].every(o=>!o.input)")
+  r={'players':dict(enumerate([{**q,'scene':'home'} for q in players])),'world':world_state};combat.start(r,'dungeon',time.time(),difficulty='normal');battle=r['combat'];battle['adventure']['gateOpen']=True
+  page.evaluate("g=>{state.combat=g;state.players[0].scene='home';state.players[1].scene='home';renderStatus()}",battle);page.wait_for_timeout(500);assert page.evaluate("rc().entities.get('rc1-battle-exit')?.visible");page.screenshot(path=str(out/f'battle-{label}.png'))
+  if label=='mobile':
+   # Test real mobile pointer events mapped through the actual camera; state is simulated at the server boundary.
+   page.evaluate("state.combat=null;state.bond=null;state.party=null;state.players[0].scene='home';state.players[1].scene='home';state.players[0].x=480;state.players[0].y=485;state.players[1].x=890;state.players[1].y=395;stateAt=performance.now();renderStatus();sentRC.length=0;window.mockMove=true;socket.send=raw=>{const m=JSON.parse(raw);sentRC.push(m);if(window.mockMove&&m.type==='move'){const p=me(),g=tapGeometry(),dx=m.dx*15.75,dy=m.dy*15.75;if(terrainValid(g,p.x+dx,p.y))p.x+=dx;if(terrainValid(g,p.x,p.y+dy))p.y+=dy;stateAt=performance.now();renderStatus();}};void 0;")
+   page.wait_for_timeout(500)
+   assert page.locator('#joystick').is_hidden() and page.locator('#aimPad').is_hidden()
+   assert page.evaluate('rc().land.displayHeight*rc().cameras.main.zoom>=game.canvas.height-.5')
+   def tap_world(x,y):
+    pos=page.evaluate("([x,y])=>{const c=rc().cameras.main,r=game.canvas.getBoundingClientRect(),a=c.getWorldPoint(0,0),b=c.getWorldPoint(100,100);return [r.left+(x-a.x)*100/(b.x-a.x)*r.width/game.canvas.width,r.top+(y*.72-a.y)*100/(b.y-a.y)*r.height/game.canvas.height]}",[x,y]);assert 0<pos[0]<w and 0<pos[1]<h,pos;page.touchscreen.tap(*pos)
+   tap_world(525,500)
+   page.wait_for_function("Math.hypot(me().x-525,me().y-500)<9 && !tapGoal",timeout=8000)
+   assert page.evaluate("sentRC.some(m=>m.type==='move'&&m.dx>0&&m.autoPortal===false)")
+   # Tap a rendered garden marker from outside its activation range and allow walking to it.
+   page.evaluate("me().x=370;me().y=535;stateAt=performance.now();sentRC.length=0;renderStatus()")
+   page.wait_for_timeout(450)
+   hit=page.evaluate("rc().landmarkHits.find(v=>v.id==='spot-garden')");tap_world(hit['sx'],(hit['sy']-hit['size']*.4)/.72)
+   page.wait_for_function("sentRC.some(m=>m.type==='action'&&m.action==='garden')",timeout=12000)
+   assert page.evaluate("sentRC.filter(m=>m.type==='action'&&m.action==='garden').length===1&&!tapGoal")
+   # Click a point during walking to replace the destination, then cancel on visibility/focus loss.
+   page.evaluate("window.mockMove=false;me().x=480;me().y=485;stateAt=performance.now();renderStatus()")
+   page.wait_for_timeout(400);tap_world(535,510);page.wait_for_function('!!tapGoal');assert page.locator('#tapStop').is_visible();tap_world(535,475);page.wait_for_function('tapGoal&&Math.abs(tapGoal.end[1]-475)<3');page.screenshot(path=str(out/'tap-mobile.png'));page.locator('#tapStop').click();assert page.evaluate('!tapGoal');tap_world(535,475);page.wait_for_function('!!tapGoal');page.evaluate("dispatchEvent(new Event('blur'))");assert page.evaluate('!tapGoal') and page.locator('#tapStop').is_hidden()
+   assert page.evaluate("(()=>{const g={bounds:[0,0,400,400],circles:[[200,200,55]]};const r=chooseTapPath(g,[100,200],[300,200],null,false);return r&&r.path.length>2&&r.path.slice(1).every((v,i)=>segmentClear(g,r.path[i],v));})()")
+   page.locator('#fullscreen').click();page.wait_for_function('!!document.fullscreenElement');expect(page.locator('#fullscreen')).to_have_attribute('aria-pressed','true');page.locator('#fullscreen').click();page.wait_for_function('!document.fullscreenElement');expect(page.locator('#fullscreen')).to_have_attribute('aria-pressed','false')
+   page.evaluate("Object.defineProperty(document.documentElement,'requestFullscreen',{value:undefined,configurable:true});Object.defineProperty(document.documentElement,'webkitRequestFullscreen',{value:undefined,configurable:true})")
+   page.locator('#fullscreen').click();expect(page.locator('#notice')).to_contain_text('当前浏览器不支持网页全屏')
+   # Combat: tap an actual enemy to lock + attack; no joystick.
+   page.evaluate("g=>{state.combat=g;state.players[0].scene='home';state.players[1].scene='home';stateAt=performance.now();renderStatus();sentRC.length=0}",battle)
+   page.wait_for_timeout(500)
+   page.evaluate("const a=state.combat.actors['0'];state.combat.enemies=[{...state.combat.enemies[0],id:'tap-test',x:a.x+55,y:a.y-30,hp:30,max:30,breed:'grunt'}];stateAt=performance.now()")
+   page.wait_for_timeout(450);enemy=page.evaluate("state.combat.enemies[0]");tap_world(enemy['x'],enemy['y']-30)
+   page.wait_for_function("sentRC.some(m=>m.type==='combat_lock'&&m.target==='tap-test')&&sentRC.some(m=>m.type==='combat_attack')")
+   assert page.locator('#aimPad').is_hidden()
+   page.evaluate("state.combat=null;state.bond=null;me().scene='home';me().x=600;me().y=400;stateAt=performance.now();renderStatus()");page.set_viewport_size({'width':844,'height':390});page.wait_for_timeout(650);assert page.evaluate('game.canvas.width===844&&game.canvas.height===390');assert page.locator('#joystick').is_hidden() and page.locator('#menu').is_visible();page.screenshot(path=str(out/'home-landscape.png'));page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(650);assert page.evaluate('game.canvas.width===390&&game.canvas.height===844');
+   print('mobile PASS real touch coordinate conversion, ground arrival, walk-to-target exactly once, retarget/cancel, obstacle route, fullscreen enter/exit and unsupported fallback, enemy tap, landscape resize',flush=True)
+  assert not errors,errors;print(label,'PASS nine scene transitions, new terrain textures, scenery occlusion/release, focus visibility, HUD category, real client messages, no page errors',flush=True);page.close()
+ browser.close()

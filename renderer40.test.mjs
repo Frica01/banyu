@@ -1,0 +1,24 @@
+// No GL required: validate presentation-mode state transitions with a fake preview.
+import assert from 'node:assert/strict';
+import {canUseThree,baseRendererPreference,setupRenderModes} from '../static/renderer40.js';
+let raf=[],store=new Map([['banyu-render-mode-v40','three']]);
+const el=()=>({style:{},dataset:{},value:'',textContent:'',showModal(){this.open=true;}});
+const nodes=new Map(['world','graphicsStatus','graphicsOpen','graphicsDialog','graphicsMode','graphicsDetail','graphicsApply'].map(x=>[x,el()]));
+globalThis.document={getElementById:id=>nodes.get(id)};globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};globalThis.requestAnimationFrame=fn=>raf.push(fn);globalThis.Phaser={WEBGL:2,CANVAS:1};
+let paused=false,shown=false,disposed=0,rendered=0,failRender=false,loadCount=0;let cleanup;
+const game={canvas:el(),renderer:{type:1},scene:{getScenes:()=>[{}]},loop:{sleep(){paused=true;},wake(){paused=false;}},events:{once:(k,fn)=>cleanup=fn}};
+let data={id:0,state:{players:[{id:0,scene:'home'}]}};
+assert.equal(baseRendererPreference(),'gpu');assert.equal(canUseThree(data),true);assert.equal(canUseThree({id:0,state:null}),false);
+for(const field of ['combat','party','activity','race','bond','invite'])assert.equal(canUseThree({id:0,state:{...data.state,[field]:{}}}),false);
+assert.equal(canUseThree({id:0,state:{players:[{id:0,scene:'forest'}]}}),false);
+assert.equal(canUseThree({id:0,state:{players:[{id:0,scene:'home',scenic:'home'}]}}),false);
+const preview={show(){shown=true;},hide(){shown=false;},render(){if(failRender)throw new Error('test');rendered++;},dispose(){disposed++;shown=false;}};
+let lost;
+const ctl=setupRenderModes(game,()=>data,async (_host,_detail,onLost)=>{loadCount++;lost=onLost;return preview;});
+const frame=async t=>{raf.shift()(t);await Promise.resolve();await Promise.resolve();};
+await frame(0);await frame(35);assert.equal(ctl.active,true);assert.equal(paused,true);assert.equal(game.canvas.style.display,'none');assert.equal(shown,true);assert.equal(loadCount,1);
+const before=rendered;await frame(51);assert.equal(rendered,before);await frame(67);assert.equal(rendered,before+1);
+data.state.players[0].scene='forest';await frame(70);assert.equal(ctl.active,false);assert.equal(shown,false);assert.equal(paused,false);assert.equal(game.canvas.style.display,'');
+data.state.players[0].scene='home';await frame(105);assert.equal(ctl.active,true);assert.equal(loadCount,1);
+lost();assert.equal(ctl.active,false);assert.equal(paused,false);assert.equal(disposed,1);assert.match(nodes.get('graphicsStatus').textContent,/上下文丢失/);await frame(140);assert.equal(loadCount,1);
+cleanup();assert.ok(rendered>=2);console.log('PASS: eligibility, exclusive rendering, map switching, context-loss fallback, cleanup');

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/art/banyu-icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#142721">
+  <title>伴屿 · Together Isle 5.7</title>
+  <link rel="stylesheet" href="/diorama.css?v=57.0">
+</head>
+<body data-scene="home">
+  <div id="world"></div>
+  <main id="hud" hidden>
+    <header class="topbar">
+      <div class="brand"><b>伴屿</b><span>TOGETHER ISLE</span></div>
+      <div id="stats" aria-label="房间资源">
+        <span class="stat">在线 <b id="online">0/2</b></span>
+        <span class="stat">金币 <b id="coins">0</b></span>
+        <span class="stat">材料 <b id="materials">0</b></span>
+      </div>
+      <button id="fullscreen" aria-pressed="false" aria-label="切换全屏">全屏</button>
+      <button id="moreToggle" aria-expanded="false" aria-controls="moreActions">更多</button>
+      <div id="moreActions"><button id="sound" aria-pressed="true">音效</button>
+      <button id="guideToggle" aria-controls="guide" aria-expanded="false">玩法</button>
+      <button id="invite">邀请伙伴</button></div><button id="worldMap" aria-haspopup="dialog">地图 <kbd>M</kbd></button><button id="dateOpen" aria-haspopup="dialog">约会</button>
+    </header>
+
+    <div id="rotateHint" hidden>请旋转手机横屏游玩</div>
+    <div id="ambientStatus" hidden><span id="ambientClock"></span><button id="ambientAudio" aria-pressed="false" aria-label="环境音">环境音</button><button id="umbrellaToggle" hidden aria-pressed="false">撑伞</button><button id="areaToggle" aria-expanded="false">区域</button></div>
+    <aside class="expeditions" id="expeditions">
+      <button id="menu" aria-controls="menuBody" aria-expanded="false">手册</button>
+      <div id="menuBody" class="hud-panel">
+        <h2>远征手册</h2><button id="journeyOpen" aria-haspopup="dialog">旅程指南 · 去哪里玩</button>
+        <label for="difficulty">遗迹难度</label><select id="difficulty"><option value="casual">休闲 · 轻松探索</option><option selected value="normal">普通 · 四室探索</option><option value="hard">困难 · 更稀有掉落</option><option value="classic">经典 · 三波挑战</option></select>
+        <label for="expeditionRoute">远征路线</label><select id="expeditionRoute"><option value="standard">经典四室</option><option value="random">随机路线 · 回廊与营地变化</option></select>
+        <div id="routePreview" aria-label="远征路线缩略图">
+          <div id="routeClassic" hidden><img src="/art/v25/v51-thumb-ruins.webp" alt="经典遗迹"><small>经典三波挑战 · 单场景</small></div>
+          <div id="routeRooms" class="route-rooms">
+          <figure><img src="/art/v25/v51-thumb-room-fight.webp" alt="入口守卫"><figcaption>入口守卫</figcaption></figure>
+          <figure><img src="/art/v25/v51-thumb-room-elite.webp" alt="精英回廊"><figcaption>精英回廊</figcaption></figure>
+          <figure><img src="/art/v25/v51-thumb-room-rest.webp" alt="静谧营地"><figcaption>静谧营地</figcaption></figure>
+          <figure><img src="/art/v25/v51-thumb-room-boss.webp" alt="领主圣殿"><figcaption>领主圣殿</figcaption></figure></div>
+          <p id="routeVariant" hidden>随机路线：可能先到营地，再进入伏击回廊；也可能进入秘法回廊。实际路线由服务端抽取。</p>
+        </div>
+        <button class="expedition" data-mode="dungeon" disabled>
+          <img src="/art/v25/rc5-ruins.webp" alt=""><span>地下遗迹<small>四室探索 · 装备掉落</small></span>
+        </button>
+        <button class="expedition" data-mode="defense" disabled>
+          <img src="/art/v25/rc5-rampart.webp" alt=""><span>守卫水晶<small>布塔抵御三波进攻</small></span>
+        </button>
+        <p id="expeditionHint">等待另一位旅人上线</p>
+        <div class="home-tools">
+          <button id="look" aria-haspopup="dialog">换装</button><button id="bag">背包</button><button id="travelJournal">手账</button><button id="mailOpen">信箱</button><button id="memoryOpen">纪念册</button><button id="ecologyOpen">自然图鉴</button>
+        </div>
+        <div class="home-tools">
+          <button data-home="hug">拥抱</button><button data-home="hand">牵手</button><button data-home="ride">乘车</button>
+        </div>
+        <button id="stopBond" data-home="stop" hidden>结束同行</button>
+        <button id="graphicsOpen" aria-haspopup="dialog">画质设置</button><a id="legacy" href="/legacy.html">经典玩法</a>
+      </div>
+    </aside>
+
+    <section id="homeStatus" class="hud-panel" aria-label="家园与探索">
+      <h2>海岸家园</h2>
+      <p id="gardenStatus"></p><p id="lifeResources"></p><button id="homeChanges">回家看看</button> <button id="garden44Open">共同花园</button> <button id="homeDoor">进入小屋</button> <button id="homeUpgrade">升级小屋</button> <button id="merchantOpen">海滨商人</button> <button id="townEnter">前往小镇</button> <button id="parkEnter">欢乐游乐园</button>
+      <div id="trailPanel">
+        <span id="trailStatus">海岸徒步</span><button id="trailCheck" disabled>确认路标 <kbd>Q</kbd></button>
+      </div>
+    </section>
+
+    <section id="interiorStatus" class="hud-panel" hidden><h2>共同家园</h2><p id="interiorInfo"></p><button id="indoorChanges">回家看看</button> <button id="decorateRoom">全屋布置</button> <button id="kitchenOpen">厨房</button> <button id="indoorFlowers">花束</button> <button id="petOpen">宠物</button> <button id="leaveHome">离开小屋</button> <button id="indoorHug">拥抱</button> <button id="indoorHand">牵手</button> <button id="indoorStop" hidden>结束同行</button></section>
+    <section id="townStatus" class="hud-panel" hidden><h2 id="townTitle">海滨小镇</h2><p id="townInfo"></p><div id="townLandTools"><button id="townExit">回家</button> <button id="townFarm">农场</button> <button id="townForge">铁匠工坊</button> <button id="townMarket">集市</button> <button id="townSail">邀请出海</button> <button id="worldEvent">世界事件</button></div><div id="seaTools" hidden><button id="seaCache">拾取宝箱</button> <button id="seaDock">返航</button> <button id="islandLand">登陆探索</button> <button id="seaFish">海钓</button></div><div id="islandTools" hidden><button id="islandCache">遗迹宝箱</button> <button id="islandHerbs">采集香草</button> <button id="islandReturn">共同登船</button> <button id="islandGuide">回家导航</button></div></section>
+    <section id="parkStatus" class="hud-panel" hidden><h2 id="parkTitle">欢乐游乐园</h2><p id="parkInfo"></p><p id="parkRecord"></p><div id="parkChoices"><button data-party-mode="kitchen">双人餐厅</button> <button data-party-mode="race">环岛竞速</button> <button data-party-mode="arena">宝石竞技</button> <button data-party-mode="puzzle">默契遗迹</button> <button data-party-mode="random">随机挑战</button> <button id="parkExit">回海岸</button></div><button id="partyReturn" hidden>返回广场</button></section>
+    <section id="battle" class="hud-panel" hidden aria-label="战斗状态">
+      <h2 id="battleTitle"></h2><button id="battleDetails" type="button" aria-expanded="false">详情</button>
+      <p id="battleRole"></p>
+      <div id="roomRoute" hidden aria-label="远征进度"></div><div id="partyBars"></div><p id="bossBar" hidden></p><progress id="bossHealth" hidden aria-label="首领生命值"></progress><p id="battleStats"></p><p id="linkStatus" hidden></p>
+      <p id="battleStatus"></p><p id="adventureLoot" hidden></p><p id="combatScore" hidden></p><button id="roomGate" hidden>确认进入下一房间</button>
+      <button id="leave">返回家园</button>
+    </section>
+
+    <aside id="battleMap" hidden aria-label="战场小地图"><div>战场雷达</div><canvas id="radar" width="240" height="144" aria-label="玩家、敌人和障碍物分布"></canvas></aside>
+    <section id="regionStatus" class="hud-panel" hidden><h2 id="regionTitle"></h2><p id="regionHint"></p><p id="secretProgress"></p><button id="surveyRegion">调查路标</button></section>
+    <aside id="navigationStrip" hidden><div id="navLocation"></div><div id="navDirection"></div><button id="navWalk" hidden>走向下一站</button><button id="navCancel" hidden>取消导航</button></aside>
+    <div id="arrivalBanner" hidden role="status"></div>
+    <div id="messageStack">
+      <div id="notice" role="status" hidden></div>
+      <section id="guide" aria-labelledby="guideTitle" hidden>
+        <div class="guide-head">
+          <h2 id="guideTitle"></h2>
+          <button id="guideClose">收起</button>
+        </div>
+        <p id="guideText" aria-live="polite"></p><button id="guideMap" hidden>打开世界地图</button> <button id="guideJourney" hidden>旅程指南</button>
+      </section>
+    </div>
+    <section id="companionPanel" class="hud-panel" hidden aria-label="伙伴互动"><div class="companion-head"><strong id="companionName">伙伴</strong><button id="companionClose" aria-label="关闭互动">×</button></div><p id="companionHint"></p><div id="companionChoices"><button data-companion="hand">牵手同行</button><button data-companion="hug">拥抱</button><button data-companion="dance">共舞</button></div><button id="companionEnd" hidden>结束互动</button></section>
+    <div id="controls">
+      <button id="tapStop" hidden aria-label="停止自动移动">停止行走</button>
+      <div id="joystick" aria-label="触屏移动摇杆"><div id="stick"></div></div>
+      <p id="keyboardHint">W A S D 移动</p>
+      <div id="aimPad" hidden aria-label="攻击瞄准摇杆"><div id="aimStick"></div><span>瞄准</span></div><div class="skills">
+        <button data-act="attack" hidden><img class="ability-icon" alt=""><span class="ability-name">普攻</span><span class="ability-meta">普攻 <kbd>J</kbd></span><span class="ability-cooldown" hidden></span></button>
+        <button data-act="skill" hidden><img class="ability-icon" alt=""><span class="ability-name">技能</span><span class="ability-meta">技能 <kbd>K</kbd></span><span class="ability-cooldown" hidden></span></button>
+        <button data-act="skill2" hidden><img class="ability-icon" alt=""><span class="ability-name">技能2</span><span class="ability-meta"><kbd>E</kbd></span><span class="ability-cooldown" hidden></span></button>
+        <button data-act="skill3" hidden><img class="ability-icon" alt=""><span class="ability-name">技能3</span><span class="ability-meta"><kbd>Q</kbd></span><span class="ability-cooldown" hidden></span></button>
+        <button data-act="ultimate" hidden><img class="ability-icon" alt=""><span class="ability-name">终极</span><span class="ability-meta"><kbd>R</kbd></span><span class="ability-cooldown" hidden></span></button>
+        <button data-act="dash" hidden><img class="ability-icon" alt=""><span class="ability-name">闪避</span><span class="ability-meta">位移 <kbd>空格</kbd></span><span class="ability-cooldown" hidden></span></button>
+        <label id="towerPicker" hidden>防御设施 <select id="towerKind" aria-label="防御塔类型"><option value="arrow">箭塔 · 2</option><option value="cannon">炮塔 · 3</option><option value="frost">冰霜塔 · 2</option><option value="life">生命塔 · 2</option></select></label><button id="build" hidden>建塔 <small>2 物资</small></button><button id="sellTower" hidden>回收塔</button>
+        <button id="upgradeTower" hidden>升级塔 <small>2 物资</small></button>
+        <button id="partyBrake" hidden>刹车 <kbd>B</kbd></button><button id="partyDiscard" hidden>丢弃食材</button><button id="companionToggle" hidden aria-expanded="false">伙伴 <kbd>H</kbd></button><button id="interact">交互 <kbd>E</kbd></button>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="dateDialog" class="panel" aria-labelledby="dateTitle">
+    <form method="dialog"><button aria-label="关闭约会面板">×</button></form>
+    <h2 id="dateTitle">今天去哪里约会</h2><p id="dateHint">想去就去，不赶时间。</p>
+    <div id="dateTabs"><button id="datePlaces" aria-pressed="true">约会地点</button><button id="dateAlbum" aria-pressed="false">共同纪念卡</button></div>
+    <div id="dateBody"></div>
+  </dialog>
+  <dialog id="inviteDialog" class="panel" aria-labelledby="inviteTitle">
+    <div class="invite-kicker">TOGETHER ISLE · 双人协作</div><h2 id="inviteTitle"></h2>
+    <p id="inviteText" aria-live="polite"></p><div id="inviteProgress"><i></i></div>
+    <div id="roleSelect" hidden><label for="roleChoice">选择职业</label><select id="roleChoice"><option value="vanguard">剑卫 · 防御与控制</option><option value="ranger">游侠 · 远程持续输出</option><option value="arcanist">元素师 · 范围爆发</option><option value="support">灵愈师 · 治疗与增益</option></select><div id="readyStatus"></div></div>
+    <div class="invite-actions"><button id="inviteReject">拒绝</button><button id="inviteCancel">取消</button><button id="inviteAccept">接受邀请</button><button id="inviteReady">准备</button></div>
+  </dialog>
+  <dialog id="modal" class="panel">
+    <form method="dialog"><button id="close" aria-label="关闭背包">×</button></form>
+    <h2>旅行背包</h2>
+    <p id="inventory"></p><p id="gear"></p><p id="lastCombat"></p>
+    <button id="upgradeGear">强化装备</button>
+    <section id="equipmentPanel"><h3>个人装备</h3><p id="equipmentSummary"></p><div id="gearSlots" aria-label="当前装备"></div><div id="equipmentSets" aria-label="套装效果"></div><div id="equipmentList"></div><h3>职业流派</h3><div id="talentList"></div></section>
+    <p class="muted">每级增加 3 点普攻，以及 3 点旋刃伤害或回春治疗。等级永久保留。</p>
+  </dialog>
+
+  <dialog id="lifeDialog" class="panel" aria-labelledby="lifeTitle"><form method="dialog"><button class="lifeClose" aria-label="关闭">×</button></form><h2 id="lifeTitle"></h2><p id="lifeHint"></p><div id="lifeBody"></div></dialog>
+  <dialog id="memoryDialog" class="panel" aria-labelledby="memoryTitle">
+    <form method="dialog"><button aria-label="关闭纪念册">×</button></form><h2 id="memoryTitle">属于我们的纪念册</h2><p class="muted">没有任务、积分或签到。把想留住的日子和心意写下来。</p>
+    <nav id="memoryTabs" class="memory-tabs" aria-label="纪念册分类"><button data-memory="notes" type="button">回忆</button><button data-memory="dates" type="button">纪念日</button><button data-memory="wishes" type="button">愿望</button><button data-memory="moods" type="button">心情</button></nav>
+    <form id="memoryCompose"><label id="memoryNameLabel" for="memoryName">标题</label><input id="memoryName" maxlength="40" placeholder="今天想记住什么？" required><label id="memoryDateLabel" for="memoryDate" hidden>现实日期</label><input id="memoryDate" type="date" hidden><label id="memoryMoodLabel" for="memoryMood" hidden>今天的心情</label><select id="memoryMood" hidden><option value="happy">开心</option><option value="miss">想你</option><option value="tired">有点累</option><option value="quiet">想安静待一会儿</option><option value="excited">期待一起玩</option></select><label for="memoryText">想说的话（选填）</label><textarea id="memoryText" rows="2" maxlength="160" placeholder="留给我们两个人的话"></textarea><div class="memory-actions"><button id="memorySave" type="submit">保存回忆</button><button id="memoryCancel" type="button" hidden>取消编辑</button><button id="memoryClear" type="button" hidden>清除自己的心情</button></div></form>
+    <p id="memorySummary" class="muted"></p><div id="memoryList" class="travel-entries"></div><p id="memoryPinHint" class="muted">也可以从旅行手账收藏真实游戏经历。</p><button id="memoryJournal" type="button">打开旅行手账</button>
+  </dialog>
+  <dialog id="mailDialog" class="panel" aria-labelledby="mailTitle"><form method="dialog"><button aria-label="关闭信箱">×</button></form><h2 id="mailTitle">给伙伴的心意</h2><p class="muted">即使不同时上线，也可以留下留言或送一件纪念礼物。礼物不消耗金币。</p><form id="mailCompose"><label for="mailText">留言（最多160字）</label><textarea id="mailText" maxlength="160" rows="3" placeholder="今天想和你说…"></textarea><label for="mailGift">附上一件心意</label><select id="mailGift"><option value="">不附礼物</option><option value="flower">一束花</option><option value="shell">海边贝壳</option><option value="star">一颗星星</option></select><button id="mailSend" type="submit">寄给伙伴</button></form><p id="mailSummary"></p><div id="mailList" class="travel-entries"></div></dialog>
+  <dialog id="wardrobeDialog" class="panel" aria-labelledby="wardrobeTitle"><form method="dialog"><button aria-label="关闭衣柜">×</button></form><h2 id="wardrobeTitle">我们的衣柜</h2><p class="muted">免费选择日常造型，远征时仍穿着职业装备。</p><div id="wardrobeGrid"><button type="button" data-outfit="0" aria-pressed="false"><img src="/art/v25/rc8-idle-warden.webp" alt="" loading="lazy"><span>青溪旅人</span><small>选择</small></button><button type="button" data-outfit="1" aria-pressed="false"><img src="/art/v25/rc8-idle-mystic.webp" alt="" loading="lazy"><span>紫藤少女</span><small>选择</small></button><button type="button" data-outfit="2" aria-pressed="false"><img src="/art/v25/rc8-idle-warden-alt.webp" alt="" loading="lazy"><span>暖阳行者</span><small>选择</small></button><button type="button" data-outfit="3" aria-pressed="false"><img src="/art/v25/rc8-idle-mystic-alt.webp" alt="" loading="lazy"><span>森系手作</span><small>选择</small></button><button type="button" data-outfit="4" aria-pressed="false"><img src="/art/v25/rc8-idle-warden-sailor.webp" alt="" loading="lazy"><span>海风水手</span><small>选择</small></button><button type="button" data-outfit="5" aria-pressed="false"><img src="/art/v25/rc8-idle-mystic-garden.webp" alt="" loading="lazy"><span>向日葵园丁</span><small>选择</small></button></div><p id="wardrobeStatus" role="status" aria-live="polite"></p></dialog>
+  <dialog id="graphicsDialog" class="panel" aria-labelledby="graphicsTitle"><form method="dialog"><button aria-label="关闭">×</button></form><h2 id="graphicsTitle">画质与渲染</h2><p id="graphicsStatus" aria-live="polite">正在检测渲染器…</p><label for="graphicsMode">渲染模式</label><select id="graphicsMode"><option value="gpu">自动 · Phaser GPU / Canvas</option><option value="canvas">兼容 · Canvas</option><option value="three">实验 · Three.js 家园</option></select><label for="graphicsDetail">Three.js 画质</label><select id="graphicsDetail"><option value="balanced">均衡</option><option value="high">精致</option></select><p class="graphics-hint">Three.js 仅覆盖海岸家园，其他区域自动使用原渲染器。切换基础渲染器需要重新进入房间。请先结束远征或小游戏。实验模式需要本地 Three.js 依赖。</p><button id="graphicsApply">应用</button></dialog>
+  <dialog id="journeyDialog" class="panel" aria-labelledby="journeyTitle"><form method="dialog"><button aria-label="关闭旅程指南">×</button></form><h2 id="journeyTitle">今天想一起做什么？</h2><p class="muted">不是任务清单，没有每日奖励或期限。选择喜欢的活动，沿路标自由前往。</p><p id="journeyResources"></p><nav id="journeyTabs" aria-label="旅程分类"><button data-journey="life" type="button">生活</button><button data-journey="explore" type="button">探索</button><button data-journey="together" type="button">双人</button></nav><div id="journeyList"></div></dialog>
+  <dialog id="npcDialog" class="panel" aria-labelledby="npcName"><form method="dialog"><button aria-label="结束交谈">×</button></form><div class="npc-intro"><img id="npcPortrait" alt="居民形象"><div><small id="npcTitle"></small><h2 id="npcName">居民</h2><p id="npcLine" aria-live="polite"></p></div></div><div id="npcOptions"></div><div id="npcQuest"></div><button id="npcBack" hidden>返回话题</button></dialog>
+  <dialog id="mapDialog" class="panel" aria-labelledby="mapTitle"><form method="dialog"><button aria-label="关闭地图">×</button></form><h2 id="mapTitle">伴屿 · 世界地图</h2><p id="mapPosition"></p><svg id="worldChart" viewBox="0 0 340 244" aria-label="世界区域连接图"></svg><p id="mapHelp">点击地图地点或下方目的地，查看路线。旅行不会自动传送；出海与登船需要两人确认。</p><section id="mapPreview" aria-live="polite"></section><div id="mapDestinations"></div><div class="map-actions"><button id="mapPartner">寻找伙伴</button><button id="mapHome">回家导航</button><button id="mapJournal">旅行手账</button></div></dialog>
+  <div id="lobby">
+    <div class="cover-art" aria-hidden="true"></div>
+    <section class="entry" aria-labelledby="title">
+      <p class="wordmark">TOGETHER ISLE</p>
+      <h1 id="title">伴屿</h1>
+      <p class="subtitle">生活的温度 · Together Isle</p>
+      <p class="intro">经营同一座海岛，和伙伴一起踏上远征。</p>
+      <form id="entryForm">
+        <label for="name">旅人名称</label>
+        <input id="name" maxlength="12" placeholder="你的名字" autocomplete="nickname">
+        <label for="room">私人房间</label>
+        <div class="room-field">
+          <input id="room" maxlength="12" placeholder="6–12 位字母或数字" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button id="random" type="button">生成房间码</button>
+        </div>
+        <p class="join-hint">使用伙伴发来的房间码，或生成房间码创建自己的岛屿。</p>
+        <button id="join" class="primary" type="submit">登岛 <span aria-hidden="true">→</span></button>
+      </form>
+      <p id="error" role="status"></p>
+    </section>
+  </div>
+  <aside id="connectionPanel" hidden aria-label="连接状态"><p id="connectionText" role="status" aria-live="polite"></p><div><button id="connectionRetry">立即重连</button><button id="connectionExit">返回登录</button></div></aside>
+  <section id="orientationGate" hidden role="dialog" aria-modal="true" aria-labelledby="orientationTitle"><div><span class="rotate-device" aria-hidden="true">↻</span><h2 id="orientationTitle">横屏游玩</h2><p id="orientationText">请旋转手机，使用横屏探索伴屿。</p><button id="orientationEnter" type="button">进入横屏全屏</button><small>若浏览器限制全屏，仍须横屏才能游玩。</small></div></section>
+  <script src="/vendor/phaser.min.js" defer></script>
+  <script type="module" src="/diorama.js?v=57.0"></script>
+</body>
+</html>

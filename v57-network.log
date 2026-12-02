@@ -1,0 +1,8 @@
+PASS remote invite rejected; five locations
+PASS explicit reject
+PASS shared start and safe separate seats
+PASS natural moment after elapsed time
+PASS shared once-only postcard without rewards
+PASS movement cancels for both
+PASS disconnect cancels
+PASS restart retains postcard, not transient session

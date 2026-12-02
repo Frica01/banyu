@@ -1,0 +1,11 @@
+PASS RC6 directional frame selection, left flip, gestures, campfire lighting, sway, bounded trails and reduced motion
+PASS RC9 wardrobe six previews, selection, authoritative update, new sprite
+PASS RC7 park lobby and four minigame backgrounds
+PASS enemy authoritative hit feedback and tint reset
+PASS RC8 four cast styles and three role projectiles, matching portraits
+PASS RC9 all 24 skill icons, cooldown progress and disabled gating
+desktop PASS nine scene transitions, new terrain textures, scenery occlusion/release, focus visibility, HUD category, real client messages, no page errors
+PASS concurrent actual two-finger move + hold attack
+PASS synthetic independent joystick cancellation retains attack
+mobile PASS real touch coordinate conversion, ground arrival, walk-to-target exactly once, retarget/cancel, obstacle route, fullscreen enter/exit and unsupported fallback, enemy tap, landscape resize, joystick takeover and release, compact menu, two-finger combat
+mobile PASS nine scene transitions, new terrain textures, scenery occlusion/release, focus visibility, HUD category, real client messages, no page errors

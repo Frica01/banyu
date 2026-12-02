@@ -1,0 +1,7 @@
+PASS physical gift and sender privacy
+PASS separate mail
+PASS offline maturation and sealed gift after restart
+PASS ack independent of gift/mail
+PASS recipient-only opening and archive
+PASS independent recap and sender feedback
+PASS SQLite final state

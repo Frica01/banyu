@@ -1,0 +1,3 @@
+PASS old source wrote two owners, outfits and shared wish
+PASS upgraded server reads old data, writes new outfit and serves versioned entry
+PASS second real process restart preserves update and integrity

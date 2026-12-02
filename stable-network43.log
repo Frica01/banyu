@@ -1,0 +1,5 @@
+PASS actual talent selection and state sync
+PASS actual difficulty invite, ready, countdown, talent applied, room state
+PASS actual premature gate rejection
+PASS actual two-player projectile link shared by both clients
+PASS actual expedition room and difficulty preserved after reconnect

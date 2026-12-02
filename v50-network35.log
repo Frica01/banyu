@@ -1,0 +1,10 @@
+PASS physical home-to-forest gate; partner remains home
+PASS forest survey unlocks mountain
+PASS physical forest-to-mountain-to-town gates
+PASS personal visitation and fast travel
+PASS separate travel to same town
+PASS destination choice and shared two-island voyage
+PASS land, reject solo teleport, jointly embark
+PASS second island without returning to town
+PASS both safely return to port
+PASS persisted visit and island discoveries

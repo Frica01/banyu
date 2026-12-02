@@ -1,0 +1,5 @@
+PASS independent scene entry synced to partner
+PASS shared furniture placement and costs
+PASS duplicate placement rejected without charging
+PASS exit does not teleport partner
+PASS SQLite persisted shared furniture

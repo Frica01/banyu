@@ -1,0 +1,26 @@
+"""Offline Chromium render of actual Phaser/client code, with explicit fixture state.
+Not an end-to-end network test. Uses local assets, no remote requests.
+"""
+import base64,json,sys,time,re,os
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));import combat
+root=ROOT/'static';out=ROOT/'screenshots'/'v31';out.mkdir(parents=True,exist_ok=True)
+def data(p):return 'data:'+('image/webp' if p.suffix=='.webp' else 'image/svg+xml')+';base64,'+base64.b64encode(p.read_bytes()).decode()
+assets={p.stem:data(p) for p in (root/'art'/'v25').glob('*.webp')};assets.update({p.stem:data(p) for p in (root/'art').glob('*.svg') if p.stem in ('flowers','bench','lamp','pillar')})
+css=(root/'diorama.css').read_text();css=re.sub(r'url\(/art/v25/([\w-]+)\.webp\)',lambda m:'url('+assets[m[1]]+')',css)
+html=(root/'index.html').read_text();html=re.sub(r'<link rel="stylesheet"[^>]*>','',html);html=re.sub(r'<script[^>]*src=[^>]*></script>','',html);html=html.replace('</head>','<style>'+css+'</style></head>')
+world=(root/'world25.js').read_text().replace('export ','');engine=re.sub(r'^import.*\n','',(root/'engine.js').read_text(),flags=re.M).replace('export function','function').replace('`/art/v25/${key}.webp`','ART[key]').replace('`/art/v25/${key}-walk.webp`','ART[`${key}-walk`]').replace('`/art/${key}.svg`','ART[key]');client=re.sub(r'^import.*\n','',(root/'diorama.js').read_text(),flags=re.M);client=client.replace('`/art/v25/skill-${actor.role}-${ability}.webp`','ART[`skill-${actor.role}-${ability}`]').replace('`/art/v25/portrait-${member.role}.webp`','ART[`portrait-${member.role}`]').replace('`/art/v25/item-${key}.webp`','ART[`item-${key}`]').replace('`/art/v25/item-${item.slot}.webp`','ART[`item-${item.slot}`]').replace('`/art/v25/item-${loot.slot}.webp`','ART[`item-${loot.slot}`]')
+client=client.replace('`/art/v25/life-${f.item}.webp`','ART[`life-${f.item}`]').replace("'/art/v25/life-cat.webp'","ART['life-cat']")
+players=[{'id':0,'name':'Traveler A','x':555,'y':475,'look':0,'scene':'interior'},{'id':1,'name':'Traveler B','x':665,'y':390,'look':1,'scene':'interior'}]
+world_state={'coins':35,'materials':5,'plants':[],'furniture':[],'bridge':1,'unlocked':['forest'],'events':[],'interior':[{'slot':0,'item':'bed'},{'slot':1,'item':'hearth'},{'slot':2,'item':'bookshelf'},{'slot':3,'item':'sofa'},{'slot':4,'item':'rug'},{'slot':5,'item':'table'},{'slot':6,'item':'lamp'}],'life':{'fish':2,'herbs':3,'pet_name':'小橘','pet_affection':2,'meals':{'hearty':1}}}
+fixture={'world':world_state,'players':players,'now':time.time(),'combat':None,'invite':None,'bond':None,'activity':None,'race':None}
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
+    for label,w,h in [('desktop',1440,900),('mobile',390,844)]:
+        page=b.new_page(viewport={'width':w,'height':h},has_touch=label=='mobile',device_scale_factor=1);errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html);page.add_script_tag(path=str(root/'vendor'/'phaser.min.js'));page.add_script_tag(content='const localStorage={getItem:()=>null,setItem:()=>{}};const ART='+json.dumps(assets)+';'+world+'\n'+engine+'\n'+client+'\n'+'''id=0;connected=true;sound=false;guideMode=null;state='''+json.dumps(fixture)+''';stateAt=performance.now();$('#lobby').hidden=true;$('#hud').hidden=false;renderGuide();renderStatus();''');page.wait_for_timeout(1000)
+        expect(page.locator('#interiorStatus')).to_be_visible();expect(page.locator('#homeStatus')).to_be_hidden();assert page.evaluate("game.scene.getScenes(true)[0].land.texture.key==='cottage-interior31'");assert page.evaluate("game.scene.getScenes(true)[0].entities.get('interior-0').visible");page.screenshot(path=str(out/f'interior-{label}.png'))
+        page.locator('#decorateRoom').click();expect(page.locator('#lifeDialog')).to_be_visible();expect(page.locator('#lifeBody .life-grid button')).to_have_count(9);assert page.evaluate("[...document.querySelectorAll('#lifeBody img')].every(i=>i.complete&&i.naturalWidth>0)");page.screenshot(path=str(out/f'furniture-{label}.png'));page.locator('.lifeClose').click()
+        page.evaluate("state.players[0].x=805;state.players[0].y=240;renderStatus()");page.locator('#kitchenOpen').click();expect(page.locator('#lifeTitle')).to_contain_text('厨房');expect(page.get_by_role('button',name='制作海鲜汤')).to_be_enabled();page.screenshot(path=str(out/f'kitchen-{label}.png'));page.locator('.lifeClose').click()
+        page.evaluate("state.players[0].scene='home';state.players[0].x=780;state.players[0].y=260;renderStatus()");page.wait_for_timeout(300);assert page.evaluate("game.scene.getScenes(true)[0].land.texture.key==='court'");assert page.evaluate("!game.scene.getScenes(true)[0].entities.has('traveler-1')");expect(page.locator('#homeStatus')).to_be_visible();page.locator('#merchantOpen').click();expect(page.locator('#lifeTitle')).to_contain_text('商人');page.screenshot(path=str(out/f'merchant-{label}.png'));assert not errors,errors;print(label,'PASS room scene, furniture assets, kitchen, independent scenes and merchant');page.close()
+    b.close()

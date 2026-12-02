@@ -1,0 +1,6 @@
+PASS offline pin, date, wish and mood
+PASS later login sees all shared keepsakes
+PASS partner cannot delete another author record
+PASS both slots confirm wish and record exactly once
+PASS reconnect and live cross-client mood clear
+PASS SQLite persisted shared scrapbook

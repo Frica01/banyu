@@ -1,0 +1,5 @@
+PASS 5.2 desktop shared umbrella, independent seating frame, cook gesture, resident portrait and schedule
+fullscreen result: native fullscreen
+PASS 5.2 landscape shared umbrella, independent seating frame, cook gesture, resident portrait and schedule
+fullscreen result: native fullscreen
+PASS pre-login landscape-only gate, native attempt, rejection fallback, return to portrait blocked

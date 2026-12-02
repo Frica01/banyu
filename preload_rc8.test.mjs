@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {existsSync, statSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+globalThis.window={devicePixelRatio:1,innerWidth:844,innerHeight:390};
+const entries=[];
+globalThis.Phaser={CANVAS:1,AUTO:0,Scene:class{},Scale:{NONE:0},Game:class{constructor(config){const scene=new config.scene[0]();scene.load={image:(key,url)=>entries.push({key,url}),spritesheet:(key,url)=>entries.push({key,url}),svg:(key,url)=>entries.push({key,url})};scene.preload();}}};
+const root=new URL('../static/',import.meta.url);
+const {createGame}=await import(new URL('engine.js',root));
+createGame(()=>({}));
+const paths=entries.map(e=>fileURLToPath(new URL(e.url.slice(1),root)));
+assert.equal(new Set(entries.map(e=>e.key)).size,entries.length,'duplicate key');
+for(const path of paths)assert.ok(existsSync(path),path);
+for(const obsolete of ['world35-forest','world39-forest','rc7-daily-warden','rc6-battle-warden','cottage','ruins','rampart'])assert.ok(!entries.some(e=>e.key===obsolete),obsolete);
+assert.equal(entries.filter(e=>e.key.startsWith('rc8-daily-')||e.key.startsWith('rc8-battle-')).length,9);
+console.log(JSON.stringify({textures:entries.length,bytes:paths.reduce((n,p)=>n+statSync(p).size,0)}));

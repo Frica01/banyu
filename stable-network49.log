@@ -1,0 +1,6 @@
+PASS idle snapshots: 7 received over 1.9s for 48 zero-movement packets from both clients
+PASS malformed/overflow movement does not disconnect
+PASS both actual movements and legacy star challenge starts
+PASS server ends round and synchronizes single reward with no client gameplay messages
+PASS world stays responsive after autonomous settlement
+PASS SQLite exactly-once reward

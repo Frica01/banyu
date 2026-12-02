@@ -1,0 +1,5 @@
+PASS explicit outfit selection and partner synchronization
+PASS invalid index rejected, connection remains usable
+PASS independent partner choice
+PASS reconnect preserves outfit
+PASS SQLite profiles persistence

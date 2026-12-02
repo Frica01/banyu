@@ -1,0 +1,5 @@
+PASS 5.1 desktop route images, classic/random, six-costume pair atlas, hug/dance/rest
+fullscreen result: native fullscreen
+PASS 5.1 landscape route images, classic/random, six-costume pair atlas, hug/dance/rest
+fullscreen result: native fullscreen
+PASS portrait gate, blocked input, rotation, fullscreen attempt and refusal fallback

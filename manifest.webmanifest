@@ -1,0 +1,28 @@
+{
+  "name": "伴屿 · Together Isle",
+  "short_name": "伴屿",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "background_color": "#20373b",
+  "theme_color": "#20373b",
+  "icons": [
+    {
+      "src": "/art/banyu-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/art/banyu-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "orientation": "landscape",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ]
+}

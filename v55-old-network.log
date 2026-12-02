@@ -1,0 +1,6 @@
+PASS first player prepares tree alone
+PASS partner plants asynchronously
+PASS watering duplicate protection
+PASS rose planting through movement
+PASS shared updates after reconnect
+PASS SQLite persistent tree, rose, journal

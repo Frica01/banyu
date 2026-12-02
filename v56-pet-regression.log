@@ -1,0 +1,8 @@
+PASS solo pet appearance, personality and nest
+PASS pet play grows shared affection
+PASS starts persistent search
+PASS offline partner finds completed search
+PASS partner collects without currency
+PASS duplicate claim rejected
+PASS shared collection on reconnect
+PASS SQLite persistence

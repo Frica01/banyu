@@ -1,0 +1,4 @@
+PASS concurrent actual two-finger move + hold attack
+PASS synthetic independent joystick cancellation retains attack
+mobile PASS real touch coordinate conversion, ground arrival, walk-to-target exactly once, retarget/cancel, obstacle route, fullscreen enter/exit and unsupported fallback, enemy tap, landscape resize, joystick takeover and release, compact menu, two-finger combat
+mobile PASS nine scene transitions, new terrain textures, scenery occlusion/release, focus visibility, HUD category, real client messages, no page errors
