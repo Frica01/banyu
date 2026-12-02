@@ -1,6 +1,6 @@
-import {createGame} from './engine.js?v=60.8-release03';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-release03';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-release03';
+import {createGame} from './engine.js?v=60.8-release04';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-release04';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-release04';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];

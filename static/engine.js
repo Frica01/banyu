@@ -4,6 +4,24 @@ const Phaser = globalThis.Phaser;
 const pitch = .72;
 const annex60=mode=>['bedroom','kitchen60'].includes(mode);
 const indoor60=mode=>mode==='interior'||annex60(mode);
+// RELEASE 04: bounded decorative animation; independent of simulation and FPS.
+export function motionBudgetR04(quality='balanced',reduce=false){
+  if(reduce)return {hz:0,grass:0,air:0,water:0,cloth:false};
+  return quality==='economy'?{hz:8,grass:2,air:2,water:4,cloth:false}:quality==='high'?{hz:24,grass:5,air:8,water:15,cloth:true}:{hz:15,grass:3,air:5,water:9,cloth:true};
+}
+export function windR04(t,x=0,weather='clear'){
+  const power=weather==='rain'?1:weather==='mist'?.38:.64;
+  return power*(.65*Math.sin(t*.82+x*.012)+.35*Math.sin(t*1.63+x*.019));
+}
+export function clothFrameR04(t,x,weather,budget,eligible){
+  if(!budget?.cloth||!eligible)return 0;
+  // Three discrete bounded variants; never regenerate a texture at display refresh rate.
+  return Math.round(windR04(Math.floor(t*4)/4,x,weather)*1.4);
+}
+export function airPointR04(i,t,x,y){
+  const phase=(i*.173+t*.075)%1,alpha=Math.sin(phase*Math.PI);
+  return {x:x+Math.sin(t*.37+i*2.4)*26,y:y-14-phase*42+Math.cos(i*2.1)*8,alpha:.23*alpha};
+}
 // RELEASE 03: ordinary text stays readable without growing with the room camera.
 export function labelScaleR03(size,zoom,ratio,active=false){
   return Math.min(1,(active?16:14)/(Math.max(1,size)*Math.max(.01,zoom/Math.max(.01,ratio))));
@@ -51,10 +69,10 @@ const petMotion63=(mode,moving,t,id,reduce)=>{
   const rest=mode==='rest'||mode==='sun',play=mode==='play'||mode==='social';
   if(reduce)return {lift:0,angle:0,stretch:rest?.88:1};
   const phase=t*(play?5:6)+id*1.7;
-  if(rest)return {lift:0,angle:0,stretch:.88+Math.sin(t*2+id)*.018};
-  if(play)return {lift:Math.max(0,Math.sin(phase))*4,angle:Math.sin(phase)*2,stretch:1-Math.cos(phase)*.025};
+  if(rest)return {lift:0,angle:0,stretch:.88+Math.sin(t*1.55+id)*.013};
+  if(play)return {lift:Math.max(0,Math.sin(phase))*3,angle:Math.sin(phase)*2.4,stretch:1-Math.cos(phase)*.025};
   if(moving)return {lift:Math.max(0,Math.sin(phase))*1.6,angle:Math.sin(phase)*1.5,stretch:1};
-  return {lift:0,angle:0,stretch:idleBreath63(t,id,false)};
+  return {lift:0,angle:Math.sin(t*.9+id)*.65,stretch:idleBreath63(t,id,false)};
 };
 // Only group identical, active activities on the same piece of furniture.
 const sharedActivity63=(actors,mode,now)=>{
@@ -125,7 +143,7 @@ export function roomWindows473(){
   // The room texture is 1000×432 in world space, its left edge is x=100.
   return [244,646].map(x=>({x:x+100,glass:[{x:x+105,y:84,w:49,h:23},{x:x+158,y:84,w:49,h:23},{x:x+105,y:110,w:49,h:21},{x:x+158,y:110,w:49,h:21}],sillY:141}));
 }
-export function studioRoom67(mode,finish,theme){
+export function studioRoom67(mode,finish,theme,separateCurtains=false){
   const canvas=document.createElement('canvas');canvas.width=2000;canvas.height=864;
   const ctx=canvas.getContext('2d');ctx.scale(2,2);const {shape,rect,oval,gradient}=studioPen67(ctx);
   const f=roomFinish473(finish,theme);
@@ -182,7 +200,7 @@ export function studioRoom67(mode,finish,theme){
     rect(x+54,83,4,49,'#b4a088');rect(x+5,107,102,3,'#b4a088');
     line(`M${x+55} 84 v47 m-49 -23 h100`,'#e8d6b8',.85);
     rect(x-6,70,124,3,'#8a7058',1);
-    for(const side of [-1,1]){
+    if(!separateCurtains)for(const side of [-1,1]){
       const cx=side<0?x-4:x+116;
       const d=side<0?`M${cx-8} 73 h20 q-7 26 -2 39 l-5 30 h-22 q12 -23 9 -69Z`:`M${cx-12} 73 h20 q-3 43 9 69 h-22 l-5 -30 q5 -13 -2 -39Z`;
       shape(d,gradient(cx-12,73,cx+12,140,cloth[0],cloth[1]),'#806f5b70',.8);
@@ -205,6 +223,19 @@ export function studioRoom67(mode,finish,theme){
     line('M469 77 h62','#e2d1b3',.8);
   }
   rect(467,389,66,9,'#b29776',2);line('M469 390 h62','#e6cdb0',1);return canvas;
+}
+// 64×144 reusable curtain texture, pivoted at the fixed top rail.
+export function studioCurtainR04(style){
+  const canvas=document.createElement('canvas');canvas.width=64;canvas.height=144;
+  const ctx=canvas.getContext('2d');ctx.scale(2,2);
+  const {shape,rect,gradient}=studioPen67(ctx);
+  const [light,dark]=({linen:['#e8e0ce','#b5a78f'],ocean:['#afc5c7','#6b9197'],rose:['#e1bcb0','#b1847d']})[style]||['#e8e0ce','#b5a78f'];
+  shape('M8 1 H28 Q21 27 26 40 L21 70 H0 Q12 47 8 1Z',gradient(0,0,30,65,light,dark),'#806f5b70',.8);
+  for(let j=0;j<4;j++){const x=9+j*5;
+    shape(`M${x} 3 Q${x-4} 25 ${x-2} 39 L${x-7} 68`,null,'#65574850',.8);
+    shape(`M${x+1} 4 Q${x-3} 25 ${x-1} 39 L${x-6} 68`,null,'#fff0d54c',.7);}
+  shape('M7 39 Q17 43 26 39',null,'#c5a779',2);
+  return canvas;
 }
 // Beta 4.7.1: hand-shaped editorial character silhouettes, in the existing 224px canvas.
 // Local coordinates only: standing soles remain at y=216; seated anchor stays compatible.
@@ -236,7 +267,7 @@ export function pairEase472(mode,phase,duration){
   const u=socialBlend64(phase,Math.max(.1,duration));
   return u*u*(3-2*u);
 }
-export function studioPerson67(config,direction,step,seated,blink,contactSide=0,action='idle'){
+export function studioPerson67(config,direction,step,seated,blink,contactSide=0,action='idle',clothWind=0){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=224;
   const ctx=canvas.getContext('2d'),{shape,rect,oval,gradient}=studioPen67(ctx);
   const c=config,side=direction==='side',back=direction==='back';
@@ -251,8 +282,8 @@ export function studioPerson67(config,direction,step,seated,blink,contactSide=0,
   const fabric=(d,col,shadow,x,y,x2,y2)=>shape(d,gradient(x,y,x2,y2,col,shadow),tone(shadow,-13),.9);
   // Long hair is a silhouette behind the shoulder, not an enlarged head.
   if(c.hair==='long'||c.hair==='bob'){
-    const h=c.hair==='long'?49:17;
-    fabric(`M${hx-17} ${hy-13} Q${hx-23} ${hy-31} ${hx+1} ${hy-23} Q${hx+24} ${hy-24} ${hx+22} ${hy+6} L${hx+24} ${hy+h} Q${hx+4} ${hy+h+7} ${hx-22} ${hy+h-2} Q${hx-17} ${hy+11} ${hx-17} ${hy-13}Z`,hairLight,hairDark,hx-20,hy,hx+23,hy+h);
+    const h=c.hair==='long'?49:17,flutter=c.hair==='long'?clothWind*2:0;
+    fabric(`M${hx-17} ${hy-13} Q${hx-23} ${hy-31} ${hx+1} ${hy-23} Q${hx+24} ${hy-24} ${hx+22} ${hy+6} L${hx+24+flutter} ${hy+h} Q${hx+4+flutter} ${hy+h+7} ${hx-22+flutter} ${hy+h-2} Q${hx-17} ${hy+11} ${hx-17} ${hy-13}Z`,hairLight,hairDark,hx-20,hy,hx+23,hy+h);
   }
   // Feet, knee articulation and tapered trouser legs; the grounded foot does not float.
   function leg(sign,far){
@@ -297,10 +328,10 @@ export function studioPerson67(config,direction,step,seated,blink,contactSide=0,
     line(`M${112+k*(waist-2)} ${hip-17} q${-k*4} 5 ${-k*8} 6`,tone(top,-13),.8);
   }
   if(c.bottom!=='pants'){
-    const hem=seated?179:190,spread=seated?27:23;
+    const hem=seated?179:190,spread=seated?27:23,flutter=seated?0:clothWind*2;
     const shade=c.bottom==='dress'?clothDark:lowerDark,light=c.bottom==='dress'?clothLight:lowerLight;
-    fabric(`M${112-waist} ${hip-9} Q112 ${hip-6} ${112+waist} ${hip-9} L${112+spread+swing*2} ${hem} Q112 ${hem+8} ${112-spread+swing*2} ${hem}Z`,light,shade,88,hip,137,hem);
-    for(const k of [-1,0,1])line(`M${112+k*8} ${hip+1} Q${112+k*12} ${hem-12} ${112+k*16+swing*2} ${hem-1}`,tone(shade,-9),.8);
+    fabric(`M${112-waist} ${hip-9} Q112 ${hip-6} ${112+waist} ${hip-9} L${112+spread+swing*2+flutter} ${hem} Q112 ${hem+8} ${112-spread+swing*2+flutter} ${hem}Z`,light,shade,88,hip,137,hem);
+    for(const k of [-1,0,1])line(`M${112+k*8} ${hip+1} Q${112+k*12} ${hem-12} ${112+k*16+swing*2+flutter} ${hem-1}`,tone(shade,-9),.8);
   }
   if(!back){
     const front=side?122:112;
@@ -534,6 +565,7 @@ export function createGame(readState, options = {}) {
     create() {
       this.land = this.add.image(0, 0, 'court').setDepth(-2000);
       this.groundDetail = this.add.graphics().setDepth(-1100);
+      this.breezeR04=this.add.graphics().setDepth(-619);this.airR04=this.add.graphics().setDepth(980);this.breezeTickR04=null;
       this.floor = this.add.graphics().setDepth(-1000);
       this.waterSurface = this.add.graphics().setDepth(-638);
       this.effects = this.add.graphics().setDepth(990);
@@ -602,17 +634,17 @@ export function createGame(readState, options = {}) {
     }
     wardrobe67(config,frame){return appearanceValid60(config)?studioPerson67(config,frame===29?'side':frame===34?'back':'front',null,frame===55,false):null;}
     room67(mode,finish,theme){
-      const f=roomFinish473(finish,theme),key='room67-'+[mode,f.wall,f.floor,f.curtain,'r03'].join('-');
-      return this.studioCache66('room67',key,()=>this.textures.addCanvas(key,studioRoom67(mode,finish,theme)),3)?key:null;
+      const f=roomFinish473(finish,theme),key='room67-'+[mode,f.wall,f.floor,f.curtain,'r04'].join('-');
+      return this.studioCache66('room67',key,()=>this.textures.addCanvas(key,studioRoom67(mode,finish,theme,true)),3)?key:null;
     }
     personConfig472(profile,outfit){
       const classic=['short','long','short','bob','short','long','bob','short','bun','long'];const i=Math.max(0,outfits.indexOf(outfit));
       return profile?.appearance60?.active&&appearanceValid60(profile.appearance60.config)?profile.appearance60.config:{hair:classic[i],hairColor:['chestnut','ink','honey','chestnut'][i%4],top:['cardigan','sweater','sailor'][i%3],topColor:['mint','lavender','cream','rose','ocean','ochre'][i%6],bottom:i%2?'skirt':'pants',bottomColor:i%2?'cream':'denim',head:'none',accessory:'none'};
     }
-    person67(profile,outfit,direction,step,seated,blink,contactSide=0,action='idle'){
+    person67(profile,outfit,direction,step,seated,blink,contactSide=0,action='idle',clothWind=0){
       const config=this.personConfig472(profile,outfit);
-      const key='person67-472-r03-'+Object.keys(appearanceOptions60).map(k=>config[k]).join('-')+(contactSide?'-contact'+contactSide:'')+(action==='idle'?'':'-'+action)+'-'+direction+'-'+step+'-'+Number(seated)+'-'+Number(blink);
-      return this.studioCache66('person67',key,()=>this.textures.addCanvas(key,studioPerson67(config,direction,step,seated,blink,contactSide,action)),80)?key:null;
+      const key='person67-472-r04-'+Object.keys(appearanceOptions60).map(k=>config[k]).join('-')+(contactSide?'-contact'+contactSide:'')+(action==='idle'?'':'-'+action)+(clothWind?'-wind'+clothWind:'')+'-'+direction+'-'+step+'-'+Number(seated)+'-'+Number(blink);
+      return this.studioCache66('person67',key,()=>this.textures.addCanvas(key,studioPerson67(config,direction,step,seated,blink,contactSide,action,clothWind)),80)?key:null;
     }
     prop67(item,style,side,asset){
       if(side||!['sofa','table','rug','bookshelf','plant','lamp'].includes(item))return null;
@@ -795,7 +827,7 @@ export function createGame(readState, options = {}) {
         if (battle) this.land.setPosition(500, 293 * pitch).setDisplaySize(1140, 937 * pitch);
         else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
         else this.land.setPosition(600, 277 * pitch).setDisplaySize(1370, 1080 * pitch);
-        this.drawGroundDetail(mode);
+        this.drawGroundDetail(mode);this.breezeTickR04=null;this.breezeR04.clear();this.airR04.clear();
         this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;
       }
       if(indoor60(mode)){const theme=annex60(mode)?state?.world?.house60?.rooms?.[mode]?.theme:state?.world?.home53?.theme;const key=this.room67(mode,this.finishes60(state,mode),theme)||(['sage','rose'].includes(theme)?'v53-room-'+theme:coastalArt('rc2-interior'));if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
@@ -816,7 +848,7 @@ export function createGame(readState, options = {}) {
       const sharedSeat=!battle&&sharedActivity63(actors,mode,now);
       const sharedUmbrella=!battle&&state?.atmosphere?.weather==='rain'&&actors.length===2&&actors.every(a=>a.umbrella)&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<=62&&['home','town','forest','mountain','island','park','yard60'].includes(mode);
       this.bedPieces63=indoor60(mode)?(annex60(mode)?state?.world?.house60?.rooms?.[mode]?.furniture:state?.world?.interior)||[]:[];
-      this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.light475=daylight475(this.worldHour,mode);this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.light475=daylight475(this.worldHour,mode);this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;this.motionR04=motionBudgetR04(options.quality,this.reducedMotion);this.weatherR04=state?.atmosphere?.weather||'clear';
       const camera = this.cameras.main;
       this.pairFocus=!battle&&actors.length===2&&(date||socialModes64.slice(1).includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<160;
       const width = camera.width / pixelRatio, height = camera.height / pixelRatio;
@@ -892,6 +924,7 @@ export function createGame(readState, options = {}) {
       else {this.land.clearTint();this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;}
       if(mode==='sea'&&me){const leader=actors.find(p=>p.id===state.bond?.leader);if(leader)this.label('boat-label','双人航行 · '+leader.name+' 掌舵',leader.x+11,leader.y*pitch-91,'#ffe5ad',12);}
       if(!battle&&me)this.applyOcclusion(me,dt);
+      this.drawCurtainsR04(state,mode,t);
       this.drawLivingWorld(state,mode,t,dt,!!battle);
       this.pairArms.clear();
       const social=state?.bond;
@@ -1035,7 +1068,7 @@ export function createGame(readState, options = {}) {
             if(mode==='yard60')layer.fillStyle(0xffe5b6,.76*night).fillCircle(lx,py,3.5);
             if(rain>.02)for(let j=0;j<5;j++)this.lightLayer.fillStyle(0xffd5a0,.03*night*rain).fillEllipse(lx,ly*pitch+8+j*4,31-j*4,3);
           }
-          if(!reduce&&!this.quiet64&&cloud<.8&&['home','forest','yard60'].includes(mode))for(let i=0;i<15;i++){
+          if(!reduce&&!this.quiet64&&cloud<.8&&['home','forest','yard60'].includes(mode))for(let i=0;i<Math.min(15,(this.motionR04?.air||0)*2);i++){
             const px=230+(i*137%730)+Math.sin(t*.6+i)*10,py=160+(i*83%230)+Math.cos(t*.9+i)*6;
             const alpha=night*(1-cloud)*(.18+.32*Math.pow(Math.sin(t*.9+i),2));
             layer.fillStyle(0xffe5b0,alpha).fillCircle(px,py,1.25);
@@ -1044,7 +1077,7 @@ export function createGame(readState, options = {}) {
         if(rain>.008){
           layer.fillStyle(0x748e9c,.075*rain).fillRect(x,y,w,h);
           if(!reduce){
-            const count=this.quiet64?36:64;
+            const count=options.quality==='economy'?24:this.quiet64?36:64;
             for(let i=0;i<count;i++){const p=rainPoint475(i,t,w,h);layer.lineStyle(i%2?.9:.6,0xd7e7ee,(i%2?.23:.14)*rain).lineBetween(x+p.x,y+p.y,x+p.x-3,y+p.y+p.length);}
           }
         }
@@ -1200,36 +1233,65 @@ export function createGame(readState, options = {}) {
       for(let j=9;j>=1;j--)g.fillStyle(j>5?0xc79058:0xffd8a3,.014*p*(10-j)/3).fillEllipse(x,y*pitch,r*j/4,r*j/8);
     }
 
+    drawCurtainsR04(state,mode,t){
+      if(!indoor60(mode)||!this.land.texture.key.startsWith('room67-')||!this.land.texture.key.endsWith('-r04'))return;
+      const theme=annex60(mode)?state?.world?.house60?.rooms?.[mode]?.theme:state?.world?.home53?.theme;
+      const style=roomFinish473(this.finishes60(state,mode),theme).curtain,key='curtain-r04-'+style;
+      const tex=this.studioCache66('curtainR04',key,()=>this.textures.addCanvas(key,studioCurtainR04(style)),3);
+      if(!tex)return;
+      const budget=this.motionR04||motionBudgetR04(options.quality,this.reducedMotion);
+      for(const [i,win] of roomWindows473().entries())for(const sign of [-1,1]){
+        const x=win.x+(sign<0?-4:116),id='curtain-r04-'+i+'-'+sign;
+        const angle=budget.hz?windR04(t,x,this.weatherR04)*sign*.95:0;
+        this.sprite(id,key,x,73/pitch,72,{width:32,depth:-1980,flip:sign>0,angle});
+        this.entities.get(id).setOrigin(.5,0);
+      }
+    }
     drawLivingWorld(state,mode,t,dt,battle){
-      const g=this.lifeLayer,reduce=this.reducedMotion,weather=state?.atmosphere?.weather||'clear';
-      // Bounded purely cosmetic particles. All hitboxes and interaction anchors stay unchanged.
-      if(reduce){this.traces=[];this.steps.clear();return;}
-      this.traces=this.traces.filter(p=>t-p.at<.65);
-      for(const p of this.traces){const a=1-(t-p.at)/.65;g.fillStyle(0xdee5c2,.26*a).fillEllipse(p.x+p.side*4,p.y*pitch+2,6,3);}
-      if(battle)return;
+      const g=this.lifeLayer,reduce=this.reducedMotion,weather=this.weatherR04||'clear';
+      const budget=this.motionR04||motionBudgetR04(options.quality,reduce);
+      // Foot traces still use the ordinary transient layer; environmental graphics persist
+      // between low-frequency ticks instead of rebuilding commands every display frame.
+      if(reduce){this.traces=[];this.steps.clear();}
+      else{
+        this.traces=this.traces.filter(p=>t-p.at<.65);
+        for(const p of this.traces){const a=1-(t-p.at)/.65;g.fillStyle(0xdee5c2,.26*a).fillEllipse(p.x+p.side*4,p.y*pitch+2,6,3);}
+      }
+      if(battle||!budget.hz){
+        if(this.breezeTickR04!==null){this.breezeR04.clear();this.airR04.clear();this.breezeTickR04=null;}
+        return;
+      }
       for(const sprite of this.entities.values()){
         if(!sprite.visible)continue;
-        if(sprite.texture.key==='rc4-grove'||sprite.texture.key.endsWith('-rc4-grove'))sprite.setAngle(Math.sin(t*1.35+sprite.x*.037)*(weather==='rain'?1.55:.9));
-        if(['rc5-bloom','rc5-sprout','crop32-herb','crop32-wheat','crop32-tomato'].includes(sprite.texture.key))sprite.setAngle(Math.sin(t*2.1+sprite.x*.04)*2.3);
+        if(sprite.texture.key==='rc4-grove'||sprite.texture.key.endsWith('-rc4-grove'))sprite.setAngle(windR04(t,sprite.x,weather)*1.8);
+        if(['rc5-bloom','rc5-sprout','crop32-herb','crop32-wheat','crop32-tomato'].includes(sprite.texture.key)||sprite.texture.key.startsWith('v55-flower-'))sprite.setAngle(windR04(t,sprite.x,weather)*3.2);
       }
+      const tick=Math.floor(t*budget.hz),phase=state?.atmosphere?.phase||'day',stamp=mode+':'+weather+':'+phase+':'+budget.hz+':'+tick;
+      if(this.breezeTickR04===stamp)return;
+      this.breezeTickR04=stamp;
+      const breeze=this.breezeR04,air=this.airR04,clock=tick/budget.hz;breeze.clear();air.clear();
       const patches={home:[[310,250],[410,242],[806,243],[898,245],[285,397],[550,452],[925,300],[374,463],[487,429]],town:[[300,250],[405,244],[605,243],[705,249],[815,258],[934,370],[315,464]],forest:[[420,259],[462,260],[663,407],[705,401],[775,231],[815,228]],mountain:[[403,257],[448,255],[628,410],[684,410],[775,210]]}[mode]||[];
-      for(const [i,[x,y]] of patches.entries())for(let j=0;j<5;j++){
+      for(const [i,[x,y]] of patches.entries())for(let j=0;j<budget.grass;j++){
         const px=x+Math.sin(i*19+j*2.7)*22,py=y*pitch+Math.cos(i*13+j*2.2)*8;
-        const sway=Math.sin(t*2.2+i+j*.7)*(weather==='rain'?3.5:2);
-        g.lineStyle(1.1,0x71945e,.68).lineBetween(px,py,px+sway,py-6-j%3);
-        if(j%3===0)g.fillStyle(0xf2d8a7,.75).fillCircle(px+sway,py-6-j%3,1.8);
+        const sway=windR04(clock,px,weather)*3.5;
+        breeze.lineStyle(1.1,0x71945e,.65).lineBetween(px,py,px+sway,py-6-j%3);
+        if(j%3===0)breeze.fillStyle(0xf2d8a7,.72).fillCircle(px+sway,py-6-j%3,1.6);
       }
-      if(weather==='clear'&&state?.atmosphere?.phase!=='night'){
-        for(const [i,[x,y]] of patches.slice(0,5).entries()){
-          const px=x+Math.sin(t*.48+i*2)*23,py=y*pitch-17+Math.cos(t*.72+i)*9;
-          const wing=1+Math.abs(Math.sin(t*12+i))*3.2;
-          this.effects.fillStyle(i%2?0xf4d7a0:0xf2e8c9,.72).fillEllipse(px-wing*.7,py,wing*1.5,3.5).fillEllipse(px+wing*.7,py,wing*1.5,3.5);
+      if(indoor60(mode)&&weather==='clear'&&this.light475?.sun>.18){
+        for(const [i,win] of roomWindows473().entries())for(let j=0;j<Math.ceil(budget.air/2);j++){
+          const p=airPointR04(i*5+j,clock,win.x+56,218);
+          air.fillStyle(0xffecc0,p.alpha*this.light475.sun).fillCircle(p.x,p.y,.75+j%2*.3);
+        }
+      }else if(weather==='clear'&&phase!=='night'){
+        for(const [i,[x,y]] of patches.slice(0,budget.air).entries()){
+          const p=airPointR04(i,clock,x,y*pitch),wing=1+Math.abs(Math.sin(clock*7+i))*2;
+          air.fillStyle(i%2?0xf4d7a0:0xf2e8c9,p.alpha+.22).fillEllipse(p.x-wing*.7,p.y,wing*1.5,2.4).fillEllipse(p.x+wing*.7,p.y,wing*1.5,2.4);
         }
       }
-      if(mode==='sea')for(let i=0;i<15;i++){
-        const x=140+(i*127+t*9)%920,y=(100+i*47%460)*pitch;
+      if(mode==='sea')for(let i=0;i<budget.water;i++){
+        const x=140+(i*127+clock*9)%920,y=(100+i*47%460)*pitch;
         if([[540,265,112],[830,340,94]].some(([cx,cy,r])=>Math.hypot(x-cx,y/pitch-cy)<r))continue;
-        const a=.12+.09*Math.sin(t*1.8+i);g.lineStyle(1.1,0xd0eee6,a).lineBetween(x-13,y,x+13,y-1);
+        const alpha=.12+.09*Math.sin(clock*1.8+i);breeze.lineStyle(1.1,0xd0eee6,alpha).lineBetween(x-13,y,x+13,y-1);
       }
     }
 
@@ -1545,7 +1607,9 @@ export function createGame(readState, options = {}) {
       const artFlip=artDirection==='side'&&v.flip;
       const contactSide=paired&&!artSeated?pairSide472(actor.id,social.leader,social.mode,actor.partnerX-v.x,actor.partnerY-v.y,artFlip):0;
       const action476=paired?'idle':dailyPose476(actor,living,profile,now);
-      const original=!battle&&!actor.aboard&&this.person67(profile,outfit,artDirection,artStep,artSeated,blink,contactSide,action476);
+      const configR04=!battle&&!actor.aboard?this.personConfig472(profile,outfit):null;
+      const flutter=clothFrameR04(t,v.x,this.weatherR04,this.motionR04,!!configR04&&!reduce&&!moving&&!paired&&!living&&!artSeated&&action476==='idle'&&!indoor60(this.mode)&&(configR04.hair==='long'||configR04.bottom!=='pants'));
+      const original=!battle&&!actor.aboard&&this.person67(profile,outfit,artDirection,artStep,artSeated,blink,contactSide,action476,flutter);
       const custom=!original&&!battle&&profile?.appearance60?.active?this.appearanceTexture(profile.appearance60.config):null;
       const customFrame=walkingArt?frame:pairArt?43+frame:24+frame;
       const asset=custom||(walkingArt?walkSheet(costume):pairArt?'v51-pair-'+outfit:directionSheet(costume)),sourceFrame=custom?customFrame:frame;
