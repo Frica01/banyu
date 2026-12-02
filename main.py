@@ -22,6 +22,7 @@ import appearance60
 import pets60
 import hearth60
 import memories60
+import story_rebirth
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -100,6 +101,7 @@ def state(r, viewer=None, timestamp=None, shared=None):
         shared={'type':'state','memory60':memories60.summary(r['world']),'collections58':collections58.snapshot(r,timestamp),'dates57':dates57.snapshot(r,timestamp,walkable),'homecoming':None,'world':{k:v for k,v in r['world'].items() if k not in ('owners','profiles','home56','appearance60','memories60')},'players':[{k:v for k,v in p.items() if k not in ('last','cool')} for p in r['players'].values()],'race':r['race'],'activity':r.get('activity'),'bond':r.get('bond'),'combat':r.get('combat'),'invite':r.get('invite'),'party':r.get('party'),'navigation':navigation.snapshot(r),'secrets':navigation.secret_snapshot(r,timestamp),'atmosphere':atmosphere.snapshot(r,timestamp),'now':timestamp,'exploration':{'voyage':r.get('voyage33'),'fishing':r.get('fishing33',{}),'event':exploration.event(timestamp)}}
     result=dict(shared)
     result['homecoming']=homecoming.snapshot(r['world'],viewer)
+    result['story_rebirth']=story_rebirth.snapshot(r,viewer)
     if viewer==1 and result['activity'] and result['activity']['kind']=='puzzle':
         result['activity']={k:v for k,v in result['activity'].items() if k!='symbols'}
     return result
@@ -490,6 +492,14 @@ async def play(ws:WebSocket,code:str):
                     continue
                 elif kind=='atmosphere':
                     msg=atmosphere.handle(r,p,m,t,walkable)
+                elif kind=='story_rebirth':
+                    if t<p.get('story_rebirth_at',0):continue
+                    p['story_rebirth_at']=t+.4
+                    updated,msg=story_rebirth.handle(r,p,m)
+                    if updated:save(r)
+                    await asyncio.wait_for(ws.send_json({'type':'story_rebirth_result','ok':updated,'message':msg}),.35)
+                    if updated:await broadcast(r)
+                    continue
                 elif kind=='navigation':
                     msg=navigation.handle(r,p,m,t,walkable)
                 elif kind=='party':

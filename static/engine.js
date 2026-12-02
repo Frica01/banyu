@@ -5,7 +5,7 @@ const pitch = .72;
 const annex60=mode=>['bedroom','kitchen60'].includes(mode);
 const indoor60=mode=>mode==='interior'||annex60(mode);
 // Mobile polish: view-only zoom, independent of server/world positions.
-export function clampViewZoomR07(value){return Number.isFinite(value)?Math.max(.75,Math.min(2,value)):1;}
+export function clampViewZoomR07(value){return Number.isFinite(value)?Math.max(.75,Math.min(3,value)):1;}
 export function wheelZoomR07(value,delta,mode=0){
   if(!Number.isFinite(delta)||!delta)return clampViewZoomR07(value);
   const pixels=delta*(mode===1?16:mode===2?400:1);

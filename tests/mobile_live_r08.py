@@ -150,6 +150,18 @@ def run(browser,label,w,h,touch):
         page.locator('#soloMode').click();page.locator('#name').fill('测试旅人');page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed&&banyuDiagnostics().cameraZoom>0",timeout=60000)
         original=page.evaluate("banyuDiagnostics().cameraZoom")
+        assert page.locator('#storyOpen').is_visible() and page.locator('#storyTracker').is_visible()
+        page.locator('#storyOpen').click();assert page.locator('#storyDialog').is_visible()
+        assert page.locator('#storySteps .story-step').count()==6
+        page.screenshot(path=str(OUT/f'rebirth-i-story-{label}.png'))
+        page.locator('#storyDialog .dialog-close-r10 button').click()
+        page.wait_for_function('banyuDiagnostics().zoomAllowed')
+        for _ in range(14):
+            if page.locator('#zoomPlusR08').is_disabled():break
+            page.locator('#zoomPlusR08').click()
+        assert page.evaluate('banyuDiagnostics().zoom===3') and page.locator('#zoomPlusR08').is_disabled()
+        page.screenshot(path=str(OUT/f'rebirth-i-zoom300-{label}.png'))
+        page.locator('#zoomResetR07').click();page.wait_for_function('banyuDiagnostics().zoom===1')
         if touch:
             assert page.locator('#moreActions #todayR02').count()==1
             assert page.locator('#moreActions #dateOpen').count()==1

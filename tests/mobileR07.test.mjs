@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.window={devicePixelRatio:1};
 const {clampViewZoomR07,wheelZoomR07,cameraBoundsR07,createPinchR07,anchoredCenterR09,nameplateLift,foregroundOverlap}=await import('../static/engine.js');
-test('wheel and pinch zoom stay within 75–200 percent',()=>{
- assert.equal(clampViewZoomR07(NaN),1);assert.equal(clampViewZoomR07(.1),.75);assert.equal(clampViewZoomR07(99),2);
+test('wheel and pinch zoom stay within 75–300 percent',()=>{
+ assert.equal(clampViewZoomR07(NaN),1);assert.equal(clampViewZoomR07(.1),.75);assert.equal(clampViewZoomR07(99),3);
  assert.ok(wheelZoomR07(1,-100)>1);assert.ok(wheelZoomR07(1,100)<1);
- assert.equal(wheelZoomR07(2,-100),2);assert.equal(wheelZoomR07(.75,100),.75);
+ assert.equal(wheelZoomR07(3,-100),3);assert.ok(wheelZoomR07(2,-100)>2);assert.equal(wheelZoomR07(.75,100),.75);
  const g=createPinchR07();assert.equal(g.down(1,0,0,1),false);assert.equal(g.down(2,100,0,1),true);
  assert.equal(g.move(2,150,0),1.5);assert.equal(g.move(2,50,0),.75);
  assert.equal(g.up(2,50,0),false);assert.equal(g.up(1,0,0),false);assert.equal(g.active,false);
