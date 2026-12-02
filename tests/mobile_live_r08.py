@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'screenshots'/'v64rebirth';OUT.mkdir(parents=True,exist_ok=True)
 URL='http://127.0.0.1:8768'
 def fit(page):
-    page.wait_for_function("window.banyuDiagnostics?.().build==='bugfix11'")
+    page.wait_for_function("window.banyuDiagnostics?.().build==='bugfix12'")
     return page.evaluate("""()=>{const l=document.querySelector('#lobby'),r=l.getBoundingClientRect(),v=visualViewport;
       const keys=['#name','#join','#soloMode','#duoMode',...document.querySelector('#duoFields').hidden?[]:['#room','#random']];
       return {fit:l.scrollHeight<=l.clientHeight+1&&l.scrollWidth<=l.clientWidth+1&&keys.every(k=>{const b=document.querySelector(k).getBoundingClientRect();return b.width>0&&b.height>0&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.right<=v.width+1&&b.bottom<=v.height+1}),layout:[l.clientWidth,l.clientHeight],visible:[v.width,v.height]};}""")
@@ -17,8 +17,8 @@ def run(browser,label,w,h,touch):
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     try:
         response=page.goto(URL,wait_until='domcontentloaded');assert 'no-cache' in response.headers.get('cache-control','')
-        page.wait_for_function("window.banyuDiagnostics?.().build==='bugfix11'")
-        assert page.locator('#buildR08').inner_text()=='移动端修复 R11'
+        page.wait_for_function("window.banyuDiagnostics?.().build==='bugfix12'")
+        assert page.locator('#buildR08').inner_text()=='操作修复 R12'
         if touch:
             for mode in ['duo','solo']:
                 page.locator('#'+mode+'Mode').click();result=fit(page);assert result['fit'],(label,mode,result);page.screenshot(path=str(OUT/f'live-r08-{label}-{mode}.png'))
@@ -69,7 +69,7 @@ def run(browser,label,w,h,touch):
             print('INPUT DIAGNOSTICS',label,json.dumps(page.evaluate('banyuDiagnostics()'),ensure_ascii=False),flush=True)
             page.screenshot(path=str(OUT/f'failed-r10-zoom-{label}.png'));raise
         assert page.evaluate('!!banyuDiagnostics().anchor');page.screenshot(path=str(OUT/f'live-r08-zoom-{label}.png'))
-        page.locator('#zoomResetR07').click();page.wait_for_function("banyuDiagnostics().zoom===1")
+        page.locator('#zoomResetR07').click();page.wait_for_function("banyuDiagnostics().zoom===1&&banyuDiagnostics().anchor===null")
         # Reopen ordinary UI and verify visible return, no keyboard movement
         # through a modal, and no stale zoom state after returning to lobby.
         if not page.locator('#bag').is_visible():page.locator('#menu').click()

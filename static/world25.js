@@ -50,6 +50,22 @@ export function terrainRoute(g,start,end,boat=false){
   }return null;
 }
 
+// BUGFIX 03: do not cut an obstacle corner just because an intermediate
+// waypoint is within its tolerance. The server remains collision authority.
+export function advanceTapR12(g,path,index,pos,boat=false){
+  while(index<path.length){
+    const p=path[index],last=index===path.length-1,d=Math.hypot(p[0]-pos[0],p[1]-pos[1]);
+    if(d>(last?7:9))break;
+    if(!last&&!segmentClear(g,pos,path[index+1],boat)&&d>1.5)break;
+    index++;
+  }
+  return index;
+}
+export function tapVectorR12(point,pos,final){
+  const dx=point[0]-pos[0],dy=point[1]-pos[1],d=Math.hypot(dx,dy);
+  const scale=Math.max(final?24:18,d);
+  return [dx/scale,dy/scale];
+}
 // RELEASE 02: optional ideas derived only from the current authoritative snapshot.
 export function todayIdeasR02(state,id){
   const own=state?.players?.find(p=>p.id===id);

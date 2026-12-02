@@ -1,6 +1,6 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix02';
-import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix02';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02} from './world25.js?v=60.8-bugfix02';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-bugfix03';
+import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix03';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix03';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -675,35 +675,46 @@ function chooseTapPath(g,start,point,target,boat){
   for(const end of candidates.slice(0,10)){const path=terrainRoute(g,start,end,boat);if(path)return {path,end};}return null;
 }
 function startTap(pt,target=null){
+  if(pinchR07.gesture||blockingDialogR10())return;
   stopStick();
   clearTap();const a=tapActor();if(!a)return;
   if(['sail','ride'].includes(state.bond?.mode)&&state.bond.leader!==id){if(target&&Math.hypot(a.x-target.point[0],a.y-target.point[1])<=target.range){interact(target);return;}notice('当前由伙伴带路');return;}
   const g=tapGeometry(),boat=bikeRouteOffset(),start=[a.x,a.y],point=target?.point||[pt.x,pt.y];
   if(target&&Math.hypot(a.x-point[0],a.y-point[1])<=target.range-8){interact(target);return;}
   const route=chooseTapPath(g,start,point,target,boat);if(!route){notice('这里暂时无法到达');return;}
-  tapGoal={...route,target,scene:tapScene(),index:1,last:[a.x,a.y],progress:performance.now(),created:performance.now(),replan:performance.now(),geometry:JSON.stringify(g)};$('#tapStop').hidden=false;
+  const t=performance.now();tapGoal={...route,target,scene:tapScene(),index:1,last:[a.x,a.y],progress:t,created:t,replan:t,geometry:JSON.stringify(g)};$('#tapStop').hidden=false;
 }
 function tapMovement(){
   if(!tapGoal)return [0,0];let goal=tapGoal;const a=tapActor(),t=performance.now();
-  if(!a||goal.scene!==tapScene()||t-goal.created>25000||state.combat&&a.hp<=0){clearTap();return [0,0];}
+  if(!a||goal.scene!==tapScene()||state.combat&&a.hp<=0||pinchR07.gesture){clearTap();return [0,0];}
+  if(t-goal.created>25000){clearTap();notice('行走超时，请重新选择目的地');return [0,0];}
   if(goal.target){const target=tapTargets().find(q=>sameTarget(q,goal.target)||(q.type==='companion'&&q.player===goal.target.player));if(!target){clearTap();notice('交互目标已变化');return [0,0];}
     if(Math.hypot(a.x-target.point[0],a.y-target.point[1])<=target.range-8){clearTap();interact(target);return [0,0];}
-    if(Math.hypot(target.point[0]-goal.target.point[0],target.point[1]-goal.target.point[1])>30&&t-goal.replan>550){startTap({x:target.point[0],y:target.point[1]},target);return [0,0];}}
-  const g=tapGeometry(),boat=bikeRouteOffset(),pos=[a.x,a.y];
+    if(Math.hypot(target.point[0]-goal.target.point[0],target.point[1]-goal.target.point[1])>30&&t-goal.replan>550){
+      const geometry=tapGeometry(),route=chooseTapPath(geometry,[a.x,a.y],target.point,target,bikeRouteOffset());
+      if(!route){clearTap();notice('交互目标暂时无法到达');return [0,0];}
+      Object.assign(goal,route,{target,index:1,replan:t,geometry:JSON.stringify(geometry)});
+    }}
+  const g=tapGeometry(),boat=bikeRouteOffset(),pos=[a.x,a.y];if(!g){clearTap();return [0,0];}
+  const geometry=JSON.stringify(g);
   if(Math.hypot(a.x-goal.last[0],a.y-goal.last[1])>3){goal.last=pos;goal.progress=t;}
   // Replan if the shared geometry changes or authoritative movement has stopped.
-  if(t-goal.replan>600&&(goal.geometry!==JSON.stringify(g)||t-goal.progress>1000)){
+  if(t-goal.replan>600&&(goal.geometry!==geometry||t-goal.progress>1000)){
     if(t-goal.progress>2300){clearTap();notice('道路暂时被阻挡，请重新点击');return [0,0];}
-    const route=chooseTapPath(g,pos,goal.target?.point||goal.end,goal.target,boat);goal.replan=t;if(!route){clearTap();notice('这里暂时无法到达');return [0,0];}Object.assign(goal,route,{index:1,geometry:JSON.stringify(g)});
+    const route=chooseTapPath(g,pos,goal.target?.point||goal.end,goal.target,boat);goal.replan=t;if(!route){clearTap();notice('这里暂时无法到达');return [0,0];}Object.assign(goal,route,{index:1,geometry});
   }
-  while(goal.index<goal.path.length){const p=goal.path[goal.index],d=Math.hypot(p[0]-a.x,p[1]-a.y);if(d>(goal.index===goal.path.length-1?7:9))break;goal.index++;}
-  if(goal.index>=goal.path.length){tapFlash={point:goal.end,at:t};tapGoal=null;$('#tapStop').hidden=true;return [0,0];}
-  const [x,y]=goal.path[goal.index],dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy),scale=Math.max(22,d);return [dx/scale,dy/scale];
+  goal.index=advanceTapR12(g,goal.path,goal.index,pos,boat);
+  if(goal.index>=goal.path.length){
+    if(goal.target){clearTap();notice('目标已移动，请重新点击');}
+    else{tapFlash={point:goal.end,at:t};tapGoal=null;$('#tapStop').hidden=true;}
+    return [0,0];
+  }
+  return tapVectorR12(goal.path[goal.index],pos,goal.index===goal.path.length-1);
 }
 function canZoomR07(){return !!(connected&&state&&gameReady64&&!sceneLoading64&&!document.hidden&&!orientationBlocked&&!state.combat&&!state.party&&!state.activity&&!state.race&&!all('dialog[open]').length&&$('#world').dataset.renderer!=='three');}
 function updateZoomControlsR08(){
   const allowed=canZoomR07(),group=$('#zoomControlsR08');
-  group.hidden=!allowed;$('#zoomResetR07').textContent=Math.round(viewZoomR07*100)+'%';
+  group.hidden=!allowed;$('#zoomResetR07').textContent=Math.round(viewZoomR07*100)+'%';$('#zoomResetR07').title=viewAnchorR09?'恢复默认跟随镜头':'默认跟随镜头';
   $('#zoomMinusR08').disabled=viewZoomR07<=.75;$('#zoomPlusR08').disabled=viewZoomR07>=2;
 }
 function cameraAnchorR09(point){
@@ -715,7 +726,7 @@ function cameraAnchorR09(point){
 }
 function setZoomR07(v,point=null,fixed=null){
  const next=clampViewZoomR07(v);
- if(next===1){viewAnchorR09=null;}
+ if(next===1&&!point&&!fixed){viewAnchorR09=null;}
  else if(fixed&&point&&game?.canvas){const [u,v]=logicalPoint(point,game.canvas.getBoundingClientRect());viewAnchorR09={x:fixed.x,y:fixed.y,u,v};}
  else if(next!==viewZoomR07){viewAnchorR09=cameraAnchorR09(point);}
  viewZoomR07=next;updateZoomControlsR08();
@@ -726,7 +737,7 @@ $('#zoomResetR07').onclick=()=>setZoomR07(1);
 $('#zoomMinusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07-.15);};
 $('#zoomPlusR08').onclick=()=>{if(canZoomR07())setZoomR07(viewZoomR07+.15);};
 // Read-only build and camera status, without room code, user identity or token.
-window.banyuDiagnostics=()=>({build:'bugfix11',ready:gameReady64,zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
+window.banyuDiagnostics=()=>({build:'bugfix12',ready:gameReady64,zoom:viewZoomR07,cameraZoom:game?.scene?.getScenes(true)[0]?.cameras?.main?.zoom??null,zoomAllowed:canZoomR07(),anchor:viewAnchorR09,input:{...inputTraceR10,recent:inputEventsR11.slice()},fullscreen:fullscreenActive()||standaloneActive(),renderer:$('#world').dataset.renderer||'phaser',rotated:virtualLandscape(),lobbyWidth:$('#lobby').clientWidth,lobbyHeight:$('#lobby').clientHeight,visualWidth:window.visualViewport?.width||innerWidth,visualHeight:window.visualViewport?.height||innerHeight});
 function touchTapR07(e){
   const pt=worldPoint(e);if(!pt)return;e.preventDefault();
   if(state?.combat){const actor=tapActor();if(!actor||actor.hp<=0||state.combat.pausedAt||state.combat.phase!=='playing')return;const enemy=state.combat.enemies.filter(v=>v.hp>0&&Math.abs(v.x-pt.x)<42&&pt.y<=v.y+15&&pt.y>=v.y-112).sort((a,b)=>Math.hypot(a.x-pt.x,a.y-pt.y-35)-Math.hypot(b.x-pt.x,b.y-pt.y-35))[0];if(enemy){clearTap();send({type:'combat_lock',target:enemy.id});send({type:'combat_attack'});return;}startTap(pt);return;}
@@ -759,7 +770,7 @@ document.addEventListener('pointerdown',e=>{
   e.preventDefault();
   if(!pinchR07.active)touchSceneR07=tapScene();
   if(pinchR07.down(e.pointerId,e.clientX,e.clientY,viewZoomR07)){
-    startPinchR09();clearTap();send({type:state?.combat?'combat_move':'move',dx:0,dy:0,autoPortal:false});
+    startPinchR09();clearTap();keys.clear();stopStick();send({type:state?.combat?'combat_move':'move',dx:0,dy:0,autoPortal:false});
   }
   // Capture on the actual hit element; document capture also receives pointer
   // moves without transfer of ownership from the browser's implicit capture.
@@ -789,7 +800,7 @@ document.addEventListener('touchstart',e=>{
  if(!activeTouchesR08.size)touchSceneR07=tapScene();
  for(const t of contacts){
   activeTouchesR08.add(t.identifier);
-  if(pinchR07.down(t.identifier,t.clientX,t.clientY,viewZoomR07)){startPinchR09();clearTap();send({type:state?.combat?'combat_move':'move',dx:0,dy:0,autoPortal:false});}
+  if(pinchR07.down(t.identifier,t.clientX,t.clientY,viewZoomR07)){startPinchR09();clearTap();keys.clear();stopStick();send({type:state?.combat?'combat_move':'move',dx:0,dy:0,autoPortal:false});}
  }
  if(e.cancelable)e.preventDefault();
 },{capture:true,passive:false});
@@ -863,7 +874,7 @@ addEventListener('keydown', event => {
 });
 addEventListener('keyup', event => {keys.delete(direction[event.key] || event.key.toLowerCase());if(event.key.toLowerCase()==='j')autoHeld=false;});
 function movementInput(){
-  if(!connected || document.hidden || !state || blockingDialogR10() || state.combat?.pausedAt || state.combat?.returnAt)return [0,0];
+  if(!connected || document.hidden || !state || pinchR07.gesture || blockingDialogR10() || state.combat?.pausedAt || state.combat?.returnAt)return [0,0];
   if(tapGoal)return tapGoal.input||[0,0];
   const x=Number(keys.has('d'))-Number(keys.has('a'))+stickX,y=Number(keys.has('s'))-Number(keys.has('w'))+stickY,n=Math.max(1,Math.hypot(x,y));return [x/n,y/n];
 }
@@ -875,11 +886,11 @@ setInterval(() => {
     return;
   }
   const wasTap=!!tapGoal;
-  const blocked=orientationBlocked||blockingDialogR10();
+  const blocked=orientationBlocked||pinchR07.gesture||blockingDialogR10();
   if(blocked||state.combat?.pausedAt){clearTap();}
   const [x,y]=blocked||state.combat?.pausedAt?[0,0]:wasTap?tapMovement():movementInput();
   if(tapGoal)tapGoal.input=[x,y];
-  send({type:state.combat ? 'combat_move' : 'move', dx:x, dy:y, autoPortal:!state.combat&&!wasTap});
+  send({type:state.combat ? 'combat_move' : 'move', dx:x, dy:y, autoPortal:!state.combat&&!wasTap&&!blocked});
   if(state.combat)send({type:'combat_aim',hold:!blocked&&(autoHeld||buttonHeld||mouseHeld||aimPointer!==null&&Math.hypot(aimX,aimY)>.15),...aimMessage()});
 }, 75);
 

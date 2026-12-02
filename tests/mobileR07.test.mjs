@@ -26,3 +26,5 @@ test('camera remains within map when zoomed in and centers if viewport is larger
 });
 
 test('anchored zoom preserves world point at cursor or pinch midpoint',()=>{const a={x:400,y:160,u:.25,v:.75};const c=anchoredCenterR09(a,800,400,2);assert.deepEqual(c,{x:500,y:110});assert.equal(c.x+(a.u-.5)*800/2,a.x);assert.equal(c.y+(a.v-.5)*400/2,a.y);const g=createPinchR07();g.down(1,20,40,1);g.down(2,100,80,1);assert.deepEqual(g.midpoint,{clientX:60,clientY:60});g.up(2,100,80);assert.equal(g.midpoint,null);});
+
+test('multi-touch remains a gesture until all contacts release',()=>{const g=createPinchR07();g.down(1,20,20,1);assert.equal(g.gesture,false);g.down(2,60,20,1);assert.equal(g.gesture,true);assert.equal(g.up(2,60,20),false);assert.equal(g.gesture,true);assert.equal(g.up(1,20,20),false);assert.equal(g.gesture,false);});

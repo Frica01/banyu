@@ -43,6 +43,7 @@ export function createPinchR07(){
     },
     reset(){points.clear();multi=false;startDistance=0;},
     get midpoint(){const [a,b]=points.values();return points.size===2?{clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2}:null;},
+    get gesture(){return multi;},
     get active(){return points.size>0;}
   };
 }
@@ -954,8 +955,9 @@ export function createGame(readState, options = {}) {
       // A small cinematic close-up for stationary paired actions only. The camera
       // returns to its normal framing on cancel/scene change; no gameplay positions move.
       const manualZoom=!battle&&!state.party&&!state.activity&&!state.race?clampViewZoomR07(viewZoom??1):1;
-      if(manualZoom!==1)this.pairFocus=false;
-      this.pairZoom=switched||manualZoom!==1?0:(this.pairZoom||0);
+      const anchoredManual=!battle&&!state.party&&!state.activity&&!state.race&&!!viewAnchor;
+      if(manualZoom!==1||anchoredManual)this.pairFocus=false;
+      this.pairZoom=switched||manualZoom!==1||anchoredManual?0:(this.pairZoom||0);
       this.pairZoom=this.reducedMotion?0:Phaser.Math.Linear(this.pairZoom,this.pairFocus?1:0,1-Math.exp(-dt*6));
       if(this.pairFocus){const [a,b]=actors;this.cinema476=cinemaFrame476(a,b,width,height,zoom,{x:this.land.x,y:this.land.y,w:this.land.displayWidth,h:this.land.displayHeight});}
       if(switched&&!this.pairFocus)this.cinema476=null;
@@ -969,10 +971,10 @@ export function createGame(readState, options = {}) {
         focusX=Phaser.Math.Clamp(focusX,this.land.x-bw/2+hw,this.land.x+bw/2-hw);
         focusY=Phaser.Math.Clamp(focusY,this.land.y-bh/2+hh,this.land.y+bh/2-hh);
       }
-      const manual=manualZoom!==1,landBounds={x:this.land.x,y:this.land.y,w:this.land.displayWidth,h:this.land.displayHeight};
+      const manual=manualZoom!==1||anchoredManual,landBounds={x:this.land.x,y:this.land.y,w:this.land.displayWidth,h:this.land.displayHeight};
       if(manual){
         zoom=Math.max(.1,zoom*manualZoom);
-        if(viewAnchor){const f=anchoredCenterR09(viewAnchor,width,height,zoom);focusX=f.x;focusY=f.y;}
+        if(anchoredManual){const f=anchoredCenterR09(viewAnchor,width,height,zoom);focusX=f.x;focusY=f.y;}
         const f=cameraBoundsR07(focusX,focusY,width,height,zoom,landBounds);focusX=f.x;focusY=f.y;
       }
       const follow = switched||manual&&viewAnchor ? 1 : 1 - Math.exp(-dt * 8);
