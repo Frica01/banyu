@@ -1,4 +1,4 @@
-import {createGame} from './engine.js?v=60.8-solo1';
+import {createGame} from './engine.js?v=60.8-solo2';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8';
 
@@ -398,8 +398,9 @@ function renderStatus() {
   $('#coins').textContent = world.coins;
   $('#materials').textContent = world.materials || 0;
   $('#online').textContent = connected ? `${players.length}/${solo?1:2}` : '断线';
-  for (const button of modeButtons) button.disabled = !two || players.some(p=>(p.scene||'home')!=='home') || !!combat || !!state.activity || !!state.race || !!state.invite;
-  $('#expeditionHint').textContent = two ? (state.activity || state.race ? '先结束当前挑战' : '') : solo?'双人远征暂未开放单人挑战':'等待另一位旅人上线';
+  for (const button of modeButtons) button.disabled = !explorers || players.some(p=>(p.scene||'home')!=='home') || !!combat || !!state.activity || !!state.race || !!state.invite;
+  $('#soloRoleRow').hidden=!solo;
+  $('#expeditionHint').textContent = solo?'个人远征 · 难度已适配，可随时结束':two ? (state.activity || state.race ? '先结束当前挑战' : '') : '等待另一位旅人上线';
   $('#expeditionHint').hidden = !$('#expeditionHint').textContent;
   for (const button of all('[data-home]')) button.disabled = !two || !!combat || partner?.scene!==me()?.scene || ((atSea||onIsland)||button.dataset.home==='ride'&&current!=='home');
   $('#stopBond').hidden = !bond?.mode;
@@ -460,7 +461,7 @@ function renderStatus() {
     const adv=combat.adventure;
     const route=$('#roomRoute');route.hidden=!adv;const routeKey=adv?JSON.stringify([adv.index,adv.route]):'';if(route.dataset.key!==routeKey){route.dataset.key=routeKey;route.replaceChildren();if(adv)for(const [i,name] of (adv.route||['入口','回廊','营地','圣殿']).entries()){const step=document.createElement('span');step.textContent=name;step.className=i===adv.index?'active':i<adv.index?'done':'';if(i===adv.index)step.setAttribute('aria-current','step');route.append(step);}}
     $('#battleTitle').textContent = adv?`${adv.name} · ${adv.index+1}/4 · ${({casual:'休闲',normal:'普通',hard:'困难'}[adv.difficulty]||'普通')}`:`${defense ? '守卫水晶' : '地下遗迹'} · ${combat.wave}/3 波`;
-    const gate=$('#roomGate');gate.hidden=!adv?.gateOpen||combat.phase!=='playing';gate.disabled=!canFight||!adv||adv.ready.includes(id)||Math.hypot(actor.x-adv.gate.x,actor.y-adv.gate.y)>adv.gate.radius;gate.textContent=adv?.ready.includes(id)?`等待伙伴确认 (${adv.ready.length}/2)`:`确认前往下一房间 (${adv?.ready.length??0}/2)`;
+    const gate=$('#roomGate');gate.hidden=!adv?.gateOpen||combat.phase!=='playing';gate.disabled=!canFight||!adv||adv.ready.includes(id)||Math.hypot(actor.x-adv.gate.x,actor.y-adv.gate.y)>adv.gate.radius;gate.textContent=solo?'前往下一房间':adv?.ready.includes(id)?`等待伙伴确认 (${adv.ready.length}/2)`:`确认前往下一房间 (${adv?.ready.length??0}/2)`;
     const loot=combat.reward?.loot?.[String(id)];$('#adventureLoot').hidden=!loot;const lootBox=$('#adventureLoot');const lootKey=loot?.id||'';if(lootBox.dataset.key!==lootKey){lootBox.dataset.key=lootKey;lootBox.replaceChildren();if(loot){lootBox.className='reward-loot '+loot.rarity;const icon=document.createElement('img');icon.src=`/art/v25/item-${loot.slot}.webp`;icon.alt='';const label=document.createElement('span');label.textContent=`个人掉落：${itemText(loot)}${loot.overflow?' · 背包已满，转为3材料':''}`;lootBox.append(icon,label);}}
     $('#battleRole').textContent = role?.name || '';
     const party = $('#partyBars');
@@ -473,8 +474,8 @@ function renderStatus() {
     }
     const boss=combat.enemies.find(e=>e.boss&&e.hp>0);$('#bossBar').hidden=!boss;$('#bossBar').textContent=boss?`遗迹领主 · ${['','苏醒','守卫','狂暴'][boss.stage||1]} · ${boss.hp}/${boss.max}${combat.sigils?.boss===boss.id?' · 符印护盾':combat.enemies.some(e=>e.summonedBy===boss.id&&e.hp>0)?' · 护卫减伤':''}`:'';
     const bossHealth=$('#bossHealth');bossHealth.hidden=!boss;if(boss){bossHealth.max=boss.max;bossHealth.value=boss.hp;}
-    $('#battleStats').textContent = defense ? `水晶 ${combat.base} · 物资 ${combat.supply}` : adv?.gateOpen?'出口已开放 · 两人前往北侧光圈并确认':adv?(adv.kind==='boss'?'击败领主与护卫':'清除敌人，解锁下一房间'):'石柱可阻挡移动及弹道';
-    const link=$('#linkStatus');link.hidden=!adv;const ward=combat.sigils;link.textContent=ward?`双人破阵 · 分别站入青色符印 ${ward.ready?.filter(v=>v.length).length||0}/2 · ${Math.max(0,Math.ceil(ward.until-t))}秒 · ${wardHint(ward,actor,t)}`:combat.phase==='playing'?`连携 ${combat.combos||0}次 · 3秒内交替命中同一敌人`:`连携 ${combat.combos||0}次 · 成功破阵 ${combat.wardsBroken||0}次`;link.classList.toggle('ward-active',!!ward);
+    $('#battleStats').textContent = defense ? `水晶 ${combat.base} · 物资 ${combat.supply}` : adv?.gateOpen?(solo?'出口已开放 · 前往北侧光圈并确认':'出口已开放 · 两人前往北侧光圈并确认'):adv?(adv.kind==='boss'?'击败领主与护卫':'清除敌人，解锁下一房间'):'石柱可阻挡移动及弹道';
+    const link=$('#linkStatus');link.hidden=!adv;const ward=combat.sigils;link.textContent=solo?(ward?'站入青色符印即可破阵':`成功破阵 ${combat.wardsBroken||0} 次`):ward?`双人破阵 · 分别站入青色符印 ${ward.ready?.filter(v=>v.length).length||0}/2 · ${Math.max(0,Math.ceil(ward.until-t))}秒 · ${wardHint(ward,actor,t)}`:combat.phase==='playing'?`连携 ${combat.combos||0}次 · 3秒内交替命中同一敌人`:`连携 ${combat.combos||0}次 · 成功破阵 ${combat.wardsBroken||0}次`;link.classList.toggle('ward-active',!!ward);
     const score=$('#combatScore');score.hidden=combat.phase==='playing'||!combat.stats;score.textContent=Object.entries(combat.stats||{}).map(([slot,s])=>`${players.find(p=>String(p.id)===slot)?.name||'旅人'+slot}：${statText(s)}`).join('\n');
     $('#leave').textContent = combat.returnAt ? '立即回家' : '结束远征';
     renderBattleStatus(combat, actor, t);
@@ -783,7 +784,7 @@ $('#upgradeTower').onclick = () => send({type:'combat_upgrade_tower'});
 $('#upgradeGear').onclick = () => send({type:'combat_upgrade_gear'});
 function renderRoutePreview(){const classic=$('#difficulty').value==='classic',random=$('#expeditionRoute').value==='random';$('#expeditionRoute').disabled=classic;$('#routeClassic').hidden=!classic;$('#routeRooms').hidden=classic;$('#routeVariant').hidden=classic||!random;}
 $('#difficulty').addEventListener('change',renderRoutePreview);$('#expeditionRoute').addEventListener('change',renderRoutePreview);renderRoutePreview();
-for (const button of modeButtons) button.onclick = () => {const difficulty=$('#difficulty').value;send({type:'combat_start', mode:button.dataset.mode,...(button.dataset.mode==='dungeon'&&difficulty!=='classic'?{difficulty,route:$('#expeditionRoute').value}:{})});};
+for (const button of modeButtons) button.onclick = () => {const difficulty=$('#difficulty').value;send({type:'combat_start', mode:button.dataset.mode,...(soloPlay()?{role:$('#soloRole').value}:{}),...(button.dataset.mode==='dungeon'&&difficulty!=='classic'?{difficulty,route:$('#expeditionRoute').value}:{})});};
 $('#roomGate').onclick=()=>{if(state?.combat?.adventure)send({type:'combat_gate',room:state.combat.adventure.index});};
 for (const button of skillButtons) button.onclick = () => send({type:`combat_${button.dataset.act}`,...aimMessage()});
 const attackButton=$('[data-act="attack"]');attackButton.addEventListener('pointerdown',e=>{if(!connected||attackPointer!==null||attackButton.disabled)return;attackPointer=e.pointerId;buttonHeld=true;attackButton.setPointerCapture(e.pointerId);send({type:'combat_attack',...aimMessage()});});attackButton.addEventListener('lostpointercapture',releaseAttack);
@@ -1095,20 +1096,22 @@ function partySend(action){send({type:'party',action});}
 function partyAction(){const g=state?.party;if(g?.phase==='playing')partySend(g.mode==='race'?'boost':g.mode==='arena'?'push':'use');}
 function renderPark(){
  const p=me(),g=state.party,atPark=p?.scene==='park';$('#parkStatus').hidden=!atPark;$('#parkEnter').disabled=!connected||!nearLife(850,200,100);$('#partyBrake').hidden=!(atPark&&g?.mode==='race'&&g.phase==='playing');$('#partyDiscard').hidden=!(atPark&&g?.mode==='kitchen'&&g.phase==='playing');if(!atPark)return;
- const two=connected&&state.players.length===2&&state.players.every(q=>q.scene==='park'&&Math.hypot(q.x-600,q.y-365)<=100);const rec=state.world.party?.records||{};$('#parkTitle').textContent=g?partyNames[g.mode]:'欢乐游乐园';$('#parkChoices').hidden=!!g;$('#partyReturn').hidden=g?.phase!=='done';$('#parkExit').disabled=!nearLife(245,505)||!!state.invite;
- for(const b of all('[data-party-mode]'))b.disabled=!two||!!g||!!state.invite;
+ const solo=soloPlay(),names=solo?{kitchen:'小餐厅',race:'环岛计时',arena:'宝石收集',puzzle:'机关遗迹',random:'随机挑战'}:partyNames;
+ $('#partyCancel').hidden=!(solo&&g&&g.phase!=='done');
+ const two=connected&&state.players.length===(solo?1:2)&&state.players.every(q=>q.scene==='park'&&Math.hypot(q.x-600,q.y-365)<=100);const rec=state.world.party?.records||{};$('#parkTitle').textContent=g?names[g.mode]:'欢乐游乐园';$('#parkChoices').hidden=!!g;$('#partyReturn').hidden=g?.phase!=='done';$('#parkExit').disabled=!nearLife(245,505)||!!state.invite;
+ for(const b of all('[data-party-mode]')){b.disabled=!two||!!g||!!state.invite;b.textContent=names[b.dataset.partyMode]||'随机挑战';}
  $('#parkRecord').textContent=g?'':Object.entries(rec).map(([k,v])=>`${partyNames[k]} ${v.completed}次${v.best==null?'':` · 最快 ${v.best}s`}`).join(' / ');
- if(!g){$('#parkInfo').textContent='两人走到中央广场后选择挑战。'+(two?' 已集合！':' 等待伙伴集合');return;}
+ if(!g){$('#parkInfo').textContent=solo?'走到中央广场后选择个人挑战。':'两人走到中央广场后选择挑战。'+(two?' 已集合！':' 等待伙伴集合');return;}
  if(g.phase==='countdown'){$('#parkInfo').textContent='准备开始 · '+Math.max(0,Math.ceil(g.start-now()))+' 秒';return;}
- if(g.phase==='done'){const res=g.result;$('#parkInfo').textContent=`${res.success?(res.winner==null?'挑战完成':res.winner===id?'你获胜！':'伙伴获胜！'):'挑战结束'} · ${res.seconds}s · 共同奖励 ${res.reward}金币`;return;}
+ if(g.phase==='done'){const res=g.result;$('#parkInfo').textContent=`${res.success?(res.winner==null?'挑战完成':res.winner===id?'你获胜！':'伙伴获胜！'):'挑战结束'} · ${res.seconds}s · ${solo?'个人':'共同'}奖励 ${res.reward}金币`;return;}
  const left=Math.max(0,Math.ceil(g.end-now()));let info='';
- if(g.mode==='kitchen'){const names={tomato:'番茄',wheat:'小麦'},stages={raw:'生食材',cut:'已切好',cooking:'烹饪中',cooked:'可上菜'},held=g.held[String(id)];info=`订单 ${g.served+1}/4 · ${names[g.orders[g.served]]} · 手中 ${held?names[held.food]+' / '+stages[held.stage]+(held.stage==='cooking'?' '+Math.max(0,Math.ceil(held.ready-now()))+'s':''):'空'} · 切好后交给伙伴，烹饪并上菜`;}
- if(g.mode==='race'){const c=g.cars[String(id)],cp=[[850,190],[950,350],[850,505],[350,505],[250,350],[350,190]][c.checkpoint],dx=cp[0]-p.x,dy=cp[1]-p.y,dir=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];info=`圈数 ${c.laps}/2 · 检查点 ${c.checkpoint+1}/6 ${dir} ${Math.round(Math.hypot(dx,dy))} · 伙伴 ${g.scores[1-id]}/2圈 · 加速${c.boost_at>now()?' '+Math.ceil(c.boost_at-now())+'s':'就绪'}`;}
- if(g.mode==='arena')info=`你 ${g.scores[id]} : ${g.scores[1-id]} 伙伴 · 抢到10颗获胜，躲开红圈，近身可推开对手`;
- if(g.mode==='puzzle')info=g.open?`踏板已开启 · 两人到宝箱按交互，再一起走向出口 (${g.carriers.length}/2人)`:'两人分别站上左右踏板';
+ if(g.mode==='kitchen'){const names={tomato:'番茄',wheat:'小麦'},stages={raw:'生食材',cut:'已切好',cooking:'烹饪中',cooked:'可上菜'},held=g.held[String(id)];info=`订单 ${g.served+1}/${g.orders.length} · ${names[g.orders[g.served]]} · 手中 ${held?names[held.food]+' / '+stages[held.stage]+(held.stage==='cooking'?' '+Math.max(0,Math.ceil(held.ready-now()))+'s':''):'空'} · ${solo?'切好后自己烹饪并上菜':'切好后交给伙伴，烹饪并上菜'}`;}
+ if(g.mode==='race'){const c=g.cars[String(id)],cp=[[850,190],[950,350],[850,505],[350,505],[250,350],[350,190]][c.checkpoint],dx=cp[0]-p.x,dy=cp[1]-p.y,dir=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];info=`圈数 ${c.laps}/2 · 检查点 ${c.checkpoint+1}/6 ${dir} ${Math.round(Math.hypot(dx,dy))}${solo?'':` · 伙伴 ${g.scores[1-id]}/2圈`} · 加速${c.boost_at>now()?' '+Math.ceil(c.boost_at-now())+'s':'就绪'}`;}
+ if(g.mode==='arena')info=solo?`收集 ${g.scores[id]}/10 颗 · 躲开红圈`:`你 ${g.scores[id]} : ${g.scores[1-id]} 伙伴 · 抢到10颗获胜，躲开红圈，近身可推开对手`;
+ if(g.mode==='puzzle')info=solo?(g.open?'靠近宝箱按交互，再搬运至出口':`依次踩亮踏板 ${g.plates?.length||0}/2`):g.open?`踏板已开启 · 两人到宝箱按交互，再一起走向出口 (${g.carriers.length}/2人)`:'两人分别站上左右踏板';
  $('#parkInfo').textContent=`${left}s · ${info}`;
 }
-$('#parkEnter').onclick=()=>partySend('enter');$('#parkExit').onclick=()=>partySend('exit');$('#partyReturn').onclick=()=>partySend('return');$('#partyBrake').onclick=()=>partySend('brake');$('#partyDiscard').onclick=()=>partySend('discard');for(const b of all('[data-party-mode]'))b.onclick=()=>send({type:'party_invite',mode:b.dataset.partyMode});
+$('#partyCancel').onclick=()=>partySend('cancel');$('#parkEnter').onclick=()=>partySend('enter');$('#parkExit').onclick=()=>partySend('exit');$('#partyReturn').onclick=()=>partySend('return');$('#partyBrake').onclick=()=>partySend('brake');$('#partyDiscard').onclick=()=>partySend('discard');for(const b of all('[data-party-mode]'))b.onclick=()=>send({type:'party_invite',mode:b.dataset.partyMode});
 
 // 5.0: private resident conversations; all inventory mutations use existing server actions.
 let conversation=null, conversationRequest=0, conversationTimer=null, conversationPending=null, conversationLine='', conversationTyping=null, conversationQuestSig='';
