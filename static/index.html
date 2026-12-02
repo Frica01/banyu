@@ -23,7 +23,7 @@
       </div>
       <button id="fullscreen" aria-pressed="false" aria-label="切换全屏">全屏</button>
       <button id="moreToggle" aria-expanded="false" aria-controls="moreActions">更多</button>
-      <div id="moreActions"><button id="returnLobby" type="button">返回首页</button><button id="sound" aria-pressed="true">音效</button>
+      <div id="moreActions"><button id="returnLobby" type="button">返回首页</button><button id="bikeOpen" aria-haspopup="dialog">骑行</button><button id="sound" aria-pressed="true">音效</button>
       <button id="guideToggle" aria-controls="guide" aria-expanded="false">玩法</button>
       <button id="invite">邀请伙伴</button><button id="wardrobeOpen60" aria-haspopup="dialog">换装</button><button id="pets60Open" aria-haspopup="dialog">小伙伴</button><button id="hearth60Open" aria-haspopup="dialog">日常</button><button id="memory60Open" aria-haspopup="dialog">岁月</button></div><button id="worldMap" aria-haspopup="dialog">地图 <kbd>M</kbd></button><button id="dateOpen" aria-haspopup="dialog">约会</button><button id="collectionOpen" aria-haspopup="dialog">收藏·相伴</button>
     </header>
@@ -57,9 +57,9 @@
           <button id="look" aria-haspopup="dialog">换装</button><button id="bag">背包</button><button id="travelJournal">手账</button><button id="mailOpen">信箱</button><button id="memoryOpen">岁月有痕</button><button id="ecologyOpen">自然图鉴</button>
         </div>
         <div class="home-tools">
-          <button data-home="hug">拥抱</button><button data-home="hand">牵手</button><button id="bikeStart">骑行</button>
+          <button data-home="hug">拥抱</button><button data-home="hand">牵手</button>
         </div>
-        <button id="stopBond" data-home="stop" hidden>结束同行</button><div id="bikeStyle"><label for="bikeColor">自行车颜色</label><select id="bikeColor"><option value="mint">薄荷绿</option><option value="rose">蔷薇粉</option><option value="cream">奶油白</option><option value="ocean">海盐蓝</option></select><label><input id="bikeBasket" type="checkbox" checked> 花篮</label><button id="bikeSave">保存装饰</button></div>
+        <button id="stopBond" data-home="stop" hidden>结束同行</button>
         <button id="graphicsOpen" aria-haspopup="dialog">画质设置</button><a id="legacy" href="/legacy.html">经典玩法</a>
       </div>
     </aside>
@@ -118,6 +118,7 @@
     </div>
   </main>
 
+  <dialog id="bikeDialog" class="panel" aria-labelledby="bikeTitle"><form method="dialog"><button aria-label="关闭骑行">×</button></form><h2 id="bikeTitle">与你骑行</h2><p class="muted">沿海岸、小镇、森林和山脉自在骑行，随时下车赏景。</p><div id="bikeStyle"><label for="bikeColor">自行车颜色</label><select id="bikeColor"><option value="mint">薄荷绿</option><option value="rose">蔷薇粉</option><option value="cream">奶油白</option><option value="ocean">海盐蓝</option></select><label><input id="bikeBasket" type="checkbox" checked> 花篮</label><button id="bikeSave">保存装饰</button></div><button id="bikeStart">骑行</button></dialog>
   <dialog id="dateDialog" class="panel" aria-labelledby="dateTitle">
     <form method="dialog"><button aria-label="关闭约会面板">×</button></form>
     <h2 id="dateTitle">今天去哪里约会</h2><p id="dateHint">想去就去，不赶时间。</p>
