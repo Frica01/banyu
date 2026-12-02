@@ -14,8 +14,8 @@ test('single tap, drag, cancellation, and three fingers do not confuse movement'
  const g=createPinchR07();g.down(1,10,10,1);assert.equal(g.up(1,11,11),true);
  g.down(1,10,10,1);g.move(1,40,40);assert.equal(g.up(1,10,10),false);
  g.down(1,0,0,1);assert.equal(g.up(1,0,0,true),false);
- g.down(1,0,0,1);g.down(2,100,0,1);g.down(3,0,100,1);assert.equal(g.move(3,0,200),null);
- for(const i of [1,2,3])assert.equal(g.up(i,0,0),false);
+ g.down(1,0,0,1);g.down(2,100,0,1);g.down(3,0,100,1);assert.equal(g.move(3,0,200),null);assert.equal(g.up(3,0,200),false);assert.equal(g.move(2,150,0),null);
+ for(const i of [1,2])assert.equal(g.up(i,0,0),false);
  g.down(1,0,0,1);g.reset();assert.equal(g.up(1,0,0),false);
 });
 test('camera remains within map when zoomed in and centers if viewport is larger',()=>{

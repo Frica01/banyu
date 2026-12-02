@@ -689,7 +689,7 @@ function tapMovement(){
 }
 function canZoomR07(){return !!(connected&&state&&gameReady64&&!sceneLoading64&&!document.hidden&&!orientationBlocked&&!state.combat&&!state.party&&!state.activity&&!state.race&&!all('dialog[open]').length&&$('#world').dataset.renderer!=='three');}
 function setZoomR07(v){
-  viewZoomR07=clampViewZoomR07(v);if(Math.abs(viewZoomR07-1)<.015)viewZoomR07=1;
+  viewZoomR07=clampViewZoomR07(v);
   const button=$('#zoomResetR07');button.hidden=viewZoomR07===1||!canZoomR07();button.textContent=Math.round(viewZoomR07*100)+'% · 复位';
 }
 $('#zoomResetR07').onclick=()=>setZoomR07(1);

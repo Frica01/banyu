@@ -23,7 +23,7 @@ export function createPinchR07(){
     down(id,x,y,zoom){
       if(points.has(id))return false;
       points.set(id,{x,y,sx:x,sy:y,moved:false});
-      if(points.size>=2){multi=true;if(points.size===2){startDistance=Math.max(8,distance());startZoom=clampViewZoomR07(zoom);}return true;}
+      if(points.size>=2){multi=true;if(points.size===2){startDistance=Math.max(8,distance());startZoom=clampViewZoomR07(zoom);}else startDistance=0;return true;}
       return false;
     },
     move(id,x,y){
@@ -970,7 +970,7 @@ export function createGame(readState, options = {}) {
         if(me&&manualZoom>1){focusX=me.x;focusY=(me.y-32)*pitch;}
         const f=cameraBoundsR07(focusX,focusY,width,height,zoom,landBounds);focusX=f.x;focusY=f.y;
       }
-      const follow = switched||this.reducedMotion ? 1 : 1 - Math.exp(-dt * 8);
+      const follow = switched||manual&&this.reducedMotion ? 1 : 1 - Math.exp(-dt * 8);
       let cx=Phaser.Math.Linear(camera.midPoint.x,focusX,follow),cy=Phaser.Math.Linear(camera.midPoint.y,focusY,follow);
       if(manual||tapMode||compact&&height>width){const f=cameraBoundsR07(cx,cy,width,height,zoom,landBounds);cx=f.x;cy=f.y;}
       camera.setZoom(zoom * pixelRatio).centerOn(cx,cy);
