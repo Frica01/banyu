@@ -24,6 +24,7 @@ import hearth60
 import memories60
 import story_rebirth
 import coastfarm
+import region_journey
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -104,6 +105,7 @@ def state(r, viewer=None, timestamp=None, shared=None):
     result['homecoming']=homecoming.snapshot(r['world'],viewer)
     result['story_rebirth']=story_rebirth.snapshot(r,viewer)
     result['coastfarm']=coastfarm.snapshot(r['world'],timestamp)
+    result['region_journey']=region_journey.snapshot(r['world'])
     if viewer==1 and result['activity'] and result['activity']['kind']=='puzzle':
         result['activity']={k:v for k,v in result['activity'].items() if k!='symbols'}
     return result
@@ -494,6 +496,14 @@ async def play(ws:WebSocket,code:str):
                     continue
                 elif kind=='atmosphere':
                     msg=atmosphere.handle(r,p,m,t,walkable)
+                elif kind=='region_journey':
+                    if t<p.get('region_journey_at',0):continue
+                    p['region_journey_at']=t+.25
+                    updated,msg=region_journey.handle(r,p,m,t)
+                    if updated:save(r)
+                    await asyncio.wait_for(ws.send_json({'type':'region_journey_result','ok':updated,'message':msg}),.35)
+                    if updated:await broadcast(r)
+                    continue
                 elif kind=='coastfarm':
                     if t<p.get('coastfarm_at',0):continue
                     p['coastfarm_at']=t+.25

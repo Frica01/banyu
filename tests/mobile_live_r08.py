@@ -182,7 +182,10 @@ def run(browser,label,w,h,touch):
         page.locator('#storyClaim').click()
         page.wait_for_function("document.querySelector('#storyProgress').value===1&&document.querySelector('#storySteps .story-step[data-status=current] strong')?.textContent==='海岸的第一份收获'",timeout=10000)
         assert page.locator('#storySteps .story-step[data-status=done]').count()==1
-        page.locator('#storyDialog .dialog-close-r10 button').click()
+        page.locator('#regionOpen').click();page.locator('#regionDialog').wait_for(state='visible')
+        page.locator('[data-region-tab=explore]').click();assert page.locator('#regionContent [data-region]').count()==6
+        page.screenshot(path=str(OUT/f'rebirth-iv-regions-{label}.png'))
+        page.locator('#regionDialog .dialog-close-r10 button').click()
         page.wait_for_function('banyuDiagnostics().zoomAllowed')
         for _ in range(14):
             if page.locator('#zoomPlusR08').is_disabled():break
@@ -197,6 +200,8 @@ def run(browser,label,w,h,touch):
             assert page.locator('#worldMap').is_visible()
             assert page.locator('.topbar').evaluate("el=>getComputedStyle(el).flexWrap==='nowrap'")
         page.locator('#worldMap').click()
+        assert page.locator('#worldChart g[data-fog=true]').count()>0
+        page.screenshot(path=str(OUT/f'rebirth-iv-fog-{label}.png'))
         assert page.locator('#mapCloseR09').is_visible()
         close=page.locator('#mapCloseR09').bounding_box()
         assert close['x']>=0 and close['y']>=0 and close['x']+close['width']<=page.viewport_size['width']+1 and close['y']+close['height']<=page.viewport_size['height']+1,(label,close)
@@ -521,6 +526,11 @@ def run(browser,label,w,h,touch):
             tap_world(page,'walker','npc')
             page.wait_for_function("document.querySelector('#npcDialog').open&&document.querySelector('#npcOptions').children.length>0",timeout=30000)
             assert '小岚' in page.locator('#npcName').inner_text()
+            page.locator('#npcRegionStory').get_by_role('button',name='听听居民的故事').click()
+            page.locator('#npcRegionStory').get_by_text('小岚的林间笔记').wait_for(state='visible')
+            page.locator('#npcRegionStory').get_by_role('button',name='领取故事委托').click()
+            page.wait_for_function("document.querySelector('#npcRegionStory').textContent.includes('已领取')",timeout=10000)
+            page.screenshot(path=str(OUT/f'rebirth-iv-resident-{label}.png'))
             assert any(isinstance(f,str) and '"npc_dialogue"' in f and 'walker' in f for f in frames)
             assert page.locator('#npcDialog .dialog-title-r11').inner_text()==page.locator('#npcName').inner_text(),(label,'stale NPC title')
             page.screenshot(path=str(OUT/f'mobile-npc-{label}.png'))
