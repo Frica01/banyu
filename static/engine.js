@@ -79,6 +79,91 @@ export function materialPixel66(r,g,b,x,y){
   const mix=wood?.13:.19;
   return [r,g,b].map((c,i)=>Math.max(0,Math.min(255,Math.round(c*(1-mix)+l*mix+grain+(i===0?1:i===2?-1:0)))));
 }
+// Beta 4.7: original vector studio art. Coordinates are purely visual.
+function studioPen67(ctx){
+  const shape=(d,fill,stroke,width=1)=>{const p=new Path2D(d);if(fill){ctx.fillStyle=fill;ctx.fill(p);}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(p);}};
+  const rect=(x,y,w,h,fill,r=0)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();};
+  const oval=(x,y,rx,ry,fill)=>{ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();};
+  const gradient=(x,y,x2,y2,a,b)=>{const g=ctx.createLinearGradient(x,y,x2,y2);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
+  return {shape,rect,oval,gradient};
+}
+function studioRoom67(mode,finish,theme){
+  const canvas=document.createElement('canvas');canvas.width=2000;canvas.height=864;
+  const ctx=canvas.getContext('2d');ctx.scale(2,2);const {shape,rect,oval,gradient}=studioPen67(ctx);
+  const wall=({cream:'#e7ddca',sage:'#c3cbb7',rose:'#d8c2b8'})[finish.wall||theme]||'#e7ddca';
+  const floor=({oak:['#c3a47e','#a18160'],white:['#d6cec0','#b8afa0'],walnut:['#96765d','#6c5143']})[finish.floor]||['#c3a47e','#a18160'];
+  const cloth=({linen:'#d7d2bd',ocean:'#839fa3',rose:'#c69d94'})[finish.curtain]||'#d7d2bd';
+  oval(500,397,350,28,'#182e2a55');
+  shape('M132 96 L161 66 H839 L868 96 V229 L839 156 H161 L132 229Z','#93826e');
+  rect(161,66,678,90,gradient(161,66,161,156,wall,'#ac9d87'));
+  rect(161,66,678,7,'#735d49');rect(161,145,678,11,'#765e49');
+  const floorPath='M161 156 H839 L860 389 H140Z';shape(floorPath,gradient(0,156,0,389,floor[0],floor[1]));
+  ctx.save();ctx.clip(new Path2D(floorPath));
+  for(let row=0;row<14;row++){const y=156+row*16.7;for(let x=110-(row%3)*35,i=0;x<900;x+=105,i++){
+    rect(x+1,y+1,103,15.5,(i+row)%4===0?'#ffe8bd19':(i+row)%3===0?'#513b2614':'#fff4da09');
+    shape('M'+x+' '+y+' h105 v17','#00000000','#57432e45',.65);
+    for(let j=0;j<3;j++)shape('M'+(x+9+j*13)+' '+(y+4+j*4)+' q23 -1 48 0',null,'#62492c24',.5);
+  }}ctx.restore();shape('M140 389 H860 V399 H140Z','#624d3e');
+  for(const x of [244,646]){
+    rect(x,78,112,60,'#77634f',2);rect(x+5,83,102,49,gradient(0,83,0,132,'#a9c3c6','#e6d8b9'));
+    shape('M'+(x+5)+' 125 l31 -21 23 14 18 -21 30 28Z','#789087');rect(x+5,123,102,9,'#9ca99a');
+    rect(x+53,83,4,49,'#b2a187');rect(x+5,105,102,3,'#b2a187');
+    shape('M'+(x-10)+' 75 h20 l-5 66 h-22Z',cloth);shape('M'+(x+102)+' 75 h20 l7 66 h-22Z',cloth);
+    for(const xx of [x-5,x+114])shape('M'+xx+' 78 l-3 58',null,'#665d4b35',1.2);
+    rect(x-5,138,122,4,'#9f8464',1);
+  }
+  if(mode==='bedroom'){
+    rect(474,84,52,53,'#806d58',2);rect(478,88,44,45,'#e5ded0');oval(500,108,12,12,'#c8a977');shape('M479 129 l16 -16 10 9 17 -14 v25 h-43Z','#88978a');
+  }else if(mode==='kitchen60'){
+    rect(451,101,98,5,'#846d54');for(let i=0;i<4;i++){rect(456+i*23,85,15,16,i%2?'#b9b9a4':'#e2d8c2',3);rect(459+i*23,82,9,4,'#806c55',1);} 
+  }else{
+    rect(459,83,82,51,'#806b54',2);rect(463,87,74,43,'#eee5d3');shape('M468 123 l22 -24 17 13 12 -18 13 29Z','#8c9c8b');oval(519,96,5,5,'#c9a773');
+  }
+  rect(467,389,66,9,'#ae9270',2);return canvas;
+}
+function studioPerson67(config,direction,step,seated,blink){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=224;const ctx=canvas.getContext('2d');const {shape,rect,oval,gradient}=studioPen67(ctx);
+  const c=config,hair=appearanceColors60.hairColor[c.hairColor],top=appearanceColors60.topColor[c.topColor],bottom=appearanceColors60.bottomColor[c.bottomColor],skin='#d9ae91',ink='#514840',side=direction==='side',back=direction==='back';
+  const wave=step===null?0:Math.sin(step*Math.PI/4)*14,headX=side?117:112,hy=seated?73:58,shoulder=hy+32,hip=seated?160:154;
+  const limb=(d,col,w)=>shape(d,null,ink,w+2);const line=(d,col,w)=>{limb(d,col,w);shape(d,null,col,w);};
+  if(c.hair==='long'||c.hair==='bob')shape('M'+(headX-27)+' '+hy+' q-4 -29 27 -31 q31 0 29 30 l5 '+(c.hair==='long'?66:30)+' q-32 13 -64 0Z',hair,ink,1.3);
+  if(seated){line('M99 154 Q78 174 86 198',bottom,18);line('M123 154 Q145 174 139 198',bottom,18);oval(83,204,12,5,ink);oval(141,204,12,5,ink);}
+  else{line('M100 151 Q'+(100+wave*.25)+' 178 '+(98+wave)+' '+(206-Math.max(0,wave*.25)),bottom,17);line('M124 151 Q'+(124-wave*.25)+' 178 '+(126-wave)+' '+(206+Math.min(0,wave*.25)),bottom,17);oval(98+wave,211-Math.max(0,wave*.25),12,5,ink);oval(126-wave,211+Math.min(0,wave*.25),12,5,ink);}
+  const armY=seated?156:151,armShift=seated?14:wave*.7;
+  line('M91 '+(shoulder+9)+' Q77 '+(shoulder+36)+' '+(81+armShift)+' '+armY,top,15);line('M133 '+(shoulder+9)+' Q147 '+(shoulder+36)+' '+(143-armShift)+' '+armY,top,15);oval(81+armShift,armY+5,7,9,skin);oval(143-armShift,armY+5,7,9,skin);
+  rect(headX-8,hy+20,16,18,skin,3);
+  shape('M92 '+shoulder+' Q112 '+(shoulder-8)+' 132 '+shoulder+' L139 '+hip+' Q112 '+(hip+6)+' 85 '+hip+'Z',gradient(88,shoulder,139,hip,top,top),ink,1.5);
+  if(c.bottom!=='pants')shape('M91 143 Q112 147 133 143 L145 '+(seated?178:188)+' Q112 '+(seated?184:194)+' 79 '+(seated?178:188)+'Z',c.bottom==='dress'?top:bottom,ink,1.2);
+  if(!back){shape('M101 '+shoulder+' l11 12 11 -12',null,'#f2e6cf',3);if(c.top==='cardigan')shape('M112 '+(shoulder+12)+' V149',null,'#554b4160',1.3);if(c.top==='sailor')shape('M94 '+(shoulder+20)+' Q112 '+(shoulder+28)+' 130 '+(shoulder+20),null,'#eee6d1',3);if(c.top==='sweater')for(let i=0;i<3;i++)shape('M'+(98+i*14)+' '+(shoulder+13)+' v28',null,'#fff8e033',1);}
+  if(c.hair==='bun')oval(headX+17,hy-26,15,15,hair);
+  oval(headX,hy,27,32,hair);if(!back){oval(headX+(side?4:0),hy+7,22,25,skin);oval(headX-22,hy+9,5,8,skin);
+    shape('M'+(headX-25)+' '+(hy+1)+' q-5 -33 25 -32 q26 0 27 28 q-21 -3 -29 -14 q-8 15 -23 18Z',hair,ink,1);
+    const eyes=side?[headX+10]:[headX-9,headX+10];for(const x of eyes){if(blink)shape('M'+(x-3)+' '+(hy+8)+' q3 2 6 0',null,ink,1.6);else oval(x,hy+8,2,3,ink);if(c.accessory==='glasses'){shape('M'+(x-7)+' '+(hy+2)+' h14 v11 h-14Z',null,'#665c50',1.5);}}
+    if(c.accessory==='glasses'&&!side)shape('M'+(headX-2)+' '+(hy+7)+' h5',null,ink,1.4);
+    shape('M'+(headX+(side?4:-4))+' '+(hy+20)+' q4 2 8 0',null,'#9a6e60',1.2);
+  }else shape('M'+(headX-15)+' '+(hy-19)+' q15 -7 30 0',null,'#ffffff22',2);
+  if(c.head==='bow')shape('M'+(headX+15)+' '+(hy-25)+' l-11 -6 v12 l11 -6 11 -6 v12Z','#a66e76',ink,1);
+  if(c.head==='beret'){oval(headX,hy-23,29,12,bottom);rect(headX-19,hy-18,38,4,bottom,1);}if(c.head==='sunhat'){oval(headX,hy-21,39,8,'#bca17c');rect(headX-22,hy-37,44,19,'#c9b28d',8);rect(headX-22,hy-23,44,5,bottom);}
+  if(c.accessory==='scarf'){rect(headX-13,shoulder-5,26,9,bottom,4);shape('M'+(headX+7)+' '+shoulder+' l13 21 -10 2 -8 -23Z',bottom,ink,1);}
+  return canvas;
+}
+function studioFurniture67(item,style,side,w,h){
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');ctx.scale(w/160,h/120);const {shape,rect,oval,gradient}=studioPen67(ctx);
+  const fabric=({rose:'#a77f79',ocean:'#78939a',oak:'#9b9f87'})[style]||'#b4ad98',wood=style==='oak'?'#88664c':'#80614a',dark='#514336';
+  if(item==='rug'){shape('M20 15 H140 L156 105 H4Z','#9e917a',dark,1.5);shape('M26 22 H134 L145 97 H15Z',fabric,'#e2d3ba',2);for(let i=0;i<10;i++)shape('M'+(26-i)+' '+(26+i*7)+' H'+(134+i),null,'#f4eadb22',1);return canvas;}
+  if(item==='sofa'){
+    rect(12,103,9,12,dark,2);rect(139,103,9,12,dark,2);rect(10,18,140,82,gradient(0,18,0,100,fabric,'#756f61'),14);rect(16,63,128,43,fabric,8);
+    for(let i=0;i<2;i++){rect(26+i*56,28,52,39,gradient(0,28,0,67,'#d3cbb8',fabric),7);rect(27+i*56,68,51,24,gradient(0,68,0,92,fabric,'#8d8777'),5);}
+    rect(8,60,20,37,wood,6);rect(132,60,20,37,wood,6);rect(20,96,120,7,wood,2);
+    for(let i=0;i<12;i++)shape('M35 '+(31+i*3)+' h35',null,'#f0e6d31c',.7);
+  }else{
+    for(const x of [24,126])shape('M'+x+' 61 l12 0 -2 53 -8 0Z',dark);rect(35,66,90,8,wood,1);
+    shape('M17 31 H143 L155 66 H5Z',gradient(0,31,0,66,'#b79772',wood),dark,1.4);shape('M5 66 H155 V75 H5Z',wood,dark,1);
+    for(let i=0;i<6;i++)shape('M'+(20-i*2)+' '+(35+i*5)+' q55 -2 '+(120+i*4)+' 0',null,'#513a2833',.8);
+  }
+  if(side){/* retain the original side sprite until its seating anchors are redesigned */}
+  return canvas;
+}
 const furniture = ['flowers', 'bench', 'lamp'];
 // Scenic background textures are not needed on the coast or in the house.
 const remoteLand64=new Set(['rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon'].map(coastalArt));
@@ -167,6 +252,23 @@ export function createGame(readState, options = {}) {
       if(cache.size>=limit){const used=new Set([...this.entities.values()].map(s=>s.texture.key));for(const old of cache.keys()){if(!used.has(old)){this.textures.remove(old);cache.delete(old);break;}}}
       if(cache.size>=limit)return null;
       const tex=build();if(tex)cache.set(key,true);return tex;
+    }
+    wardrobe67(config,frame){return appearanceValid60(config)?studioPerson67(config,frame===29?'side':frame===34?'back':'front',null,frame===55,false):null;}
+    room67(mode,finish,theme){
+      const key='room67-'+[mode,finish.wall||theme||'cream',finish.floor||'oak',finish.curtain||'linen'].join('-');
+      return this.studioCache66('room67',key,()=>this.textures.addCanvas(key,studioRoom67(mode,finish,theme)),3)?key:null;
+    }
+    person67(profile,outfit,direction,step,seated,blink){
+      const classic=['short','long','short','bob','short','long','bob','short','bun','long'];const i=Math.max(0,outfits.indexOf(outfit));
+      const config=profile?.appearance60?.active&&appearanceValid60(profile.appearance60.config)?profile.appearance60.config:{hair:classic[i],hairColor:['chestnut','ink','honey','chestnut'][i%4],top:['cardigan','sweater','sailor'][i%3],topColor:['mint','lavender','cream','rose','ocean','ochre'][i%6],bottom:i%2?'skirt':'pants',bottomColor:i%2?'cream':'denim',head:'none',accessory:'none'};
+      const key='person67-'+Object.keys(appearanceOptions60).map(k=>config[k]).join('-')+'-'+direction+'-'+step+'-'+Number(seated)+'-'+Number(blink);
+      return this.studioCache66('person67',key,()=>this.textures.addCanvas(key,studioPerson67(config,direction,step,seated,blink)),80)?key:null;
+    }
+    prop67(item,style,side,asset){
+      if(side||!['sofa','table','rug'].includes(item))return null;
+      const frame=this.textures.getFrame(asset);if(!frame)return null;
+      const key='prop67-'+item+'-'+style+'-'+frame.width+'-'+frame.height;
+      return this.studioCache66('prop67',key,()=>this.textures.addCanvas(key,studioFurniture67(item,style,side,frame.width,frame.height)),20)?key:null;
     }
     portrait66(asset,frame,seated){
       const source=this.textures.get(asset)?.get(frame);if(!source?.source?.image||source.cutWidth!==source.cutHeight||!source.cutWidth)return null;
@@ -327,7 +429,7 @@ export function createGame(readState, options = {}) {
         this.drawGroundDetail(mode);
         this.ambientShade=0;this.weatherOpacity=0;
       }
-      if(indoor60(mode)){const theme=annex60(mode)?state?.world?.house60?.rooms?.[mode]?.theme:state?.world?.home53?.theme;const key=['sage','rose'].includes(theme)?'v53-room-'+theme:coastalArt('rc2-interior');if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
+      if(indoor60(mode)){const theme=annex60(mode)?state?.world?.house60?.rooms?.[mode]?.theme:state?.world?.home53?.theme;const key=this.room67(mode,this.finishes60(state,mode),theme)||(['sage','rose'].includes(theme)?'v53-room-'+theme:coastalArt('rc2-interior'));if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
       if(mode==='yard60'){const key='v60a3-yard-'+(state?.world?.yard60?.season||'spring');if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
       this.landmarkHits=[];
       this.floor.clear();
@@ -338,7 +440,7 @@ export function createGame(readState, options = {}) {
       this.markerLabels.clear();
       this.atmosphereLayer.clear();
       for (const item of [...this.entities.values(), ...this.labels.values()]) item.setVisible(false);
-      if(indoor60(mode))this.drawFinishes60(state,mode);
+      if(indoor60(mode)&&!this.land.texture.key.startsWith('room67-'))this.drawFinishes60(state,mode);
       const actors = battle ? Object.values(battle.actors) : (state?.players || []).filter(p=>(p.scene||'home')===mode);
       const me = actors.find(actor => actor.id === id);
       const date=!battle&&state?.dates57?.active?.scene===mode&&actors.length===(state.dates57.active.solo?1:2)?state.dates57.active:null;
@@ -719,7 +821,7 @@ export function createGame(readState, options = {}) {
         width=({rug:side?86:100,bed:side?105:80,doublebed:side?125:110,sofa:108,table:95,nightstand:58,dresser:77,sideboard:108,plant:82,lamp:82,hearth:82,bookshelf:82})[f.item]||82;
         const frame=this.textures.getFrame(key);height=width*frame.height/frame.width;
       }
-      this.sprite('interior-'+f.slot,this.furniture66(key),x,y,height,{width,depth:rug?-800:y});
+      this.sprite('interior-'+f.slot,this.prop67(f.item,style,side,key)||this.furniture66(key),x,y,height,{width,depth:rug?-800:y});
       if(f.item==='table'){const served=f.supper60,active=state.players?.find(p=>p.scene===mode&&p.lifePose?.kind==='eat'&&p.lifePose?.slot===f.slot&&p.lifePose?.recipe&&p.lifePose.until>state.now);const meal=served||(active?{recipe:active.lifePose.recipe,eaten:[]}:null);if(meal){const asset='v60a6-'+meal.recipe;if(this.textures.exists(asset)){this.sprite('supper60-'+f.slot,asset,x,y,40,{width:53,depth:y+1,lift:29});this.label('supper60-'+f.slot,served?(meal.eaten.length?'留给伙伴的一份':'两人份料理'):'享用料理中',x,y*pitch-78,'#ffe6bf',11);if(!this.reducedMotion&&meal.recipe!=='herb_salad'){const g=this.effects;for(let j=0;j<3;j++){const f=(this.time.now/1500+j/3)%1;g.lineStyle(1.5,0xfff3da,.45*(1-f)).lineBetween(x-9+j*9+Math.sin(f*6)*3,y*pitch-58-f*12,x-7+j*9,y*pitch-65-f*12);}}}}}
 
     }
@@ -957,13 +1059,15 @@ export function createGame(readState, options = {}) {
       const artHeight=seated&&living.item==='sofa'?78:height,artWidth=artHeight;
       const footX=0,footY=artHeight*.035;
       const costume=battle?battleOutfit(outfit):dailyOutfit(outfit);
-      const custom=!battle&&profile?.appearance60?.active?this.appearanceTexture(profile.appearance60.config):null;
+      const blink=!moving&&!living&&!activePose&&v.direction!=='back'&&blink63(t,actor.id,reduce);
+      const original=!battle&&!actor.aboard&&!paired&&!actor.scenic&&(!living||seated)&&gestureFrame==null&&this.person67(profile,outfit,seated?'front':v.direction,walkingArt?Math.floor(v.stride%96/12):null,seated,blink);
+      const custom=!original&&!battle&&profile?.appearance60?.active?this.appearanceTexture(profile.appearance60.config):null;
       const customFrame=walkingArt?frame:pairArt?43+frame:24+frame;
       const asset=custom||(walkingArt?walkSheet(costume):pairArt?'v51-pair-'+outfit:directionSheet(costume)),sourceFrame=custom?customFrame:frame;
-      const closed=!battle&&!moving&&!paired&&!living&&!activePose&&!actor.aboard&&gestureFrame==null&&blink63(t,actor.id,reduce)?this.closedEyes63(asset,sourceFrame,v.direction):null;
-      const portrait=!battle&&!actor.aboard&&!paired&&!actor.scenic&&(!living||seated)&&gestureFrame==null?this.portrait66(closed||asset,closed?undefined:sourceFrame,seated):null;
-      this.sprite(key, portrait?.asset||closed||asset, v.x, v.y, artHeight, {
-        frame:portrait?portrait.frame:closed?undefined:sourceFrame, width:artWidth,
+      const closed=!original&&!battle&&!moving&&!paired&&!living&&!activePose&&!actor.aboard&&gestureFrame==null&&blink63(t,actor.id,reduce)?this.closedEyes63(asset,sourceFrame,v.direction):null;
+      const portrait=!original&&!battle&&!actor.aboard&&!paired&&!actor.scenic&&(!living||seated)&&gestureFrame==null?this.portrait66(closed||asset,closed?undefined:sourceFrame,seated):null;
+      this.sprite(key, original||portrait?.asset||closed||asset, v.x, v.y, artHeight, {
+        frame:original?undefined:portrait?portrait.frame:closed?undefined:sourceFrame, width:artWidth,
         flip: walkingArt?v.direction==='side'&&v.flip:pairArt?(actor.scenic||seated?false:social.mode==='hand'?handFacing:v.flip):gestureFrame===16||gestureFrame===18||v.direction==='side'?v.flip:false, lift: idleLift - footY + seatLift + (paired&&social.mode==='dance'&&!reduce?Math.abs(dance)*3:0),
         x: footX + attack * (v.flip ? -1 : 1) * (actor.role==='vanguard'?32:8) + (facePartner?(v.flip?-1:1)*(-gesture*3+dance*2):0), angle: (v.flip ? -1 : 1) * (dash ? 14 : attack * (actor.role==='vanguard'?23:7))+(facePartner?(v.flip?-1:1)*(gesture*3+dance*4):0),
         stretch: casting ? 1.09 : dash ? .87 : !alive ? .7 : (!battle&&!moving&&!paired&&!actor.aboard&&!activePose&&(!living||seated)?idleBreath63(t,actor.id,reduce):1), alpha: alive ? 1 : .48,
