@@ -44,7 +44,7 @@ world_state['home44']={'flowers':{'0':{'kind':'rose','ready':time.time()-60},'1'
 fixture['dates57']=dates57.snapshot({'world':world_state},time.time(),None)
 fixture['now']=time.time();fixture['atmosphere']=atmosphere.snapshot({'world':world_state},fixture['now'])
 fixture['players']=[{**players[0],'scene':'home','x':543,'y':295,'name':'旅人一'},{**players[1],'scene':'home','x':587,'y':295,'name':'旅人二'}]
-client=client.replace("'/art/v25/v57-'+(base||soloPlay()?'base-':'date-')+spot.id+'.webp'","ART['v57-'+(base||soloPlay()?'base-':'date-')+spot.id]").replace("'/art/v25/v57-look-'+q.look+'.webp'","ART['v57-look-'+q.look]")
+client=client.replace("'/art/v25/v57-'+(base||soloPlay()?'base-':'date-')+(spot.cardArt||spot.id)+'.webp'","ART['v57-'+(base||soloPlay()?'base-':'date-')+(spot.cardArt||spot.id)]").replace("'/art/v25/v57-look-'+q.look+'.webp'","ART['v57-look-'+q.look]")
 
 # Browser network is restricted in the build sandbox. Exercise the actual client using
 # deterministic snapshots, and validate authoritative writes independently in network58.py.
@@ -108,7 +108,7 @@ with sync_playwright() as p:
   assert page.locator('#online').inner_text()=='1/1';assert not page.locator('#invite').is_visible();assert page.locator('#dateOpen').inner_text()=='旅行'
   page.evaluate("state.players[0].x=543;state.players[0].y=295;renderStatus()")
   page.locator('#dateOpen').click();page.wait_for_selector('#dateDialog[open]')
-  assert page.locator('#dateTitle').inner_text()=='一个人的诗与远方';assert page.locator('.date57-grid .date57-card').count()==5
+  assert page.locator('#dateTitle').inner_text()=='一个人的诗与远方';assert page.locator('.date57-grid .date57-card').count()==len(dates57.SPOTS)
   box=page.locator('#dateDialog').bounding_box();assert box['x']>=-2 and box['y']>=-2 and box['x']+box['width']<=w+2 and box['y']+box['height']<=h+2,box
   page.screenshot(path=str(out/f'travel-{label}.png'))
   card=page.locator('.date57-grid .date57-card').filter(has_text='花园小径');card.get_by_role('button',name='开始赏景').click();assert page.evaluate("sentRC.some(m=>m.type==='date_invite'&&m.spot==='garden')")
