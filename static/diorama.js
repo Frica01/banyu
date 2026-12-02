@@ -132,7 +132,7 @@ function renderGuide() {
   $('#guide').hidden = !visible;
   $('#guideToggle').setAttribute('aria-expanded', String(visible));
   if (!visible) return;
-  $('#guideMap').hidden=!!combat;$('#guideJourney').hidden=!!combat||!!state?.party;
+  $('#guideMap').hidden=!!combat||hybridControls();$('#guideJourney').hidden=!!combat||!!state?.party||hybridControls();
   const mobile = touchControls.matches;
   const movement = mobile ? (hybridControls()?'左侧摇杆移动，或轻点地面自动寻路':'使用摇杆或点击移动') : '用 WASD 或方向键移动';
   const interaction = mobile ? '直接点击场景物件，自动走近并互动' : '按 E 或点右下角的交互按钮';

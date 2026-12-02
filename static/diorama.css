@@ -671,3 +671,9 @@ body.hybrid-layout .dialog-shell-r11 .dialog-header-r11{padding:5px 8px}
 body.hybrid-layout .dialog-shell-r11 .dialog-close-r10 button{min-height:36px;min-width:64px}
 
 body.hybrid-layout dialog.panel.dialog-shell-r11[open]:not(#mapDialog){padding:0;}
+
+/* R12: avoid redundant scene-covering mobile tutorial shortcuts. The topbar
+   already exposes map/today; the guide remains dismissible and re-openable. */
+body.hybrid-layout #guide{padding:5px 8px;max-width:100%}
+body.hybrid-layout #guideText{font-size:11px;line-height:1.35;margin:3px 0}
+body.hybrid-layout #guideClose{min-height:32px;padding:3px 8px}

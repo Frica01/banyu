@@ -46,6 +46,13 @@ def run(browser,label,w,h,touch):
         page.wait_for_function("banyuDiagnostics().zoomAllowed")
         page.locator('#zoomPlusR08').click();wait_zoom(page,original)
         page.locator('#zoomResetR07').click();page.wait_for_function("banyuDiagnostics().zoom===1")
+        # The R11 failure trace showed the first native contact hitting the
+        # tutorial guideMap button. Dismiss the optional guide through its real
+        # control before testing the unobstructed scene gesture; do not relax
+        # the production rejection of button touches.
+        if page.locator('#guideClose').is_visible():page.locator('#guideClose').click()
+        page.wait_for_function("document.querySelector('#guide').hidden")
+        page.wait_for_timeout(250)
         # Locate two visible scene points via real hit testing, excluding HUD controls.
         points=page.evaluate("""()=>{let out=[];for(let y=innerHeight*.25;y<innerHeight*.75;y+=20)for(let x=innerWidth*.2;x<innerWidth*.8;x+=20){const el=document.elementFromPoint(x,y);if(el?.closest('#world')&&!el.closest('button,dialog'))out.push([x,y]);}return out;}""")
         assert points,(label,'no real world hit target')
