@@ -668,3 +668,5 @@ R12补充证据：R11最终visual失败（143373444595）；桌面及正常横�
 ## BUGFIX 04 / R13 · 联机稳定性
 
 基线 main 479ba69，常规 CI 通过、构造状态 Chromium 通过，真实浏览器仍在运行。双人首次连接先在本地持久化32位随机owner token再发送hello，避免服务端落盘后welcome丢失导致重连申请另一个席位；不改变既有有效token、不自动重放业务动作。当前socket必须先收到有效welcome和包含自身的state才恢复输入，close及时清除socket引用，4001/1008/明确拒绝回登录并保留提示，不自动抢回被替换会话；离线停重试、online/回前台恢复，前台ping给心跳一次响应窗口。diagnostics仅增加连接状态/计数/closeCode，不泄露token或房间码。服务端detach_player_r13在房间锁下统一旧连接替换与正常断线的清理，只有当前socket可以移除角色；保持现有约会/同行/挑战取消和安全位置恢复策略，战斗暂停/恢复沿用既有机制，不新增跨服务器进程位置持久化。新增真实Uvicorn/WebSocket测试 networkR13.py（临时SQLite），覆盖welcome未消费时使用已知token重连、第三人拒绝、旧连接4001、邀请清理、安全位置恢复、伙伴连接及进程重启后owner身份。build bugfix13、登录标记联机修复 R13。最新CI及真实弱网/双设备仍需验收。
+
+R13补充：R12最终两项CI均成功（479ba69，test/visual，含真实桌面、横屏与竖持双指及弹窗回归）。networkR13 初始测试等待临时SQLite中第一主人已提交后再连接第二人，不消费首个welcome；消除测试登录顺序竞态。R13自身检查以最新main为准。

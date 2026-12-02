@@ -1,5 +1,5 @@
 """R13 real Uvicorn/WebSocket regression. Fresh temporary SQLite only."""
-import asyncio,json,tempfile,math
+import asyncio,json,tempfile,math,sqlite3
 from pathlib import Path
 import websockets
 import network58 as net
@@ -17,12 +17,19 @@ async def welcome(ws,token,slot):
 async def ping(ws):
     await net.send(ws,'ping')
     await net.read(ws,lambda x:x.get('type')=='pong')
-async def run():
+async def run(db):
     # First client deliberately never consumes welcome. The known token is
     # reused, so even a committed owner with a lost reply remains slot 0.
     old=await websockets.connect(URI,max_queue=None)
     try:
         await hello(old,A)
+        # Wait for the server's committed owner, without consuming welcome.
+        async with asyncio.timeout(5):
+            while True:
+                with sqlite3.connect(db) as conn:
+                    row=conn.execute('SELECT state FROM worlds WHERE code=?',('RECON13',)).fetchone()
+                if row and json.loads(row[0])['owners'].get(A)==0:break
+                await asyncio.sleep(.02)
         async with websockets.connect(URI,max_queue=None) as partner:
             await welcome(partner,B,1)
             await net.wait(partner,lambda s:len(s['players'])==2)
@@ -71,7 +78,7 @@ async def restart():
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
         db=Path(tmp)/'world.db';p=net.start(db)
-        try:asyncio.run(run())
+        try:asyncio.run(run(db))
         finally:p.terminate();p.wait(timeout=5)
         p=net.start(db)
         try:asyncio.run(restart())
