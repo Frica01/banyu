@@ -971,3 +971,25 @@ body.hybrid-layout #storyDialog[open]{width:min(680px,calc(var(--r08-lw,100vw) -
 #storyDialog > #storyActions{flex:0 0 auto;padding:6px 12px;border-top:1px solid #b8b79555;background:#203a32}
 #storyDialog > #storyActions button{min-height:40px}
 #storyDialog .dialog-scroll-r11>p.muted{margin:2px 0 7px;font-size:11px}
+
+/* Connected home district; original map/controls remain unchanged. */
+#farmStatus{position:absolute;right:22px;top:100px;max-width:280px;padding:9px}
+#farmStatus[hidden],body.area-collapsed #farmStatus,body.view476 #farmStatus,body.battle-mobile #farmStatus{display:none!important}
+body.hybrid-layout #farmStatus{top:calc(var(--mobile-top-edge,55px) + 46px);right:12px;max-width:34%;max-height:calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 106px);overflow:auto}
+#farmDialog{width:min(690px,calc(100vw - 24px))}
+#farmTabs{display:flex;gap:6px;margin:0 0 8px}
+#farmTabs button{flex:1;min-height:40px}
+#farmTabs button[aria-pressed=true]{background:#dfc58c;color:#263e34;border-color:#f1e1b4}
+#farmContent{display:grid;gap:7px}
+.farm-card{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #afc0a64a;border-radius:9px;background:#c8d6b60d;padding:8px}
+.farm-card[data-focus=true]{border-color:#e3c78d}
+.farm-card>div:first-child{min-width:0;flex:1}
+.farm-card strong{font-size:13px;color:#f1e1ba}
+.farm-card p{font-size:11px;margin:4px 0 0;line-height:1.4}
+.farm-card-actions{display:flex;gap:5px;flex:none}
+.farm-card-actions button{min-height:40px;padding:5px 8px;font-size:12px}
+#farmDialog .dialog-scroll-r11>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.hybrid-layout #farmDialog[open]{width:min(700px,calc(var(--r08-lw,100vw) - 24px))!important}
+
+/* Narrow desktop pair-browser screenshot: keep the complete main action row within the viewport. */
+@media(min-width:761px) and (max-width:1200px){body:not(.hybrid-layout) .topbar{gap:4px;left:12px;right:12px}body:not(.hybrid-layout) .topbar .brand span{display:none}body:not(.hybrid-layout) .topbar .brand b{font-size:21px}body:not(.hybrid-layout) .topbar>button{font-size:12px;padding:6px 8px;white-space:nowrap}body:not(.hybrid-layout) .topbar #stats{font-size:11px;padding:5px 7px;gap:5px}body:not(.hybrid-layout) #moreToggle{display:block}body:not(.hybrid-layout) #moreActions{display:none}body:not(.hybrid-layout).more-open #moreActions{display:flex;position:absolute;right:0;top:100%;margin-top:6px;z-index:8;flex-wrap:wrap;max-width:min(420px,calc(100vw - 24px));justify-content:flex-end;padding:6px;gap:5px;background:#233a33f5;border:1px solid #b3b9a95c;border-radius:8px;pointer-events:auto}}

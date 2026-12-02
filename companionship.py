@@ -4,7 +4,7 @@ import atmosphere, exploration, life
 
 MODES={'hand','hug','dance','pat','cuddle','goodnight'}
 CLOSE_MODES={'hug','cuddle','goodnight'}
-SCENES={'home','interior','town','forest','mountain','island','cave','bedroom','kitchen60','yard60'}
+SCENES={'home','interior','town','forest','mountain','island','cave','bedroom','kitchen60','yard60','coastfarm'}
 NAMES={'hand':'牵手同行','hug':'拥抱','dance':'双人共舞','pat':'摸摸头','cuddle':'温柔依偎','goodnight':'晚安拥抱'}
 DURATION={'hug':4.0,'dance':8.0,'pat':4.0,'cuddle':12.0,'goodnight':6.0}
 

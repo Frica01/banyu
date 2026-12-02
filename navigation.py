@@ -4,6 +4,7 @@ import life, town, party
 import exploration
 import house60
 import yard60
+import coastfarm
 
 NAMES={'home':'海岸家园','interior':'共同客厅','town':'海滨小镇','park':'欢乐游乐园','forest':'神秘森林','mountain':'冒险山脉','sea':'双人海域','island':'探索海岛','cave':'萤石洞窟'}
 # Each entry is an actual world-space gate and an arrival safely outside the return gate.
@@ -22,11 +23,16 @@ EXPLORE={'forest':(600,300),'mountain':(600,300)}
 
 NAMES.update(house60.ROOMS)
 NAMES[yard60.SCENE]='四季小院'
+NAMES[coastfarm.SCENE]='海岸牧场'
+OBSTACLES[coastfarm.SCENE]=coastfarm.OBSTACLES
+SAFE[coastfarm.SCENE]=coastfarm.ARRIVAL
 
 def gates(w):
     out={k:dict(v) for k,v in GATES.items()}
     out['home'][yard60.SCENE]=((700,395),yard60.ARRIVAL)
     out[yard60.SCENE]={'home':(yard60.ENTRY,(700,450))}
+    out['home'][coastfarm.SCENE]=(coastfarm.GATE,coastfarm.ARRIVAL)
+    out[coastfarm.SCENE]={'home':(coastfarm.ENTRY,coastfarm.RETURN)}
     for key,edge in house60.GATES.items():
         if house60.open_room(w,key):
             out['interior'][key]=edge

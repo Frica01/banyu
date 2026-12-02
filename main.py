@@ -23,6 +23,7 @@ import pets60
 import hearth60
 import memories60
 import story_rebirth
+import coastfarm
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -102,6 +103,7 @@ def state(r, viewer=None, timestamp=None, shared=None):
     result=dict(shared)
     result['homecoming']=homecoming.snapshot(r['world'],viewer)
     result['story_rebirth']=story_rebirth.snapshot(r,viewer)
+    result['coastfarm']=coastfarm.snapshot(r['world'],timestamp)
     if viewer==1 and result['activity'] and result['activity']['kind']=='puzzle':
         result['activity']={k:v for k,v in result['activity'].items() if k!='symbols'}
     return result
@@ -310,7 +312,7 @@ def remember_position(r,p):
     cache=r.setdefault('resume45',{})
     cache.pop(p['id'],None)
     if r.get('combat') or r.get('party') or r.get('race') or r.get('activity'):return
-    if life.scene(p) in ('home','interior','town','forest','mountain','cave',yard60.SCENE,*house60.ROOMS):
+    if life.scene(p) in ('home','interior','town','forest','mountain','cave',yard60.SCENE,coastfarm.SCENE,*house60.ROOMS):
         cache[p['id']]=(life.scene(p),p['x'],p['y'])
 
 def restore_position(r,p,t):
@@ -492,6 +494,14 @@ async def play(ws:WebSocket,code:str):
                     continue
                 elif kind=='atmosphere':
                     msg=atmosphere.handle(r,p,m,t,walkable)
+                elif kind=='coastfarm':
+                    if t<p.get('coastfarm_at',0):continue
+                    p['coastfarm_at']=t+.25
+                    updated,msg=coastfarm.handle(r,p,m,t)
+                    if updated:save(r)
+                    await asyncio.wait_for(ws.send_json({'type':'coastfarm_result','ok':updated,'message':msg}),.35)
+                    if updated:await broadcast(r)
+                    continue
                 elif kind=='story_rebirth':
                     if t<p.get('story_rebirth_at',0):continue
                     p['story_rebirth_at']=t+.4
