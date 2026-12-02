@@ -103,4 +103,5 @@ def handle(r,p,m,t):
         w['materials']-=1;w['coins']-=3;w['interior'].append({'item':item,'slot':slot});from life import design_change;return design_change(w,p,'新家具已布置',t)
     if kind=='interior_remove':
         slot=m.get('slot');existing=next((f for f in w['interior'] if f['slot']==slot),None)
+        if existing and existing.get('supper60'):return '请先收拾餐桌上的料理'
         if existing and not existing.get('starter') and 'pos' not in existing and existing['item'] in ('rug','sofa','plant','bed','table','lamp') and math.hypot(p['x']-360,p['y']-210)<=110:w['interior'].remove(existing);w['coins']+=3;w['materials']+=1;from life import design_change;return design_change(w,p,'家具已回收',t)

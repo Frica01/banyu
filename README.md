@@ -1,6 +1,14 @@
-# 伴屿 Together Isle 6.0 Alpha 5 · 家里的小伙伴
+# 伴屿 Together Isle 6.0 Alpha 6 · 人间烟火
 
-基于 6.0 Alpha 3（源自 4.9 Stable）的独立增量版本，沿用 Phaser、五分钟昼夜周期、横屏摇杆与点击寻路、既有联机和存档。无需 Three.js 或新增运行依赖。
+基于 6.0 Alpha 5（源自 4.9 Stable）的独立增量版本，沿用 Phaser、五分钟昼夜周期、横屏摇杆与点击寻路、既有联机和存档。无需 Three.js 或新增运行依赖。
+
+## 6.0 Alpha 6 新增体验
+
+- 顶栏「日常」（手机端「更多」）、厨房交互或旧厨房面板的家常料理入口，进入一起做饭、餐桌时光、闲暇与晚安。八种食谱：海鲜汤、香草沙拉、田园炖菜、麦香面包、暖暖花茶、烤麦香吐司、暖香咖啡、麦香小饼干。茶与咖啡免费；其余使用真实鲜鱼、香草、番茄、小麦库存。家常料理无数值增益，原远征餐盒与餐厅挑战保持独立。
+- 客厅及厨房各自拥有一份待准备/待端料理。共享顺序步骤，双方均可操作；烹饪成功才一次扣食材，库存不足保留进度，取消准备不扣食材。做好后靠近同房间的餐桌端上；每位主人按槽位各享用一份，未吃的份数离线及重启后保留。可明确确认收拾剩余或待端料理（不退食材）。餐桌有料理时禁止回收或装箱，移动/旋转随家具保留。
+- 在沙发或床边各自选择阅读、静静休息（雨天可听雨），在床边晚安休息；同一家具两人共享坐姿提示，移动、起身、切场景、挑战或离线结束。睡前暂为坐姿晚安，不是躺卧、睡衣或睡眠系统。短时准备、切配、烹饪、端菜、用餐道具动作基于旧动作模板，非物理制作。锅碗与饮食不会造成饥饿、惩罚或任务压力。
+- 新增8个原创程序绘制餐点WebP、5个短促合成生活音效OGG；雨天室内窗玻璃显示雨滴，夜晚窗色变化，餐桌料理热气及暖光。环境音开启且总音效开启才播放本地生活声音，雨天室内复用现有雨声；减少动态效果时关闭热气动画并静态雨滴。
+- 新增 `hearth60.py`，`world.hearth60` 与餐桌对象 `supper60` 存入原世界JSON；临时动作不入档。保存使用原房间锁和修订号，保留既有存档与部署。家常料理不能直接跨房间端送，不能提供料理数值收益。详见 `DEVELOPMENT.md` / `TEST-REPORT.md`。
 
 ## 6.0 Alpha 5 新增体验
 
@@ -141,7 +149,7 @@ Linux/macOS 可执行 `python3 deploy.py`。容器 `banyu-game`，镜像 `banyu:
 
 ## 发布检查与诊断
 
-`GET /healthz` 返回 `{"status":"ok"}` 表示存档表可读且模拟循环任务仍在运行，否则返回 503；不等于所有功能或写入权限均通过验证。首次启动准备 SQLite schema。新版入口使用 `60.5` 缓存版本。可用 `docker compose ps`、`docker compose logs --tail 100 game` 检查。
+`GET /healthz` 返回 `{"status":"ok"}` 表示存档表可读且模拟循环任务仍在运行，否则返回 503；不等于所有功能或写入权限均通过验证。首次启动准备 SQLite schema。新版入口使用 `60.6` 缓存版本。可用 `docker compose ps`、`docker compose logs --tail 100 game` 检查。
 
 在线备份示例（需为新文件名）：
 
@@ -156,7 +164,11 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 
 ## 测试与源码
 
-- `python -m unittest discover -s tests -p 'test_*.py'`：本版287项通过。
+- `python tests/network60a6.py`：真实双WebSocket、共同烹饪、两份独立用餐及SQLite重启恢复。
+- `python tests/render60a6.py`：实际Chromium/Phaser桌面及横屏离线fixture，料理图像、生活动作、界面及消息捕捉。
+- `python tests/render60a5.py`：旧版多宠物渲染回归。
+
+- `python -m unittest discover -s tests -p 'test_*.py'`：本版303项通过（295项旧测试 + 8项新增）。
 - `python tests/network60a4.py`：真实双WebSocket，自定义搭配独立保存、同步、拒绝非法/旧修订、经典兼容及重启恢复。
 - `python tests/render60a4.py`：实际Phaser桌面/横屏试衣间、搭配动作、照片墙（离线fixture）。
 - `python tests/network60a3.py`：真实双WebSocket，独立进院、共享布局、种植采摘、座位与重启恢复。
@@ -164,7 +176,7 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 
 - 5.9：`python tests/network59.py` 真实双WebSocket、离线完成及重启；`python tests/render59.py` 实际Phaser模拟桌面/横屏、步态与陪伴界面；详细报告见 `TEST-REPORT.md`，开发维护见 `DEVELOPMENT.md`。
 
-- `python -m unittest discover -s tests -p 'test_*.py'`：本次 263 项通过。
+- `python -m unittest discover -s tests -p 'test_*.py'`：Alpha 1 历史记录为263项通过。
 - `python tests/network60.py`：真实双 WebSocket、住宅扩建、独立装修、烹饪与重启测试。
 - `python tests/render60.py`：桌面及手机横屏实际 Phaser 渲染（模拟状态）。
 - `python tests/render59.py`：本轮重新运行5.9步态和陪伴回归。
@@ -182,7 +194,7 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 - `python tests/render_rc9.py`：桌面与触屏 Chromium + 实际 Phaser，使用模拟消息和测试状态。需要 Playwright 和 Chromium，可通过 `CHROMIUM_PATH` 指定可执行文件。
 - `node tests/renderer40.test.mjs`、`node tests/audio_rc7.test.mjs`、`node tests/preload_rc9.test.mjs`。
 - `requirements-dev.txt` 为测试依赖；资源生成脚本位于 `tools/`，另需 Pillow/NumPy/FFmpeg（仅生成资源时）。旧页面与 Three.js 实验代码保留，不作为正式主渲染器。
-- 详细历史说明在 `docs/history/`。本版测试日志在 `test-results/v60a4-*.log`；Stable 历史日志仍保留；历次渲染截图不打入部署包，避免重复体积。最新截图另行提供；测试脚本可重新生成。
+- 详细历史说明在 `docs/history/`。本版测试日志在 `test-results/v60a6-*.log`；Stable 历史日志仍保留；历次渲染截图不打入部署包，避免重复体积。最新截图另行提供；测试脚本可重新生成。
 
 ## 真机验收（尚未执行）
 

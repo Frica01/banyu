@@ -87,6 +87,7 @@ def handle(r,p,m,t):
         q['theme']=theme;title='更换主题 · '+life.THEMES53[theme]
     elif a=='store':
         if not f:return False,'家具不存在'
+        if f.get('supper60'):return False,'请先收拾餐桌上的料理'
         fs.remove(f);name,cost,mat=life.FURNITURE[f['item']]
         if f.get('starter'):q['starter'].append(f['item'])
         else:w['coins']+=cost;w['materials']+=mat

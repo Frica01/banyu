@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY backup.py main.py activities.py combat.py adventure.py life.py town.py exploration.py party.py navigation.py atmosphere.py companionship.py homecoming.py dates57.py collections58.py together59.py house60.py decor60.py yard60.py appearance60.py pets60.py .
+COPY backup.py main.py activities.py combat.py adventure.py life.py town.py exploration.py party.py navigation.py atmosphere.py companionship.py homecoming.py dates57.py collections58.py together59.py house60.py decor60.py yard60.py appearance60.py pets60.py hearth60.py .
 COPY static static
 ENV GAME_DB=/data/world.db
 EXPOSE 8000

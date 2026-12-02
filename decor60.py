@@ -52,6 +52,7 @@ def handle(r,p,m,t):
         storage=d['storage']
         if a=='pack':
             if not f:return False,'家具不存在'
+            if f.get('supper60'):return False,'请先收拾餐桌上的料理'
             if len(storage)>=CAPACITY:return False,'共享储物箱已满'
             saved={k:v for k,v in f.items() if k not in ('pos','slot')};saved['id']=d['next_id'];d['next_id']+=1
             storage.append(saved);fs.remove(f);release(r,key,slot);title='收纳'+life.FURNITURE[f['item']][0]

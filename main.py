@@ -20,6 +20,7 @@ import decor60
 import yard60
 import appearance60
 import pets60
+import hearth60
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
@@ -57,7 +58,10 @@ async def lifespan(app):
                     if party_save:save(r)
                     if companionship.tick(r,t,walkable):save(r)
                     ambient_update=atmosphere.step(r,t,walkable)
-                    if date_changed or home_update or legacy_settled or pending or fight or r.get('combat') or party_update or (ambient_update and t-r.get('last_broadcast',0)>=.24): await broadcast(r)
+                    pose_changed=False
+                    for actor in r['players'].values():
+                        before=actor.get('lifePose');life.clear_stale_pose(r,actor,t);pose_changed|=bool(before and not actor.get('lifePose'))
+                    if pose_changed or date_changed or home_update or legacy_settled or pending or fight or r.get('combat') or party_update or (ambient_update and t-r.get('last_broadcast',0)>=.24): await broadcast(r)
     task=asyncio.create_task(loop())
     app.state.simulation_task=task
     try: yield
@@ -84,7 +88,7 @@ def room(code):
     fresh=code not in rooms
     if fresh: rooms[code]={'code':code,'world':migrate(load(code)),'players':{},'sockets':{},'lock':asyncio.Lock(),'race':None,'activity':None,'bond':None}
     life.data(rooms[code]['world']);life.home_data(rooms[code]['world']);life.flower_data(rooms[code]['world']);life.design_data(rooms[code]['world']);town.data(rooms[code]['world']);exploration.data(rooms[code]['world']);exploration.pet_data(rooms[code]['world']);party.data(rooms[code]['world'])
-    if fresh:collections58.sync(rooms[code]['world']);together59.data(rooms[code]['world']);house60.data(rooms[code]['world']);decor60.data(rooms[code]['world']);yard60.data(rooms[code]['world']);pets60.data(rooms[code]['world'])
+    if fresh:collections58.sync(rooms[code]['world']);together59.data(rooms[code]['world']);house60.data(rooms[code]['world']);decor60.data(rooms[code]['world']);yard60.data(rooms[code]['world']);pets60.data(rooms[code]['world']);hearth60.data(rooms[code]['world'])
     return rooms[code]
 
 def state(r, viewer=None, timestamp=None):
@@ -334,6 +338,12 @@ async def play(ws:WebSocket,code:str):
                     result=combat.input_action(r,p,m,t)
                     if result and kind in ('combat_upgrade_gear','combat_equip','combat_unequip','combat_salvage','combat_talent'):
                         changed=True;msg={'combat_upgrade_gear':'装备强化成功','combat_equip':'已穿戴装备','combat_unequip':'已卸下装备','combat_salvage':'已分解装备','combat_talent':'已选择职业流派'}[kind]
+                elif kind=='hearth60':
+                    updated,result=hearth60.handle(r,p,m,t)
+                    if updated:save(r)
+                    await asyncio.wait_for(ws.send_json({'type':'hearth60_result','ok':updated,'message':result}),.35)
+                    if updated:await broadcast(r)
+                    continue
                 elif kind=='pets60':
                     updated,result=pets60.handle(r,p,m,t)
                     if updated:collections58.sync(w,t,p);save(r)

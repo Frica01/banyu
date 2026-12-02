@@ -156,6 +156,7 @@ def design_action(r,p,m,t):
     slot=m.get('slot');f=next((v for v in pieces if type(slot) is int and v['slot']==slot),None)
     if a=='layout_store':
         if not f:return '家具不存在'
+        if f.get('supper60'):return '请先收拾餐桌上的料理'
         release_furniture(r,slot);return design_change(w,p,'收起'+store_piece(w,pieces,f),t)
     x,y=m.get('x'),m.get('y')
     if type(x) is not int or type(y) is not int or x%10 or y%10 or not (350<=x<=850 and 260<=y<=450):return '请选择有效布置网格'
@@ -332,6 +333,7 @@ def handle(r,p,m,t):
             old['slot']=slot;release_furniture(r,source);return design_change(w,p,'家具已移动',t)
         if not f:return '这里还没有家具'
         if a=='remove':
+            if f.get('supper60'):return '请先收拾餐桌上的料理'
             release_furniture(r,slot);return design_change(w,p,'回收'+store_piece(w,pieces,f),t)
         return furniture_pose(r,p,f,t)
     if a=='cook':

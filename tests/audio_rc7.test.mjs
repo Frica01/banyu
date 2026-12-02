@@ -9,7 +9,7 @@ vm.runInContext(`let ambientEnabled=true,sound=true,connected=true,ambientTrack=
 const run=s=>vm.runInContext(s,ctx), flush=()=>new Promise(r=>setImmediate(r));
 run('updateAmbientAudio()');await flush();assert.equal(run('ambientBlocked'),'forest');run('updateAmbientAudio();updateAmbientAudio()');assert.equal(ctx.clips.length,1);
 ctx.fail=false;run('updateAmbientAudio(true)');await flush();assert.equal(ctx.clips.length,2);assert.equal(run('ambientTrack.paused'),false);
-for(const [scene,phase,weather,key] of [['forest','night','clear','night'],['mountain','day','clear','mountain'],['cave','day','rain','cave'],['interior','day','rain','interior'],['park','day','clear','park'],['home','day','rain','rain'],['sea','night','clear','coast']]){
+for(const [scene,phase,weather,key] of [['forest','night','clear','night'],['mountain','day','clear','mountain'],['cave','day','rain','cave'],['interior','day','rain','rain'],['bedroom','night','clear','interior'],['park','day','clear','park'],['home','day','rain','rain'],['sea','night','clear','coast']]){
  run(`state.players[0].scene=${JSON.stringify(scene)};state.atmosphere.phase=${JSON.stringify(phase)};state.atmosphere.weather=${JSON.stringify(weather)};updateAmbientAudio()`);await flush();assert.equal(run('ambientKey'),key);assert.ok(run('ambientTrack.url').endsWith(`-${key}.ogg`));
 }
 run('document.hidden=true;updateAmbientAudio()');assert.equal(run('ambientTrack'),null);assert.equal(run('ambientFades.size'),0);assert.ok(ctx.clips.every(c=>c.paused));

@@ -1,0 +1,3 @@
+PASS: eligibility, exclusive rendering, map switching, context-loss fallback, cleanup
+PASS ambient routing, autoplay rejection, gesture retry, no snapshot retry storm, hidden/combat/mute stop and fade cleanup
+PASS JS syntax
