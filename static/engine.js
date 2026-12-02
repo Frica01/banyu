@@ -240,16 +240,21 @@ export function createGame(readState, options = {}) {
 
     ensureLand64(key,ms){
       if(!remoteLand64.has(key)||this.textures.exists(key)){options.onSceneLoading?.(false);return true;}
-      options.onSceneLoading?.(true);
-      if(this.pendingLand64||ms<(this.retryLand64?.[key]||0))return false;
-      this.pendingLand64=key;
+      this.loadingLandKey64=key;
+      this.attemptLand64??={};
+      const attempts=this.attemptLand64[key]||0,failed=attempts>=3&&!this.pendingLand64;
+      options.onSceneLoading?.(true,failed);
+      if(failed||this.pendingLand64||ms<(this.retryLand64?.[key]||0))return false;
+      this.pendingLand64=key;this.attemptLand64[key]=attempts+1;
       this.load.once('complete',()=>{this.pendingLand64=null;if(!this.textures.exists(key)){this.retryLand64??={};this.retryLand64[key]=ms+3000;}});
       this.load.image(key, `/art/v25/${key}.webp`);this.load.start();return false;
     }
 
+    retryScenic64(){const key=this.loadingLandKey64;if(!key||this.pendingLand64)return;if(this.attemptLand64)this.attemptLand64[key]=0;if(this.retryLand64)this.retryLand64[key]=0;}
+
     update(ms, elapsed) {
       const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet} = readState();
-      if(!state){options.onSceneLoading?.(false);return;}this.quiet64=!!quiet;
+      if(!state){this.retryScenic64();options.onSceneLoading?.(false);return;}this.quiet64=!!quiet;
       let switched=false;
       const battle = state?.combat, mode = battle?.mode || (state?.players.find(p=>p.id===id)?.scene || 'home');
       const t = ms / 1000, dt = Math.min(elapsed / 1000, .05);
