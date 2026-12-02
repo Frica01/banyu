@@ -506,3 +506,8 @@ body.quiet-date64.more-open #moreActions{display:flex;position:absolute;right:0;
 body.quiet64 #world::before{background:radial-gradient(ellipse at 50% 45%,#687368 0%,#35453e 55%,#1d302d 100%);filter:none;opacity:1}
 #sceneLoading64{position:absolute;inset:0;z-index:79;display:grid;place-items:center;background:#20342eee;color:#e7deca;font-size:16px;letter-spacing:.12em;pointer-events:auto}
 #sceneLoading64>div{text-align:center}#sceneLoading64 button{font-size:12px;letter-spacing:0;margin-top:10px}
+
+/* Studio: keep secondary actions behind one menu on quiet desktop too. */
+body.quiet64 #moreToggle{display:block}body.quiet64 #moreActions{display:none}
+body.quiet64.more-open #moreActions{display:flex;position:absolute;right:0;top:100%;margin-top:6px;z-index:8;flex-wrap:wrap;max-width:min(420px,calc(100vw - 24px));justify-content:flex-end;padding:6px;gap:5px;background:#233a33f5;border:1px solid #b3b9a95c;border-radius:8px;pointer-events:auto}
+body.quiet64 .brand b,body.quiet64 .brand span,body.quiet64 .topbar button{white-space:nowrap}body.quiet64 .topbar{gap:7px}
