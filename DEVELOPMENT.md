@@ -453,3 +453,14 @@ A6 日常与旧 `life.RECIPES`（远征餐盒）共用真实食材来源，但�
 - 版本管理：main 为可部署主线，dev 可做后续迭代；每次修改维护 README、DEVELOPMENT、TEST-REPORT、CHANGELOG，再创建 Git tag。历史快照重建为导入提交，不宣称原始开发时间线。旧 RC8/RC9 资源测试保留作历史；现版 CI 使用 `preload60a8.test.mjs` 检查10套日常、5套职业、360个预加载条目及文件存在性。
 - GitHub Actions 执行 Python、当前 Node、真实双客户端测试与 Docker 构建/健康检查；未在本地环境运行 Docker 或远端 Actions，不自动部署生产。`docs/DEPLOYMENT.md` 为部署入口。
 - 发布边界：本次是发布准备增量，未完成全量统一美术、完整浏览器端到端联机、长期经济和真机性能验收；仍为 Alpha，不标记正式生产版。
+
+
+## Beta 3 动作预览（beta3-animation 分支）
+
+基线：远端 main 的 Alpha 8，尚未包含本地交付的 Beta 1 / Beta 2。不得据此标记完整 Beta 3 或覆盖主线。
+
+- `static/engine.js`：移动判定使用启停迟滞阈值，位移和服务器坐标不变；待机呼吸、宠物休息/玩耍/跟随采用有界的视觉动画，减少动态效果时关闭非必要动画。
+- `sharedActivity63`：共同家具活动必须两位旅人处于同一场景、相同有效动作、同一家具类型与槽位（小院使用 yardId），不同活动各自显示。
+- `drawSleep63`：只对服务端有效 sleep 姿态绘制被窝表现，依据家具素材和真实座位选择枕位，复用当前造型的正面头部裁切，不更改碰撞或存档。使用独立 sleep63 sprite，离开休息后恢复未裁切的正常人物；没有对应床素材时回退旧坐姿。单床/双人床支持正向和侧向的预设锚点，未实现闭眼图集、真实躺卧身体或盖被动画。
+- 验证：`node --test tests/motion60b3.test.mjs tests/audio_rc7.test.mjs tests/renderer40.test.mjs tests/preload60a8.test.mjs`；Python 原有 316 项；`python tests/network60a8.py`。实际 Phaser 离线测试覆盖双人床正/侧向、不同动作、起身、桌面与 844×390 减少动态效果横屏。渲染采用测试状态，非浏览器端到端联机。
+- 维护：后续合并完整 Beta 1/2 时保留本分支动作改动，重新执行全量测试；不得以 force push 覆盖远端。
