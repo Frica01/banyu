@@ -187,6 +187,9 @@ def invite_action(r,p,m,t):
     if k=='town_invite':
         dest=m.get('destination')
         if dest is not None and (not isinstance(dest,str) or dest not in exploration.ISLANDS):return '未知海岛'
+        if life.solo(r):
+            if life.busy(r) or r.get('bond') or not town.launch(r,p['id']):return '请先结束活动并靠近码头'
+            exploration.begin(r,dest);return '独自出海，享受海风'
         msg=new_invite(r,p,'sail',t)
         if r.get('invite') is not inv and r.get('invite'):r['invite']['destination']=dest
         return msg
@@ -316,18 +319,25 @@ async def play(ws:WebSocket,code:str):
         await ws.close(code=1008);return
     await ws.accept(); code=code.upper(); token=None; r=None
     try:
-        if not re.fullmatch('[A-Z0-9]{6,12}',code):
+        solo=re.fullmatch('S-[A-F0-9]{32}',code) is not None
+        if not solo and not re.fullmatch('[A-Z0-9]{6,12}',code):
             await ws.send_json({'type':'error','message':'房间码格式错误'}); return
         hello=await asyncio.wait_for(ws.receive_json(),10)
         if not isinstance(hello,dict):
             await ws.send_json({'type':'error','message':'登录消息格式错误'});return
         token=hello.get('token','')
         if not isinstance(token,str) or not re.fullmatch('[a-f0-9]{32}',token): token=secrets.token_hex(16)
+        if hello.get('mode','duo')!=('solo' if solo else 'duo'):
+            await ws.send_json({'type':'error','message':'入口与存档模式不匹配'});return
         r=room(code)
         async with r['lock']:
+            mode='solo' if solo else 'duo'
+            if r['world'].get('mode',mode)!=mode:
+                await ws.send_json({'type':'error','message':'存档模式不匹配'});return
             owners=r['world']['owners']
-            if token not in owners and len(owners)>=2:
-                await ws.send_json({'type':'error','message':'此家园已有两位主人'}); return
+            if token not in owners and len(owners)>=(1 if solo else 2):
+                await ws.send_json({'type':'error','message':'个人小岛已有主人' if solo else '此家园已有两位主人'}); return
+            r['world']['mode']=mode
             slot=owners.setdefault(token,len(owners))
             if token in r['sockets']:
                 if r.get('party'):party.cancel(r,time.time());save(r)
@@ -338,7 +348,7 @@ async def play(ws:WebSocket,code:str):
             name=str(hello.get('name') or ('旅人'+str(slot+1)))[:12]
             p={'id':slot,'name':name,'x':330+slot*65,'y':310,'look':r['world']['profiles'].get(str(slot),slot) if collections58.look_allowed(r['world'],r['world']['profiles'].get(str(slot),slot)) else slot,'emote':'','emoteUntil':0,'last':time.monotonic(),'fishUntil':0,'cool':0,'scene':'home'}
             appearance60.attach(r['world'],p);restore_position(r,p,time.time());r['players'][token]=p;r['sockets'][token]=ws;navigation.mark(r,p);resume_combat(r,slot,time.time());homecoming.sync(r['world'],time.time());save(r)
-            await ws.send_json({'type':'welcome','id':slot,'token':token});await broadcast(r)
+            await ws.send_json({'type':'welcome','id':slot,'token':token,'mode':mode});await broadcast(r)
         while True:
             m=await ws.receive_json()
             if not isinstance(m,dict):continue
@@ -498,12 +508,12 @@ async def play(ws:WebSocket,code:str):
                     p['cool']=t+.5
                     trail=w.setdefault('trail',{'step':0,'completed':0})
                     step=trail['step']; gx,gy=TRAIL[step]
-                    if len(r['players'])!=2 or not all(life.scene(q)=='home' and math.hypot(q['x']-gx,q['y']-gy)<=65 for q in r['players'].values()):
+                    if len(r['players'])!=life.required_players(r) or not all(life.scene(q)=='home' and math.hypot(q['x']-gx,q['y']-gy)<=65 for q in r['players'].values()):
                         msg='两位旅人需要一起抵达路标'
                     else:
                         trail['step']+=1;changed=True
                         if trail['step']==len(TRAIL):
-                            trail['step']=0;trail['completed']+=1;exploration.record(w,'trail','共同完成海岸徒步',t)
+                            trail['step']=0;trail['completed']+=1;exploration.record(w,'trail','独自完成海岸徒步' if life.solo(r) else '共同完成海岸徒步',t)
                             if trail['completed']==1:
                                 w['coins']+=20;msg='共同走完海岸徒步路线，首次奖励 20 金币！'
                             else: msg='再次共同走完海岸徒步路线！'
@@ -550,8 +560,8 @@ async def play(ws:WebSocket,code:str):
                         if w['coins']>=3: w['coins']-=3;w['pet']+=1;msg='喂养了共同的小猫';changed=True
                         else: msg='喂猫需要 3 金币'
                     elif a=='bridge' and near(p,'bridge'):
-                        if len(r['players'])==2 and all(life.scene(q)=='home' and near(q,'bridge') for q in r['players'].values()) and not w['bridge']:
-                            w['bridge']=1;w['coins']+=12;msg='两人齐心修好了彩虹桥！+12 金币';changed=True
+                        if len(r['players'])==life.required_players(r) and all(life.scene(q)=='home' and near(q,'bridge') for q in r['players'].values()) and not w['bridge']:
+                            w['bridge']=1;w['coins']+=12;msg='修好了彩虹桥！+12 金币' if life.solo(r) else '两人齐心修好了彩虹桥！+12 金币';changed=True
                         else: msg='需要两位旅人同时来到桥边（仅奖励一次）'
                     elif a=='park' and near(p,'park'):
                         if len(r['players'])==2 and all(life.scene(q)=='home' and near(q,'park') for q in r['players'].values()) and not r['race'] and not r['activity'] and not r.get('combat') and not r.get('invite'):
