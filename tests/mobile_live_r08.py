@@ -277,7 +277,7 @@ def run(browser,label,w,h,touch):
         # These are layout probes; the real backpack/map entry above is separate.
         scroll_probes=0
         if touch:assert not page.locator('#joystick').is_visible(),(label,'life joystick visible')
-        for dialog_id in ['actionDialog','bikeDialog','dateDialog','lifeDialog','collectionDialog','memory60Dialog','memoryDialog','mailDialog','wardrobeDialog','graphicsDialog','journeyDialog','npcDialog','expeditionChoiceDialog']:
+        for dialog_id in ['actionDialog','bikeDialog','dateDialog','lifeDialog','collectionDialog','memory60Dialog','memoryDialog','mailDialog','wardrobeDialog','graphicsDialog','journeyDialog','npcDialog']:
             d=page.locator('#'+dialog_id);d.evaluate('el=>el.showModal()')
             try:
                 bar=d.locator('.dialog-header-r11');button=bar.locator('button');scroll=d.locator('.dialog-scroll-r11')
@@ -326,8 +326,16 @@ def run(browser,label,w,h,touch):
                 raise
             finally:
                 d.evaluate('el=>el.close()');page.wait_for_timeout(100)
+        # A source-less picker is intentionally rejected by the game. Verify the guard,
+        # then open it via real option triggers (not an empty showModal probe).
+        page.locator('#expeditionChoiceDialog').evaluate('el=>el.showModal()')
+        page.locator('#expeditionChoiceDialog').wait_for(state='hidden')
+        if not touch:
+            owner=page.locator('#bikeDialog');owner.evaluate('el=>el.showModal()')
+            assert page.locator('#bikeColor').is_visible() and not page.locator('#bikeColorChoice').is_visible(),(label,'desktop native choice regression')
+            owner.evaluate('el=>el.close()')
         if touch:
-            # Explicitly test all static select sources; no save/apply actions.
+            # Open each picker through its real source; no save/apply actions.
             def pick(key,value,screen=False):
                 source=page.locator('#'+key);trigger=page.locator('#'+key+'Choice')
                 trigger.click()
@@ -336,6 +344,11 @@ def run(browser,label,w,h,touch):
                 assert picker.evaluate('el=>el.offsetWidth>el.offsetHeight'),(label,key,'not landscape')
                 b=picker.bounding_box()
                 assert b['x']>=-1 and b['y']>=-1 and b['x']+b['width']<=w+1 and b['y']+b['height']<=h+1,(label,key,b)
+                bar=picker.locator('.dialog-header-r11');close=bar.locator('button');scroll=picker.locator('.dialog-scroll-r11')
+                assert close.is_visible() and scroll.is_visible() and scroll.evaluate('el=>el.clientHeight>0'),(label,key,'picker scroll/header')
+                assert bar.locator('.dialog-title-r11').inner_text().strip(),(label,key,'picker title')
+                bounds=close.bounding_box()
+                assert bounds['x']>=-1 and bounds['y']>=-1 and bounds['x']+bounds['width']<=w+1 and bounds['y']+bounds['height']<=h+1,(label,key,bounds)
                 if screen:page.screenshot(path=str(OUT/f'all-options-{key}-{label}.png'))
                 page.locator('#expeditionChoiceOptions [data-value="'+value+'"]').click()
                 assert source.input_value()==value and not picker.is_visible(),(label,key)
@@ -345,6 +358,10 @@ def run(browser,label,w,h,touch):
                     old_value=page.locator('#'+key).input_value()
                     pick(key,value,True);assert owner.is_visible()
                     pick(key,old_value)
+                key=options[0][0];source=page.locator('#'+key);before=source.input_value()
+                page.locator('#'+key+'Choice').click()
+                page.locator('#expeditionChoiceDialog .dialog-close-r10 button').click()
+                assert source.input_value()==before and owner.is_visible(),(label,key,'cancel mutated value or parent')
                 owner.evaluate('el=>el.close()')
             # Dynamic clothing select uses the actual wardrobe renderer.
             page.locator('#look').evaluate('el=>el.click()')
