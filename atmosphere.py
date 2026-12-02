@@ -22,7 +22,7 @@ def clock(t):
     return {'day':day,'dayDuration':DAY,'hour':hour,'phase':phase,'weather':weather,'weatherUntil':(cycle+1)*WEATHER}
 
 NPC_JOBS={'smith':'锻造','vendor':'整理货物','fisher':'整理渔具','walker':'林间漫步','guide':'查看山路'}
-RAIN_SCENES={'home','town','forest','mountain','island','park'}
+RAIN_SCENES={'home','town','forest','mountain','island','park','yard60'}
 
 def npc_positions(t):
     out=[]
@@ -41,6 +41,7 @@ def npc_positions(t):
     return out
 
 def valid(r,s,x,y,home_valid):
+    if s=='yard60':return navigation.yard60.walkable(r['world'],x,y)
     if s=='home':return home_valid(x,y,r['world'])
     if s=='interior':return life.walkable(r['world'],x,y)
     if s in navigation.house60.ROOMS:return navigation.house60.walkable(r['world'],s,x,y)

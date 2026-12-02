@@ -36,6 +36,10 @@ def sync(w,t):
     for i,f in home.get('flowers',{}).items():
         if f.get('kind') in life.FLOWERS and isinstance(f.get('ready'),(int,float)):
             active.append((f"flower:{i}:{f['kind']}:{f['ready']}",f['ready'],'flower',life.FLOWERS[f['kind']]+'开花了'))
+    for piece in w.get('yard60',{}).get('pieces',[]):
+        f=piece.get('flower') or {}
+        if f.get('kind') in life.FLOWERS and isinstance(f.get('ready'),(int,float)):
+            active.append((f"yard:{piece['id']}:{f['kind']}:{f['ready']}",f['ready'],'flower','小院的'+life.FLOWERS[f['kind']]+'开花了'))
     tree=home.get('tree',{})
     if tree.get('planted_at') is not None:
         active.append((f"tree:{tree['planted_at']}",tree['planted_at']+life.TREE_SECONDS-60*len(tree.get('watered_by',[])),'flower','共同纪念树长成了'))

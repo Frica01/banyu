@@ -3,6 +3,7 @@ import math, random
 import life, town, party
 import exploration
 import house60
+import yard60
 
 NAMES={'home':'海岸家园','interior':'共同客厅','town':'海滨小镇','park':'欢乐游乐园','forest':'神秘森林','mountain':'冒险山脉','sea':'双人海域','island':'探索海岛','cave':'萤石洞窟'}
 # Each entry is an actual world-space gate and an arrival safely outside the return gate.
@@ -20,9 +21,12 @@ SAFE={'home':(360,310),'interior':(600,505),'town':(320,505),'park':(320,505),'f
 EXPLORE={'forest':(600,300),'mountain':(600,300)}
 
 NAMES.update(house60.ROOMS)
+NAMES[yard60.SCENE]='四季小院'
 
 def gates(w):
     out={k:dict(v) for k,v in GATES.items()}
+    out['home'][yard60.SCENE]=((700,395),yard60.ARRIVAL)
+    out[yard60.SCENE]={'home':(yard60.ENTRY,(700,450))}
     for key,edge in house60.GATES.items():
         if house60.open_room(w,key):
             out['interior'][key]=edge
@@ -34,7 +38,7 @@ def visited(w,p):
 
 def mark(r,p):
     scene=life.scene(p);v=visited(r['world'],p)
-    if scene in (*SAFE,*house60.ROOMS) and scene not in v:v.append(scene);return True
+    if scene in (*SAFE,*house60.ROOMS,yard60.SCENE) and scene not in v:v.append(scene);return True
     return False
 
 SECRETS={
@@ -104,6 +108,7 @@ def change(r,p,dst,t,valid_home,automatic=False):
     if dst=='interior' and not life.walkable(r['world'],x,y):
         x,y=600,470
         if not life.walkable(r['world'],x,y):return '出口暂不可通行'
+    if dst==yard60.SCENE and not yard60.walkable(r['world'],x,y):return '小院入口暂不可通行'
     if dst in house60.ROOMS and not house60.walkable(r['world'],dst,x,y):return '房门暂不可通行'
     p.update(scene=dst,x=x,y=y,portal_at=t+1.2,fishUntil=0);r['bond']=None;p.pop('lifePose',None);p.pop('scenic',None);mark(r,p)
     return '抵达'+NAMES[dst]
@@ -151,5 +156,6 @@ def geometry(r):
     out['interior']={'bounds':[315,225,885,525],'circles':[( *life.furniture_position(f),30) for f in w.get('interior',[]) if f['item']!='rug' and type(f.get('slot')) is int and 0<=f['slot']<len(life.SLOTS)]}
     for key in house60.ROOMS:
         if house60.open_room(w,key):out[key]=house60.geometry(w,key)
+    out[yard60.SCENE]=yard60.geometry(w)
     out['home']={'bounds':[175,145,1025,555],'ellipse':[600,338,455,243], 'rects':[[285,145,435,227]]+([] if w.get('bridge') else [[575,310,625,370]]),'pond':[902,480,79,50,861]}
     return out

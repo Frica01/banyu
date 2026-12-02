@@ -1,6 +1,6 @@
 # 伴屿 · 开发与维护文档
 
-> 当前版本：6.0 Alpha 2 · 家的模样。基线：6.0 Alpha 1。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+> 当前版本：6.0 Alpha 3 · 四季小院。基线：6.0 Alpha 2。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
 
 ## 1. 产品与实现约束
 
@@ -13,6 +13,8 @@
 
 | 路径 | 职责 |
 | --- | --- |
+| `yard60.py` | 独立小院、共享格位、四季景观、花坛与双座位、权限/碰撞/修订号 |
+| `tools/art60a3.py` | CairoSVG/Pillow 生成原创四季背景及14个庭院图像资源 |
 | `decor60.py` | 房间独立外观、0/90朝向、共享实体储物箱、双修订号写入校验 |
 | `tools/art60a2.py` | Pillow/NumPy 生成独立外观层和方向家具图 |
 | `house60.py` | 独立住宅扩建、房间数据、布局/通道校验、主题、家具交互 |
@@ -257,3 +259,44 @@ Windows：启动 Docker Desktop，双击 `deploy.bat`。Linux/macOS：`python3 d
 ### 本轮测试与部署
 
 `python -m unittest discover -s tests -p 'test_*.py'`、`python tests/network60a2.py`、`python tests/render60a2.py`、`node --check static/diorama.js`、`node --check static/engine.js`、`node tests/renderer40.test.mjs`。前者包含原有功能及8项A2单元测试；真实双WebSocket验证同步、冲突及SQLite重启；Chromium实际Phaser使用离线状态模拟及发包捕捉。具体结果见 `TEST-REPORT.md`。Dockerfile COPY `decor60.py`，原一键部署及数据卷不变。开发文档与测试报告的A1版本已归档。真机/Windows Docker、完整浏览器端到端、长期经济及全战斗回归尚未验收。
+
+
+## 12. 6.0 Alpha 3：四季小院
+
+### 12.1 场景、权限和数据
+
+`yard60` 是独立户外场景，不是 `house60.ROOMS` 的室内子房间。`navigation.gates` 增加 home(700,395) → yard60(600,455)，小院(600,505) → home(700,450)。`main.py` 负责普通移动、同进程重连落点和房间锁内业务处理；`navigation.geometry` 发布客户端 A* 的同一组边界及圆形障碍。`atmosphere.valid` 供牵手等双人动作复用。小院固定边界 x225–975/y185–525，中间通道 x600；格位 x340/470/730/860、y235/315/395，行优先编号0–11。固体半径12–24，小径无碰撞；玩家位置检查额外12单位缓冲。格距≥80、出口和中央通道不占格位，因此不需动态迷宫连通性算法。装饰体积是近似圆形，不是逐像素物理。边缘植物及背景装饰纯绘制。
+
+```json
+{"yard60":{"revision":0,"season":"spring","next_id":9,"pieces":[{"id":1,"item":"bed","cell":0,"flower":{"kind":"rose","ready":1700000120}}]}}
+```
+
+上例仅展示字段，并非完整默认状态。`data(w)` 对旧存档按需初始化8件免费装饰。ID 单调递增；一格一件；花朵成熟使用现实 epoch seconds，移动花坛不改 ready。`flower` 可不存在；空花坛可以收起，有花须先采摘/清理。风格 spring/summer/autumn/winter 为共享手动景观，不与现实月份绑定。收藏摆件验证 `collection58.owned` 中 shell/petfind_shell 或 stone/petfind_stone，免费且不消耗藏品。旧 home44 花卉、garden55 库存及经济数据不迁移。新增数据沿用 SQLite worlds.state，Dockerfile COPY yard60.py。旧版本不能识别新场景，回退先备份再恢复旧快照。
+
+### 12.2 WebSocket 协议
+
+客户端 `type: yard60`，`action` 如下。除 `leave_seat` 外都要求 `revision` 为当前精确整数；服务端验证所在小院、挑战/同行状态、短间隔和参数，不信任客户端位置或解锁。回复 `yard60_result`（ok/message）；成功的持久操作触发 collections58.sync、save、broadcast；座位操作只广播运行时状态。
+
+| action | 额外字段 | 规则 |
+|---|---|---|
+| season | season | 四个景观 ID，免费切换 |
+| place | item, cell | 合法类型、空格、收藏门槛及角色位置 |
+| move | id, cell | 保留实体与花朵，空格和碰撞检查 |
+| remove | id | 有花或有人使用不能删除 |
+| plant | id, flower | 靠近花坛85单位，既有解锁和成熟时长 |
+| harvest | id | 成熟且花材容量足够，+2枝，调用 together59.complete 与 life.flower_note |
+| clear | id | 靠近有效花坛，主动清理 |
+| seat | id | 秋千/长椅，靠近85单位，路径采样无碰撞，两个独立座位 x±23/y+29 |
+| leave_seat | 无 | 清除本人的临时 lifePose |
+
+`lifePose` 保持原 `slot:null`，增加 `yardId`、`item:yard_swing/yard_bench`，不写入世界 JSON。移动、进出场景、挑战或同行按原规则清理。`homecoming.sync` 扫描小院实际花朵计时，使用实体ID+花种+ready 去重，两位旅人分别收到真实开花提醒。布局写入手账和伙伴回顾。小院不改变原3处花圃、杂交配方或花束上限，不重复发放经济奖励。
+
+### 12.3 美术、UI 与扩展
+
+`static/engine.js` 的 `drawYard60` 使用14个本地 WebP：4张1000×432逻辑背景（2倍采样）、8类道具图标与场景素材、秋千支架和座板。花坛复用 v55 花卉及萌芽素材；昼夜层复用 drawAtmosphere，庭院灯加入暖色光晕。秋千座板与两位角色的轻微垂直位移同取服务端时间 `sin(now*2.3)`，减少动态效果时停摆；属于装饰性动画而非物理钟摆。种花/布置面板使用真实服务器数据和格位，保留主线横屏/摇杆/点击寻路。新增道具时同步 `yard60.ITEMS/SOLID`、客户端 yardItems、引擎 sizes 与预加载、生成工具及测试。改格位时服务端与两处客户端坐标必须同步维护，不能改变旧编号。当前无任意坐标、任意旋转、真实季节系统、多宠物或庭院新增约会卡。
+
+素材再生成：开发环境 `pip install Pillow CairoSVG`（CairoSVG 可能需系统 Cairo 库）；执行 `python tools/art60a3.py`。部署不执行生成器，不新增运行依赖。入口缓存版本60.3。
+
+### 12.4 验收
+
+单测 `python -m unittest discover -s tests -p 'test_*.py'`；真实联机 `python tests/network60a3.py`；浏览器 `python tests/render60a3.py`（实际 Phaser、离线 fixture、桌面/横屏）；`node --check static/engine.js`、`node --check static/diorama.js`、`node tests/renderer40.test.mjs`。本版测试报告记录实际通过情况和限制；保留旧版文档于 docs/history。真实手机、Windows Docker、完整端到端浏览器联机、长期经济及完整战斗体验尚待实际用户验收。

@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#142721">
   <title>伴屿 · Together Isle 6.0 A1</title>
-  <link rel="stylesheet" href="/diorama.css?v=60.2">
+  <link rel="stylesheet" href="/diorama.css?v=60.3">
 </head>
 <body data-scene="home">
   <div id="world"></div>
@@ -65,13 +65,14 @@
 
     <section id="homeStatus" class="hud-panel" aria-label="家园与探索">
       <h2>海岸家园</h2>
-      <p id="gardenStatus"></p><p id="lifeResources"></p><button id="homeTogether59">相伴</button> <button id="homeChanges">回家看看</button> <button id="garden44Open">共同花园</button> <button id="homeDoor">进入小屋</button> <button id="house60Home">我们的新家</button> <button id="homeUpgrade">升级小屋</button> <button id="merchantOpen">海滨商人</button> <button id="townEnter">前往小镇</button> <button id="parkEnter">欢乐游乐园</button>
+      <p id="gardenStatus"></p><p id="lifeResources"></p><button id="homeTogether59">相伴</button> <button id="homeChanges">回家看看</button> <button id="yard60Go">四季小院</button> <button id="garden44Open">共同花园</button> <button id="homeDoor">进入小屋</button> <button id="house60Home">我们的新家</button> <button id="homeUpgrade">升级小屋</button> <button id="merchantOpen">海滨商人</button> <button id="townEnter">前往小镇</button> <button id="parkEnter">欢乐游乐园</button>
       <div id="trailPanel">
         <span id="trailStatus">海岸徒步</span><button id="trailCheck" disabled>确认路标 <kbd>Q</kbd></button>
       </div>
     </section>
 
     <section id="interiorStatus" class="hud-panel" hidden><h2>共同客厅</h2><p id="interiorInfo"></p><button id="house60Open">我们的新家</button> <button id="indoorTogether59">相伴</button> <button id="indoorChanges">回家看看</button> <button id="decorateRoom">全屋布置</button> <button id="kitchenOpen">厨房</button> <button id="indoorFlowers">花束</button> <button id="petOpen">宠物</button> <button id="leaveHome">离开小屋</button> <button id="indoorHug">拥抱</button> <button id="indoorHand">牵手</button> <button id="indoorStop" hidden>结束同行</button></section>
+    <section id="yard60Status" class="hud-panel" hidden><h2>四季小院</h2><p id="yard60Info"></p><button id="yard60Open">布置小院 / 种花</button> <button id="yard60Stand">起身</button> <button id="yard60Back">回海岸</button></section>
     <section id="annex60Status" class="hud-panel" hidden><h2 id="annex60Title">我们的新家</h2><p id="annex60Info"></p><button id="annex60House">住宅总览</button> <button id="annex60Decor">布置房间</button> <button id="annex60Cook" hidden>做饭</button> <button id="annex60Back">回客厅</button></section>
     <section id="townStatus" class="hud-panel" hidden><h2 id="townTitle">海滨小镇</h2><p id="townInfo"></p><div id="townLandTools"><button id="townExit">回家</button> <button id="townFarm">农场</button> <button id="townForge">铁匠工坊</button> <button id="townMarket">集市</button> <button id="townSail">邀请出海</button> <button id="worldEvent">世界事件</button></div><div id="seaTools" hidden><button id="seaCache">拾取宝箱</button> <button id="seaDock">返航</button> <button id="islandLand">登陆探索</button> <button id="seaFish">海钓</button></div><div id="islandTools" hidden><button id="islandCache">遗迹宝箱</button> <button id="islandHerbs">采集香草</button> <button id="islandReturn">共同登船</button> <button id="islandGuide">回家导航</button></div></section>
     <section id="parkStatus" class="hud-panel" hidden><h2 id="parkTitle">欢乐游乐园</h2><p id="parkInfo"></p><p id="parkRecord"></p><div id="parkChoices"><button data-party-mode="kitchen">双人餐厅</button> <button data-party-mode="race">环岛竞速</button> <button data-party-mode="arena">宝石竞技</button> <button data-party-mode="puzzle">默契遗迹</button> <button data-party-mode="random">随机挑战</button> <button id="parkExit">回海岸</button></div><button id="partyReturn" hidden>返回广场</button></section>
@@ -175,6 +176,6 @@
   <aside id="connectionPanel" hidden aria-label="连接状态"><p id="connectionText" role="status" aria-live="polite"></p><div><button id="connectionRetry">立即重连</button><button id="connectionExit">返回登录</button></div></aside>
   <section id="orientationGate" hidden role="dialog" aria-modal="true" aria-labelledby="orientationTitle"><div><span class="rotate-device" aria-hidden="true">↻</span><h2 id="orientationTitle">横屏游玩</h2><p id="orientationText">请旋转手机，使用横屏探索伴屿。</p><button id="orientationEnter" type="button">进入横屏全屏</button><small>若浏览器限制全屏，仍须横屏才能游玩。</small></div></section>
   <script src="/vendor/phaser.min.js" defer></script>
-  <script type="module" src="/diorama.js?v=60.2"></script>
+  <script type="module" src="/diorama.js?v=60.3"></script>
 </body>
 </html>

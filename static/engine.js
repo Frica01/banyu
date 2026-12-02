@@ -30,7 +30,7 @@ export function createGame(readState, options = {}) {
   const rendererType = options.renderer === 'canvas' ? Phaser.CANVAS : options.renderer === 'gpu' ? Phaser.AUTO : Phaser.CANVAS;
   class Isle extends Phaser.Scene {
     preload() {
-      for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v60-kitchen-counter',...['doublebed','nightstand','dresser','sideboard'].map(k=>'rc1-'+k),...['classic','rose','ocean','oak'].flatMap(c=>['rug','bed','sofa','table','doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k+'-side')), ...['classic','rose','ocean','oak'].flatMap(c=>['doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k)),...['rug','bed','sofa','table','plant','lamp','hearth','bookshelf'].map(k=>'v60-oak-'+k),...Object.entries({wall:['cream','sage','rose'],floor:['oak','white','walnut'],curtain:['linen','ocean','rose']}).flatMap(([part,values])=>values.map(v=>'v60-finish-'+part+'-'+v)),'v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].flatMap(k=>['v57-date-'+k,'v57-base-'+k]),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) this.load.image(key, `/art/v25/${key}.webp`);
+      for (const key of new Set([...art.filter(k=>!['warden','warden-alt','mystic','mystic-alt','ranger30','world35-forest','world35-mountain','town32','cottage-interior31'].includes(k)).map(coastalArt),...interactionArt.map(k=>'rc1-'+k),'campfire39','eco48-rabbit','eco48-bird','eco48-firefly','eco48-snail','eco48-ore',...baseOutfits.map(k=>legacyIdle(dailyOutfit(k))),...graded.map(coastalArt),...worldArt.map(coastalArt),...immersiveArt.map(coastalArt),'v60-kitchen-counter','v60a3-swing-frame','v60a3-swing-seat',...['spring','summer','autumn','winter'].map(k=>'v60a3-yard-'+k),...['bed','path','fence','bench','swing','lamp','shell','stone'].map(k=>'v60a3-'+k),...['doublebed','nightstand','dresser','sideboard'].map(k=>'rc1-'+k),...['classic','rose','ocean','oak'].flatMap(c=>['rug','bed','sofa','table','doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k+'-side')), ...['classic','rose','ocean','oak'].flatMap(c=>['doublebed','nightstand','dresser','sideboard'].map(k=>'v60-'+c+'-'+k)),...['rug','bed','sofa','table','plant','lamp','hearth','bookshelf'].map(k=>'v60-oak-'+k),...Object.entries({wall:['cream','sage','rose'],floor:['oak','white','walnut'],curtain:['linen','ocean','rose']}).flatMap(([part,values])=>values.map(v=>'v60-finish-'+part+'-'+v)),'v53-room-sage','v53-room-rose','v56-envelope','v58-shelf',...['butterfly','shell','stone','flower','leaf','fish','island-fern','island-amber','island-moon','story','toy'].map(k=>'v58-'+k),...['rose','ocean'].flatMap(c=>['sofa','rug','bed','table','lamp','bookshelf','hearth'].map(k=>'v58-'+c+'-'+k)),...['rose','ocean'].flatMap(c=>['cat','dog','rabbit','fox'].flatMap(k=>['v58-pet-'+c+'-'+k,'v58-pet-'+c+'-'+k+'-sleep'])),...['sunset','garden','stars','picnic','fishing'].flatMap(k=>['v57-date-'+k,'v57-base-'+k]),...Array.from({length:10},(_,i)=>'v57-look-'+i),...['cat','dog','rabbit','fox'].flatMap(k=>['v54-pet-'+k,'v54-pet-'+k+'-sleep']),...['mint','rose','sand'].map(k=>'v54-nest-'+k),...['daisy','rose','lavender','tulip','sunflower','hydrangea','blush','moon'].flatMap(k=>['v55-flower-'+k,'v55-vase-'+k])])) this.load.image(key, `/art/v25/${key}.webp`);
       for (const key of [...outfits.map(dailyOutfit),...[...baseOutfits,'ranger30'].map(battleOutfit)]) {
         this.load.spritesheet(walkSheet(key), `/art/v25/${walkSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
         this.load.spritesheet(directionSheet(key), `/art/v25/${directionSheet(key)}.webp`, {frameWidth:224,frameHeight:224});
@@ -115,7 +115,7 @@ export function createGame(readState, options = {}) {
         const w=label.displayWidth,h=label.displayHeight,g=this.markerLabels;g.fillStyle(0x142a32,.22).fillRoundedRect(label.x-w/2+1,label.y-h/2+3,w,h,7);g.fillStyle(active?0x294a4b:0x304b4d,.96).fillRoundedRect(label.x-w/2,label.y-h/2,w,h,7);g.lineStyle(1,active?0xd0eacb:0x9cb9b5,active?.85:.35).strokeRoundedRect(label.x-w/2,label.y-h/2,w,h,7);
       }
     }
-    gateKind(to){return ({home:'home',interior:'home',bedroom:'home',kitchen60:'kitchen',town:'town',park:'park',cave:'cave',forest:'trail',mountain:'mountain'})[to]||'flag';}
+    gateKind(to){return ({home:'home',yard60:'plant',interior:'home',bedroom:'home',kitchen60:'kitchen',town:'town',park:'park',cave:'cave',forest:'trail',mountain:'mountain'})[to]||'flag';}
 
     shadow(x, y, width) {
       const py=y*pitch;
@@ -170,15 +170,16 @@ export function createGame(readState, options = {}) {
         this.motion.clear();
         this.occlusion.clear();
         this.traces=[];this.steps.clear();
-        this.land.setTexture(coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home: 'court39', interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior', town:'rc2-town', forest:'rc2-forest', mountain:'rc2-mountain', cave:'cave41', park:'party34-'+partyMode, sea:'sea32',island:'island33-'+island, dungeon: 'ruins', defense: 'rampart'}[mode]));
+        this.land.setTexture(coastalArt(battle?.adventure ? `room-${battle.adventure.kind}` : {home: 'court39', yard60:'v60a3-yard-spring', interior:'rc2-interior',bedroom:'rc2-interior',kitchen60:'rc2-interior', town:'rc2-town', forest:'rc2-forest', mountain:'rc2-mountain', cave:'cave41', park:'party34-'+partyMode, sea:'sea32',island:'island33-'+island, dungeon: 'ruins', defense: 'rampart'}[mode]));
         this.land.clearTint();
         if (battle) this.land.setPosition(500, 293 * pitch).setDisplaySize(1140, 937 * pitch);
-        else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
+        else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
         else this.land.setPosition(600, 277 * pitch).setDisplaySize(1370, 1080 * pitch);
         this.drawGroundDetail(mode);
         this.ambientShade=0;this.weatherOpacity=0;
       }
       if(indoor60(mode)){const theme=annex60(mode)?state?.world?.house60?.rooms?.[mode]?.theme:state?.world?.home53?.theme;const key=['sage','rose'].includes(theme)?'v53-room-'+theme:coastalArt('rc2-interior');if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
+      if(mode==='yard60'){const key='v60a3-yard-'+(state?.world?.yard60?.season||'spring');if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
       this.landmarkHits=[];
       this.floor.clear();
       this.waterSurface.clear();
@@ -192,8 +193,8 @@ export function createGame(readState, options = {}) {
       const actors = battle ? Object.values(battle.actors) : (state?.players || []).filter(p=>(p.scene||'home')===mode);
       const me = actors.find(actor => actor.id === id);
       const date=!battle&&state?.dates57?.active?.scene===mode&&actors.length===2?state.dates57.active:null;
-      const sharedSeat=!battle&&actors.length===2&&actors.every(a=>a.lifePose?.scene===mode&&a.lifePose?.until==null&&a.lifePose?.slot!=null)&&actors[0].lifePose.slot===actors[1].lifePose.slot&&['sit','eat','warm'].includes(actors[0].lifePose.kind);
-      const sharedUmbrella=!battle&&state?.atmosphere?.weather==='rain'&&actors.length===2&&actors.every(a=>a.umbrella)&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<=62&&['home','town','forest','mountain','island','park'].includes(mode);
+      const sharedSeat=!battle&&actors.length===2&&actors.every(a=>a.lifePose?.scene===mode&&a.lifePose?.until==null&&(a.lifePose?.slot!=null||a.lifePose?.yardId!=null))&&(mode==='yard60'?actors[0].lifePose.yardId===actors[1].lifePose.yardId:actors[0].lifePose.slot===actors[1].lifePose.slot)&&['sit','eat','warm'].includes(actors[0].lifePose.kind);
+      const sharedUmbrella=!battle&&state?.atmosphere?.weather==='rain'&&actors.length===2&&actors.every(a=>a.umbrella)&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<=62&&['home','town','forest','mountain','island','park','yard60'].includes(mode);
       this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const camera = this.cameras.main;
       this.pairFocus=!battle&&actors.length===2&&(date||['hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion;
@@ -202,7 +203,7 @@ export function createGame(readState, options = {}) {
       const scenicRegion = !battle && ['forest','mountain','cave'].includes(mode);
       // Larger, player-following camera in the scenic regions; no change to simulation coordinates.
       let zoom = scenicRegion ? (compact ? Phaser.Math.Clamp(width / 350, .95, 1.35) : Math.max(width / 1000,height / (600*pitch))) : compact ? Phaser.Math.Clamp(width / 440, .76, 1.13) :
-        indoor60(mode) ? Math.min(width / 1010, height / 560) : mode==='town' ? Math.min(width / 1080, height / 600) :
+        mode==='yard60'?Math.min(width/1030,height/470):indoor60(mode) ? Math.min(width / 1010, height / 560) : mode==='town' ? Math.min(width / 1080, height / 600) :
         Math.min(width / (battle ? 1080 : 1230), height / 690);
       let focusX = (compact || scenicRegion) && me ? me.x : battle ? 500 : 600;
       let focusY = ((compact || scenicRegion) && me ? me.y - 32 : battle ? 300 : 287) * pitch;
@@ -234,6 +235,7 @@ export function createGame(readState, options = {}) {
       else if(mode==='sea')this.drawSea(state,now,t);
       else if(mode==='island')this.drawIsland(state,now,t,island);
       else if(['forest','mountain','cave'].includes(mode))this.drawRegion(state,mode,t);
+      else if(mode==='yard60')this.drawYard60(state,now,t);
       else this.drawHome(state, now, t, guideGarden);
       if(!battle&&!state?.party&&state?.collections58)this.drawCollection58(state,mode);
       if(!battle&&!state?.party&&state?.navigation){this.drawGates(state,mode,t);if(nav?.point&&me)this.drawNavigation(me,nav,t);}
@@ -252,7 +254,7 @@ export function createGame(readState, options = {}) {
         const crowded=actors.some(a=>a.id!==actor.id&&Math.hypot(a.x-actor.x,a.y-actor.y)<75);const social=!battle&&['hand','hug','dance'].includes(state?.bond?.mode)&&state.bond.scene===mode&&actors.length===2?state.bond:null;const other=actors.find(q=>q.id!==actor.id);const pose={...shown,...(date?{lifePose:{scene:mode,kind:date.key==='picnic'?'eat':'sit',until:null,item:null},datePose:date.key}:{}),social,sharedSeat:sharedSeat||!!date,sharedUmbrella,partnerX:other?.x,partnerY:other?.y,scenic:!battle&&actor.scenic===mode,nameOffset:crowded?(actor.id===0?-13:12):0};this.drawTraveler(mode==='sea'?{...pose,y:pose.y-10,aboard:true}:riding?{...pose,y:pose.y-12,aboard:true}:mode==='park'&&state.party?.mode==='race'?{...pose,aboard:true}:pose, profile, own, now, t, dt, !!battle);
       }
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,lift:Math.sin(t*7)*1.5});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
-      if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+12,'#f9db9f',12);}
+      if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.item==='yard_swing'?'一起荡秋千':actors[0].lifePose.item==='yard_bench'?'一起看风景':actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+(mode==='yard60'?-4:12),'#f9db9f',12);}
       if(!battle&&!state?.party&&state?.dates57)this.drawDates(state,mode,t,actors,date);
       if(!battle&&!state?.party&&state?.atmosphere){this.drawAtmosphere(state,mode,t,dt);this.drawUmbrellas(actors,state,mode);}
       else {this.land.clearTint();this.ambientShade=0;this.weatherOpacity=0;}
@@ -325,18 +327,19 @@ export function createGame(readState, options = {}) {
       // Smooth blend, shared phase and weather come from server time.
       
       const hour=a.hour, night=hour<5||hour>=20?1:hour<8?(8-hour)/3:hour>=17?(hour-17)/3:0;
-      const shade=indoor?.04:.42*night;
+      const shade=indoor?.04:(mode==='yard60'?.37:.42)*night;
       this.ambientShade+=(shade-this.ambientShade)*(1-Math.exp(-dt*1.8));
       const view=this.cameras.main.worldView, x=view.x-30,y=view.y-30,w=view.width+60,h=view.height+60;
       layer.fillStyle(0x162a51,this.ambientShade).fillRect(x,y,w,h);
       const warmth=indoor?0:Math.max(0,1-Math.abs(hour-18.5)/2.5)*.15+Math.max(0,1-Math.abs(hour-6.5)/2.5)*.06;
       if(warmth)layer.fillStyle(0xe39a55,warmth).fillRect(x,y,w,h);
       if(!indoor&&night>.25){
-        const lamps=mode==='town'?[[350,220],[650,220],[870,235]]:mode==='home'?[[360,230],[850,225]]:[];
+        const lamps=mode==='yard60'?(state.world.yard60?.pieces||[]).filter(f=>f.item==='lamp').map(f=>[ [340,470,730,860][f.cell%4], [235,315,395][Math.floor(f.cell/4)] ]):mode==='town'?[[350,220],[650,220],[870,235]]:mode==='home'?[[360,230],[850,225]]:[];
         for(const [lx,ly] of lamps){
           const flicker=reduce?1:.96+.04*Math.sin(t*2+lx*.02);
           this.warmPool(lx,ly+12,68,night*.85*flicker);
-          for(let j=5;j>0;j--)layer.fillStyle(0xffcd74,.018*night*flicker).fillEllipse(lx,ly*pitch-32,j*24,j*17);
+          for(let j=5;j>0;j--)layer.fillStyle(0xffcd74,(mode==='yard60'?.045:.018)*night*flicker).fillEllipse(lx,ly*pitch-(mode==='yard60'?45:32),j*24,j*17);
+          if(mode==='yard60')layer.fillStyle(0xffe5a6,.75*night).fillCircle(lx,ly*pitch-46,4);
         }
         if(!reduce)for(let i=0;i<22;i++){const px=230+(i*137%730)+Math.sin(t*.6+i)*16,py=160+(i*83%230)+Math.cos(t*.9+i)*10;layer.fillStyle(0xffe3a0,.25+.55*Math.pow(Math.sin(t*1.1+i),2)).fillCircle(px,py,1.7);}
       }
@@ -512,6 +515,19 @@ export function createGame(readState, options = {}) {
         for(let i=24-((total-t*22)%24+24)%24;i<len&&total+i<320;i+=24){if(total+i<18)continue;const x=ax+(bx-ax)*i/len,y=(ay+(by-ay)*i/len)*pitch,ux=(bx-ax)/len,uy=(by-ay)/len*pitch;this.floor.lineStyle(2,0xd8f1c9,.72).lineBetween(x-ux*5-uy*4,y-uy*5+ux*4,x,y).lineBetween(x,y,x-ux*5+uy*4,y-uy*5-ux*4);}total+=len;if(total>320)break;}
       const [x,y]=nav.point;this.landmark('nav',nav.label||'目的地',x,y,'flag',{size:34,dx:25,focus:false,sign:true});
     }
+    drawYard60(state,now,t){
+      const yard=state.world.yard60||{},pieces=yard.pieces||[],sizes={bed:40,path:28,fence:45,bench:52,swing:105,lamp:70,shell:30,stone:29};
+      const weather=state.atmosphere?.weather||'clear',night=state.atmosphere?.phase==='night';
+      for(const f of pieces){const x=[340,470,730,860][f.cell%4],y=[235,315,395][Math.floor(f.cell/4)],base='yard-'+f.id;
+        this.sprite(base,'v60a3-'+(f.item==='swing'?'swing-frame':f.item),x,y,sizes[f.item],{depth:f.item==='path'?-620:y});
+        if(f.item==='swing'){const active=state.players.some(p=>p.scene==='yard60'&&p.lifePose?.yardId===f.id);const sway=active&&!this.reducedMotion?Math.sin(now*2.3)*4:0;this.sprite(base+'-seat','v60a3-swing-seat',x,y,105,{depth:y+1,lift:sway});}
+        if(f.item==='bed'&&f.flower){const ripe=f.flower.ready<=now;for(let j=0;j<3;j++)this.sprite(base+'-flower-'+j,ripe?'v55-flower-'+f.flower.kind:'sprout',x-19+j*19,y-8+(j%2)*5,ripe?32:17,{width:ripe?30:19,depth:y+1,lift:6});}
+        if(f.item==='lamp'&&night)this.warmPool(x,y+10,65,.65);
+        if(f.item==='bed'&&f.flower?.ready<=now&&weather==='clear'&&!night&&yard.season!=='winter'&&!this.reducedMotion){const px=x+Math.sin(t*.9+f.id)*32,py=y*pitch-38+Math.cos(t*1.3+f.id)*13,wing=2+Math.abs(Math.sin(t*11))*4;this.effects.fillStyle(0xffdfad,.9).fillEllipse(px-wing*.6,py,wing*1.5,5).fillEllipse(px+wing*.6,py,wing*1.5,5);}
+      }
+      if(!this.reducedMotion&&weather==='clear'&&!night){for(let i=0;i<18;i++){const x=240+(i*137+t*10)%720,y=100+(i*31+t*5)%265;const color=yard.season==='winter'?0xf9f7ed:yard.season==='autumn'?0xd69e65:0xf4c1c9;this.effects.fillStyle(color,.48).fillEllipse(x,y,4,2.4);}}
+      this.label('yard-name',({spring:'春日花信',summer:'夏日绿荫',autumn:'秋日暖阳',winter:'冬日静雪'})[yard.season]||'四季小院',600,94,'#fff3d9',15);
+    }
     drawHome(state, now, t, guideGarden) {
       const world = state?.world;
       const h=world?.home44||{},tree=h.tree||{contributors:[],planted_at:null};
@@ -565,7 +581,7 @@ export function createGame(readState, options = {}) {
     }
 
     drawUmbrellas(actors,state,mode){
-      if(state.atmosphere?.weather!=='rain'||!['home','town','forest','mountain','island','park'].includes(mode))return;
+      if(state.atmosphere?.weather!=='rain'||!['home','town','forest','mountain','island','park','yard60'].includes(mode))return;
       const wearers=actors.filter(a=>a.umbrella);if(!wearers.length)return;
       const pts=wearers.map(a=>this.motion.get('traveler-'+a.id)||a),shared=pts.length===2&&Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)<=62;
       const groups=shared?[{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2,w:114}]:pts.map(p=>({...p,w:76}));
@@ -595,7 +611,7 @@ export function createGame(readState, options = {}) {
       const idleLift = 0;
       const roleOutfits={vanguard:'warden',ranger:'ranger30',arcanist:'mystic',support:'mystic-alt'};
       const outfit = battle?roleOutfits[actor.role]||outfits[actor.id]:outfits[profile?.look % outfits.length] || outfits[actor.id];
-      if(!actor.aboard){if(!(seated&&['sofa','bed'].includes(living.item)))this.shadow(v.x, v.y, 48);if(!paired&&battle)this.ring(v.x,v.y,24,own?0xffdc91:0xa2f4dd,own?1:.75);else if(!paired&&own)this.floor.fillStyle(0xd4f6d8,.23).fillEllipse(v.x,v.y*pitch,29,9);}
+      if(!actor.aboard){if(!(seated&&['sofa','bed','yard_swing','yard_bench'].includes(living.item)))this.shadow(v.x, v.y, 48);if(!paired&&battle)this.ring(v.x,v.y,24,own?0xffdc91:0xa2f4dd,own?1:.75);else if(!paired&&own)this.floor.fillStyle(0xd4f6d8,.23).fillEllipse(v.x,v.y*pitch,29,9);}
       if (actor.barrier>0 && battle) this.ring(v.x,v.y,35,0x8ce9ed,.9,3);
       if (dash || casting) {
         this.ring(v.x, v.y, 31, casting && actor.role === 'vanguard' ? 0xffc378 : 0xa7f9e0, .8, 3);
@@ -611,7 +627,7 @@ export function createGame(readState, options = {}) {
       const pairFrame=seated?12:actor.scenic?(this.mode==='forest'?13:12):social?.mode==='hug'?10:social?.mode==='dance'?11:(v.direction==='back'?5:0)+(handWalk&&!reduce?1+Math.floor(sharedStride/18)%4:0);
       const walkingArt=moving&&!reduce&&(!pairArt||handWalk)&&gestureFrame==null&&!activePose;
       const frame=walkingArt?walkFrame(v.direction,handWalk?sharedStride:v.stride):pairArt?pairFrame:gestureFrame??directionFrame(v.direction,false,0);
-      const seatLift=seated&&living.item==='sofa'?28:seated&&['bed','doublebed'].includes(living.item)?16:0;
+      const seatLift=seated&&living.item==='sofa'?28:seated&&['bed','doublebed'].includes(living.item)?16:seated&&living.item==='yard_swing'?32+(reduce?0:Math.sin(now*2.3)*4):seated&&living.item==='yard_bench'?19:0;
       const artHeight=seated&&living.item==='sofa'?78:height,artWidth=artHeight;
       const footX=0,footY=artHeight*.035;
       const costume=battle?battleOutfit(outfit):dailyOutfit(outfit);
