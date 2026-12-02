@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#142721">
   <title>伴屿 · Together Isle 6.0 A1</title>
-  <link rel="stylesheet" href="/diorama.css?v=60.8-solo3">
+  <link rel="stylesheet" href="/diorama.css?v=60.8-bike1">
 </head>
 <body data-scene="home">
   <div id="world"></div>
@@ -30,6 +30,7 @@
 
     
     <div id="ambientStatus" hidden><span id="ambientClock"></span><button id="ambientAudio" aria-pressed="false" aria-label="环境音">环境音</button><button id="umbrellaToggle" hidden aria-pressed="false">撑伞</button><button id="areaToggle" aria-expanded="false">区域</button></div>
+    <div id="bikeHUD" hidden><span id="bikeInfo"></span><button id="bikeSwap" hidden>换你骑</button><button id="bikeStop">下车</button></div>
     <aside class="expeditions" id="expeditions">
       <button id="menu" aria-controls="menuBody" aria-expanded="false">手册</button>
       <div id="menuBody" class="hud-panel">
@@ -56,9 +57,9 @@
           <button id="look" aria-haspopup="dialog">换装</button><button id="bag">背包</button><button id="travelJournal">手账</button><button id="mailOpen">信箱</button><button id="memoryOpen">岁月有痕</button><button id="ecologyOpen">自然图鉴</button>
         </div>
         <div class="home-tools">
-          <button data-home="hug">拥抱</button><button data-home="hand">牵手</button><button data-home="ride">乘车</button>
+          <button data-home="hug">拥抱</button><button data-home="hand">牵手</button><button id="bikeStart">骑行</button>
         </div>
-        <button id="stopBond" data-home="stop" hidden>结束同行</button>
+        <button id="stopBond" data-home="stop" hidden>结束同行</button><div id="bikeStyle"><label for="bikeColor">自行车颜色</label><select id="bikeColor"><option value="mint">薄荷绿</option><option value="rose">蔷薇粉</option><option value="cream">奶油白</option><option value="ocean">海盐蓝</option></select><label><input id="bikeBasket" type="checkbox" checked> 花篮</label><button id="bikeSave">保存装饰</button></div>
         <button id="graphicsOpen" aria-haspopup="dialog">画质设置</button><a id="legacy" href="/legacy.html">经典玩法</a>
       </div>
     </aside>
@@ -183,6 +184,6 @@
   </div>
   <aside id="connectionPanel" hidden aria-label="连接状态"><p id="connectionText" role="status" aria-live="polite"></p><div><button id="connectionRetry">立即重连</button><button id="connectionExit">返回登录</button></div></aside>
   <script src="/vendor/phaser.min.js" defer></script>
-  <script type="module" src="/diorama.js?v=60.8-solo3"></script>
+  <script type="module" src="/diorama.js?v=60.8-bike1"></script>
 </body>
 </html>
