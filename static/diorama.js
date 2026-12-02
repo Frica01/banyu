@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-ii';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-iii';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -1304,7 +1304,7 @@ function petNear60(v){return !!v&&v.scene===me()?.scene&&nearLife(v.x,v.y,95);}
 let flower55Choice='daisy',flower55Tab='plant',flower55Message='';
 function flower55Time(sec){sec=Math.max(0,Math.ceil(sec));return sec>=86400?`${Math.floor(sec/86400)}天 ${Math.floor(sec%86400/3600)}小时`:sec>=3600?`${Math.floor(sec/3600)}小时 ${Math.ceil(sec%3600/60)}分钟`:sec>=60?`${Math.floor(sec/60)}分 ${sec%60}秒`:`${sec}秒`;}
 function renderLife(){
- if(!state)return;if(lifeMode==='pets60'&&document.activeElement?.classList.contains('pets60-name'))return;const w=state.world,d=w.life||{},p=me();const td=w.town||{};if(lifeMode==='garden44'||lifeMode==='yard60')for(const el of document.querySelectorAll('[data-flower-ready]'))el.textContent='还需 '+flower55Time(Number(el.dataset.flowerReady)-now());const sig=JSON.stringify([lifeMode,lifeMode==='hearth60'?[w.hearth60,hearthTab60,nearLife(805,240,95),p?.lifePose?.kind,p?.lifePose?.slot,(p?.scene==='interior'?w.interior||[]:w.house60?.rooms?.[p?.scene]?.furniture||[]).map(f=>nearLife(...furniturePos(f),100)),state.navigation?.busy,state.bond?.mode,state.atmosphere?.weather]:null,lifeMode==='pets60'?[w.pets60,petPick60,(state.atmosphere?.pets60||[]).map(v=>[v.id,v.scene,v.mode,v.follow,petNear60(v)]),(w.pets60?.pets||[]).map(f=>f.last+20<=now()),state.navigation?.busy,state.bond?.mode]:null,lifeSlot,lifeMove,w.interior,w.home53,w.house60,w.decor60,lifeMode==='yard60'?[w.yard60,yardPick,yardType,yardFlower,p?.x,p?.y,p?.lifePose?.yardId,(w.yard60?.pieces||[]).map(f=>f.flower?.ready<=now())]:null,lifeMode==='house60'?[state.players.map(q=>[q.id,q.scene]),state.navigation?.busy,state.bond?.mode]:null,designDraft,lifeMode==='welcome53'?[state.homecoming,w.plants,w.mail42,(w.plants||[]).map(t=>t<=now()),Object.values(w.home44?.flowers||{}).map(f=>f.ready<=now()),p?.scene,nearLife(650,505,85)]:null,d,w.coins,w.materials,connected,p?.scene,td,w.exploration,state.exploration,w.home44,w.garden55,lifeMode==='garden44'?[flower55Tab,flower55Choice,p?.x,p?.y,Object.values(w.home44?.flowers||{}).map(f=>f.ready<=now())]:null,lifeMode==='journal'?w.memory47:null,lifeMode==='pet'?[petNear54(),petHome54(),(w.exploration?.pet54?.search?.ready||Infinity)<=now(),(d.pet_at||0)<=now()]:null,lifeMode==='ecology'?[state.atmosphere?.ecology,w.ecology48,Math.floor(state.now||0),p?.x,p?.y,(state.atmosphere?.npcs||[]).map(n=>[n.id,n.scene===p?.scene&&nearLife(n.x,n.y,85)])]:null,lifeMode==='fish'?fishUIClock(state.exploration?.fishing?.[String(id)],now()):(['farm','event'].includes(lifeMode)||lifeMode==='garden44'&&flower55Tab==='tree')?Math.floor(now()):0]);if(sig===lifeSignature)return;lifeSignature=sig;
+ if(!state)return;if(lifeMode==='pets60'&&document.activeElement?.classList.contains('pets60-name'))return;const w=state.world,d=w.life||{},p=me();const td=w.town||{};if(lifeMode==='garden44'||lifeMode==='yard60')for(const el of document.querySelectorAll('[data-flower-ready]'))el.textContent='还需 '+flower55Time(Number(el.dataset.flowerReady)-now());const sig=JSON.stringify([lifeMode,lifeMode==='hearth60'?[w.hearth60,hearthTab60,nearLife(805,240,95),p?.lifePose?.kind,p?.lifePose?.slot,(p?.scene==='interior'?w.interior||[]:w.house60?.rooms?.[p?.scene]?.furniture||[]).map(f=>nearLife(...furniturePos(f),100)),state.navigation?.busy,state.bond?.mode,state.atmosphere?.weather]:null,lifeMode==='pets60'?[w.pets60,petPick60,(state.atmosphere?.pets60||[]).map(v=>[v.id,v.scene,v.mode,v.follow,petNear60(v)]),(w.pets60?.pets||[]).map(f=>f.last+20<=now()),state.navigation?.busy,state.bond?.mode]:null,lifeSlot,lifeMove,lifeMode==='kitchen'?state.coastfarm?.animals:null,w.interior,w.home53,w.house60,w.decor60,lifeMode==='yard60'?[w.yard60,yardPick,yardType,yardFlower,p?.x,p?.y,p?.lifePose?.yardId,(w.yard60?.pieces||[]).map(f=>f.flower?.ready<=now())]:null,lifeMode==='house60'?[state.players.map(q=>[q.id,q.scene]),state.navigation?.busy,state.bond?.mode]:null,designDraft,lifeMode==='welcome53'?[state.homecoming,w.plants,w.mail42,(w.plants||[]).map(t=>t<=now()),Object.values(w.home44?.flowers||{}).map(f=>f.ready<=now()),p?.scene,nearLife(650,505,85)]:null,d,w.coins,w.materials,connected,p?.scene,td,w.exploration,state.exploration,w.home44,w.garden55,lifeMode==='garden44'?[flower55Tab,flower55Choice,p?.x,p?.y,Object.values(w.home44?.flowers||{}).map(f=>f.ready<=now())]:null,lifeMode==='journal'?w.memory47:null,lifeMode==='pet'?[petNear54(),petHome54(),(w.exploration?.pet54?.search?.ready||Infinity)<=now(),(d.pet_at||0)<=now()]:null,lifeMode==='ecology'?[state.atmosphere?.ecology,w.ecology48,Math.floor(state.now||0),p?.x,p?.y,(state.atmosphere?.npcs||[]).map(n=>[n.id,n.scene===p?.scene&&nearLife(n.x,n.y,85)])]:null,lifeMode==='fish'?fishUIClock(state.exploration?.fishing?.[String(id)],now()):(['farm','event'].includes(lifeMode)||lifeMode==='garden44'&&flower55Tab==='tree')?Math.floor(now()):0]);if(sig===lifeSignature)return;lifeSignature=sig;
  const body=$('#lifeBody');body.replaceChildren();$('#lifeTitle').textContent={ecology:'自然图鉴与居民委托',garden44:soloPlay()?'花开有时 · 我的花园':'花开有时 · 共同花园',furniture:'共同家园 · 家具工坊',layout53:'属于我们的家 · '+placeName(p?.scene)+'布置',house60:soloPlay()?'我的小屋 · 住宅总览':'我们的新家 · 住宅总览',yard60:'四季小院 · 共同布置',welcome53:'欢迎回家',kitchen:'小屋厨房',pet:'共同宠物',pets60:'家里的小伙伴',hearth60:'人间烟火 · 我们的日常',merchant:'海滨商人',farm:'共同农场',forge:'铁匠工坊',market:'海滨集市',journal:soloPlay()?'个人旅行手账':'双人旅行手账',fish:'双人海钓',event:'小镇世界事件'}[lifeMode];
  const hint=$('#lifeHint');hint.textContent=`共享金币 ${w.coins} · 材料 ${w.materials} · 鲜鱼 ${d.fish||0} · 香草 ${d.herbs||0}`;
  function text(str){const v=document.createElement('p');v.textContent=str;body.append(v);return v;}
@@ -1490,6 +1490,7 @@ function renderLife(){
   row(button('人间烟火 · 家常料理',()=>{lifeMode='hearth60';hearthTab60='food';lifeSignature='';renderLife();}));
   text('海鲜汤：1鲜鱼 + 1香草 → 双人下次远征最大生命 +12。香草沙拉：2香草 → 双人下次远征攻击 +3。两种餐盒不叠加。');
   row(button('制作海鲜汤',()=>lifeSend('cook',{recipe:'fish_stew'}),!d.fish||!d.herbs),button('制作香草沙拉',()=>lifeSend('cook',{recipe:'herb_salad'}),(d.herbs||0)<2));
+  if(state.coastfarm?.animals){const fa=state.coastfarm.animals;text('牧场食谱 · 每份产物搭配1香草，制作远征餐盒。');row(button('牧场蛋汤',()=>lifeSend('cook',{recipe:'farm_egg'}),!fa.chicken.stock||!d.herbs),button('香草鸭蛋羹',()=>lifeSend('cook',{recipe:'farm_duck'}),!fa.duck.stock||!d.herbs),button('潮汐鱼汤',()=>lifeSend('cook',{recipe:'farm_fish'}),!fa.fish.stock||!d.herbs));}
   text('新食谱：1番茄 + 1香草 → 攻击餐盒；2小麦 → 生命餐盒。');row(button('制作田园炖菜',()=>lifeSend('cook',{recipe:'garden_stew'}),!td.tomatoes||!d.herbs),button('制作麦香面包',()=>lifeSend('cook',{recipe:'wheat_bread'}),(td.wheat||0)<2));
   text(`餐盒：生命餐盒 ${d.meals?.hearty||0} · 攻击餐盒 ${d.meals?.fresh||0} · ${d.next_meal?'已准备':'未准备'}`);row(button('准备生命餐盒',()=>lifeSend('meal',{meal:'hearty'}),!d.meals?.hearty||!!d.next_meal),button('准备攻击餐盒',()=>lifeSend('meal',{meal:'fresh'}),!d.meals?.fresh||!!d.next_meal));
  }else if(lifeMode==='pet'){
@@ -2264,7 +2265,7 @@ function renderCoastFarm(){
  if(!$('#farmDialog').open)return;
  const quests=state.atmosphere?.ecology?.quests||[],npcs=state.atmosphere?.npcs||[];
  const rows=f.targets.filter(q=>q.kind===(farmTab==='animals'?'animal':'discovery'));
- const signature=JSON.stringify([farmTab,farmFocus,f,quests,here,busy,rows.map(q=>[nearLife(...q.point,65),!!f.animals[q.id]?.ready_at&&f.animals[q.id].ready_at<=now()])]);
+ const signature=JSON.stringify([farmTab,farmFocus,f,quests,here,busy,state.world.coins,nearLife(575,405,65),rows.map(q=>[nearLife(...q.point,65),!!f.animals[q.id]?.ready_at&&f.animals[q.id].ready_at<=now()])]);
  // The signature only changes at a one-second cadence; no new textures or network actions.
  if(signature===farmSignature)return;farmSignature=signature;
  for(const b of all('[data-farm-tab]'))b.setAttribute('aria-pressed',String(b.dataset.farmTab===farmTab));
@@ -2275,7 +2276,21 @@ function renderCoastFarm(){
   strong.textContent=title;p.textContent=desc;copy.append(strong,p);controls.className='farm-card-actions';controls.append(...actions);card.append(copy,controls);root.append(card);
  };
  const button=(label,fn,disabled=false)=>{const b=conversationButton(label,fn);b.disabled=disabled;return b;};
+ if(farmTab==='catalogue'){
+  const items=f.catalogue||[],summary=document.createElement('p');summary.className='farm-catalogue-summary';summary.textContent='发现图鉴 '+items.filter(q=>q.found).length+'/'+items.length+' · 养殖品种与海岸地标';root.append(summary);
+  const grid=document.createElement('div');grid.className='farm-catalogue';root.append(grid);
+  for(const q of items){const card=document.createElement('article');card.dataset.found=String(q.found);const badge=document.createElement('small'),title=document.createElement('strong'),hint=document.createElement('p');badge.textContent=q.rarity;title.textContent=q.found?q.name:'？ '+q.name;hint.textContent=q.hint;card.append(badge,title,hint);grid.append(card);}
+  return;
+ }
+ const boardNear=here&&nearLife(575,405,65),boardGo=()=>farmNavigate({scene:'coastfarm',point:[575,405],radius:55,label:'居民委托栏'});
+ if(farmTab==='trade'){
+  for(const q of f.targets.filter(q=>q.kind==='animal')){const v=f.animals[q.id];make(q.id,q.product,v.stock+'份库存 · '+v.sale+'金币 / 份',
+   [button('前往交易',boardGo,busy||boardNear),button('出售1份',()=>send({type:'coastfarm',action:'sell',target:q.id}),busy||!boardNear||!v.stock)]);}
+  const hint=document.createElement('p');hint.className='muted';hint.textContent='也可以带产物回厨房制作远征餐盒，或在委托栏完成供货委托。';root.append(hint);return;
+ }
  if(farmTab==='quests'){
+  for(const q of f.orders||[]){const v=f.animals[q.id],action=q.status==='new'?'order_accept':'order_complete';make('order-'+q.id,q.name,'牧场供货 · '+v.stock+'/'+q.need+'份 · '+q.reward+'金币 · '+(q.status==='done'?'已完成':q.status==='active'?'已领取':'可领取'),
+    [button('前往公告栏',boardGo,busy||boardNear),button(q.status==='new'?'领取':q.status==='done'?'已完成':'交付',()=>send({type:'coastfarm',action,target:q.id}),busy||!boardNear||q.status==='done'||q.status==='active'&&v.stock<q.need)]);}
   for(const q of quests){const npc=npcs.find(n=>n.id===q.id);const locked=q.scene==='mountain'&&!state.world.unlocked?.includes('mountain');
    make(q.id,q.title,q.npc+' · '+q.need+' · '+(q.status==='done'?'已完成':q.status==='active'?(q.ready?'可交付':'进行中'):'可领取')+' · '+q.coins+'金币',
     [button('前往居民',()=>farmNavigate({scene:q.scene,point:[npc.x,npc.y],radius:55,label:q.npc,npc:q.id}),busy||!npc||locked||q.status==='done')]);
@@ -2287,7 +2302,14 @@ function renderCoastFarm(){
   if(q.kind==='animal'){
    const v=f.animals[q.id],ready=!!v.ready_at&&v.ready_at<=now(),status=ready?'可以收获':v.ready_at?'成长中 · 稍后收获':'等待照料';
    const act=button(ready?'收获':'投喂',()=>send({type:'coastfarm',action:ready?'collect':'feed',target:q.id}),busy||!near||!!v.ready_at&&!ready||v.stock>=99);
-   make(q.id,q.name,q.count+'只 / 尾 '+q.species+' · '+status+' · '+q.product+' '+v.stock+'/99',[go,act],farmFocus===q.id);
+   make(q.id,q.name,v.members.length+'/'+v.capacity+'只 / 尾 · 成年 '+v.adults+' · '+status+' · '+q.product+' '+v.stock+'/99',[go,act],farmFocus===q.id);
+   const card=root.lastElementChild,details=document.createElement('div');details.className='farm-herd';
+   const counts=new Map();for(const animal of v.members){const name=f.catalogue.find(a=>a.id===q.id+'-'+animal.variety)?.name||q.species;const label=name+(animal.adult?'':' · 幼年');counts.set(label,(counts.get(label)||0)+1);}
+   const herd=document.createElement('p');herd.textContent=[...counts].map(([name,n])=>name+' ×'+n).join('　');details.append(herd);
+   const actions=document.createElement('div');actions.className='farm-card-actions';
+   actions.append(button('繁殖 · '+v.breed_cost+'产物',()=>send({type:'coastfarm',action:'breed',target:q.id}),busy||!near||v.adults<2||v.stock<v.breed_cost||v.members.length>=v.capacity),
+    button(v.expand_cost?'扩容 · '+v.expand_cost+'金币':'最大容量',()=>send({type:'coastfarm',action:'expand',target:q.id}),busy||!near||!v.expand_cost||state.world.coins<v.expand_cost));
+   details.append(actions);card.append(details);card.classList.add('farm-card-herd');
   }else{
    const found=f.found.includes(q.id),act=button(found?'已记录':'调查',()=>send({type:'coastfarm',action:'discover',target:q.id}),busy||!near||found);
    make(q.id,q.name,found?q.desc:'尚未发现 · 走近调查',[go,act],farmFocus===q.id);
