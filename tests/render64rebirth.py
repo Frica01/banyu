@@ -141,6 +141,11 @@ with sync_playwright() as p:
   assert page.locator('#moreToggle').is_visible();assert not page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click();assert page.locator('#returnLobby').is_visible();page.locator('#moreToggle').click()
   page.screenshot(path=str(out/f'classic-{label}.png'))
   assert page.evaluate("rc().land.texture.key.startsWith('room67-interior-')")
+  # Render the four light/weather moods without changing the world clock implementation.
+  for hour,phase,weather in [(6.5,'dawn','clear'),(18.5,'dusk','clear'),(22,'night','clear'),(12,'day','rain')]:
+   page.evaluate("([hour,phase,weather])=>{Object.assign(state.atmosphere,{hour,phase,weather});renderStatus()}",[hour,phase,weather]);page.wait_for_timeout(120)
+   assert page.evaluate("rc().light475&&rc().weather475&&Number.isFinite(rc().ambientShade)")
+   page.screenshot(path=str(out/f'light475-{phase}-{weather}-{label}.png'))
   assert page.evaluate("(()=>{const s=rc();return s.room67('interior',{wall:'inherit'},'sage')===s.room67('interior',{wall:'sage'},'cream')&&roomWindows473().every(w=>w.glass.length===4);})()")
   assert page.evaluate("[24,29,34,55].every(f=>rc().wardrobe67(state.players[0].appearance60.config,f)?.width===224)")
   # Six pair actions use the same adult art; only the reaching arm is replaced.

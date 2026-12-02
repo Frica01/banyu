@@ -419,6 +419,45 @@ export function landscapePlant474(mode,i,j){
   const seed=(Math.imul(i+1,1597334677)^Math.imul(j+7,3812015801))>>>0;
   return {dx:(seed%101/100-.5)*54,dy:((seed>>>8)%101/100-.5)*21,h:3+((seed>>>16)%7),color:(colors[mode]||colors.home)[(seed>>>24)%3],flower:j%5===0};
 }
+// Beta 4.7.5: shared clock, continuous color temperature and bounded local light.
+const lightKeys475=[
+  [0,.43,.00,.00,0x25375a,0xf1c899],[5,.38,.03,.06,0x354564,0xe3b19a],
+  [6.5,.18,.13,.53,0x53637d,0xf2c78f],[8,.035,.045,.92,0x576c79,0xf9e4b8],
+  [12,.015,.025,1,0x627a7c,0xffedc8],[16,.035,.055,.84,0x586779,0xf7d5a5],
+  [18.5,.14,.21,.53,0x4e4d70,0xefaa81],[20,.40,.055,.04,0x2e3e63,0xd8a8b0],
+  [24,.43,.00,.00,0x25375a,0xf1c899]
+];
+const clamp475=v=>Math.max(0,Math.min(1,v));
+const smooth475=v=>{v=clamp475(v);return v*v*(3-2*v);};
+const mix475=(a,b,t)=>a+(b-a)*t;
+export function colorMix475(a,b,t){
+  t=clamp475(t);let value=0;
+  for(const shift of [16,8,0])value|=Math.round(mix475(a>>shift&255,b>>shift&255,t))<<shift;
+  return value;
+}
+export function daylight475(hour,mode='home'){
+  const h=Number.isFinite(hour)?((hour%24)+24)%24:12;
+  const i=Math.max(0,lightKeys475.findIndex(k=>k[0]>h)-1),a=lightKeys475[i],b=lightKeys475[i+1];
+  const u=smooth475((h-a[0])/(b[0]-a[0]));
+  const shade=mix475(a[1],b[1],u),warm=mix475(a[2],b[2],u),sun=mix475(a[3],b[3],u);
+  const night=1-smooth475((sun-.04)/.52),dawn=Math.max(0,1-Math.abs(h-6.5)/2.2),dusk=Math.max(0,1-Math.abs(h-18.5)/2.5);
+  const room=indoor60(mode),cave=mode==='cave';
+  return {shade:room?.04+shade*.37:cave?.035:shade,warm:room?warm*.26:cave?0:warm,sun,night,dawn,dusk,
+    shadeColor:colorMix475(a[4],b[4],u),warmColor:colorMix475(a[5],b[5],u),
+    shadowLength:.10+.42*Math.max(dawn,dusk),shadowDirection:h<12?1:-1};
+}
+export function weatherBlend475(prev,weather,dt,reduce=false){
+  const k=reduce?1:1-Math.exp(-Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0))*2.3);
+  return {rain:mix475(prev?.rain||0,weather==='rain'?1:0,k),mist:mix475(prev?.mist||0,weather==='mist'?1:0,k)};
+}
+export function windowBeam475(win,light){
+  const wx=win.x+56,shift=light.shadowDirection*(30+75*light.shadowLength),end=wx+shift;
+  return [{x:wx-38,y:157},{x:wx+38,y:157},{x:end+55,y:270},{x:end-55,y:270}];
+}
+export function rainPoint475(i,t,w,h){
+  const mod=(v,n)=>((v%n)+n)%n;
+  return {x:mod(i*137+t*36,w),y:mod(i*89+t*(i%2?280:200),h),length:i%2?15:8};
+}
 const furniture = ['flowers', 'bench', 'lamp'];
 // Scenic background textures are not needed on the coast or in the house.
 const remoteLand64=new Set(['rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon'].map(coastalArt));
@@ -448,7 +487,7 @@ export function createGame(readState, options = {}) {
       this.pairArms=this.add.graphics().setDepth(0);this.bike64=this.add.graphics().setDepth(0);
       this.markerLabels = this.add.graphics().setDepth(999);
       this.atmosphereLayer = this.add.graphics().setDepth(985);
-      this.ambientShade=0;this.weatherOpacity=0;
+      this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;
       this.entities = new Map();
       this.labels = new Map();
       this.motion = new Map();
@@ -629,8 +668,11 @@ export function createGame(readState, options = {}) {
 
     shadow(x, y, width) {
       const py=y*pitch;
-      if(width>=65){const hour=this.worldHour??12,offset=hour<12?1:-1;const distance=width*(.20+.28*Math.min(1,Math.abs(hour-12)/8));
-        for(let i=4;i>=1;i--)this.floor.fillStyle(0x2d5146,.038).fillEllipse(x+offset*distance,py+width*.10,width*(.85+i*.12),width*(.22+i*.08));}
+      const light=this.light475;
+      if(width>=38&&light&&!indoor60(this.mode)&&this.mode!=='cave'&&light.sun>.05){
+        const distance=width*light.shadowLength*light.shadowDirection;
+        for(let i=4;i>=1;i--)this.floor.fillStyle(0x354a43,.035*light.sun).fillEllipse(x+distance,py+width*.10,width*(.85+i*.12+light.shadowLength),width*(.22+i*.08));
+      }
       for(let i=4;i>=1;i--)this.floor.fillStyle(0x18271e,.075).fillEllipse(x+3,py,width*(.62+i*.13),width*(.15+i*.06));
     }
 
@@ -700,7 +742,7 @@ export function createGame(readState, options = {}) {
         else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
         else this.land.setPosition(600, 277 * pitch).setDisplaySize(1370, 1080 * pitch);
         this.drawGroundDetail(mode);
-        this.ambientShade=0;this.weatherOpacity=0;
+        this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;
       }
       if(indoor60(mode)){const theme=annex60(mode)?state?.world?.house60?.rooms?.[mode]?.theme:state?.world?.home53?.theme;const key=this.room67(mode,this.finishes60(state,mode),theme)||(['sage','rose'].includes(theme)?'v53-room-'+theme:coastalArt('rc2-interior'));if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
       if(mode==='yard60'){const key='v60a3-yard-'+(state?.world?.yard60?.season||'spring');if(this.land.texture.key!==key)this.land.setTexture(key).setDisplaySize(1000,600*pitch);}
@@ -720,7 +762,7 @@ export function createGame(readState, options = {}) {
       const sharedSeat=!battle&&sharedActivity63(actors,mode,now);
       const sharedUmbrella=!battle&&state?.atmosphere?.weather==='rain'&&actors.length===2&&actors.every(a=>a.umbrella)&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<=62&&['home','town','forest','mountain','island','park','yard60'].includes(mode);
       this.bedPieces63=indoor60(mode)?(annex60(mode)?state?.world?.house60?.rooms?.[mode]?.furniture:state?.world?.interior)||[]:[];
-      this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.light475=daylight475(this.worldHour,mode);this.interaction=interaction;this.markerTime=t;this.reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const camera = this.cameras.main;
       this.pairFocus=!battle&&actors.length===2&&(date||socialModes64.slice(1).includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion;
       const width = camera.width / pixelRatio, height = camera.height / pixelRatio;
@@ -790,7 +832,7 @@ export function createGame(readState, options = {}) {
       if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.item==='yard_swing'?'一起荡秋千':actors[0].lifePose.item==='yard_bench'?'一起看风景':actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':actors.every(q=>q.lifePose.kind==='read')?'一起阅读':actors.every(q=>q.lifePose.kind==='rain')?(state.atmosphere?.weather==='rain'?'一起听雨':'一起休息'):actors.every(q=>q.lifePose.kind==='sleep')?'互道晚安':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+(mode==='yard60'?-4:12),'#f9db9f',12);}
       if(!battle&&!state?.party&&state?.dates57)this.drawDates(state,mode,t,actors,date,now);
       if(!battle&&!state?.party&&state?.atmosphere){this.drawAtmosphere(state,mode,t,dt);this.drawUmbrellas(actors,state,mode);}
-      else {this.land.clearTint();this.ambientShade=0;this.weatherOpacity=0;}
+      else {this.land.clearTint();this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;}
       if(mode==='sea'&&me){const leader=actors.find(p=>p.id===state.bond?.leader);if(leader)this.label('boat-label','双人航行 · '+leader.name+' 掌舵',leader.x+11,leader.y*pitch-91,'#ffe5ad',12);}
       if(!battle&&me)this.applyOcclusion(me,dt);
       this.drawLivingWorld(state,mode,t,dt,!!battle);
@@ -911,45 +953,94 @@ export function createGame(readState, options = {}) {
 
     drawAtmosphere(state,mode,t,dt){
       const a=state.atmosphere,layer=this.atmosphereLayer,indoor=indoor60(mode)||mode==='cave',reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      // Smooth blend, shared phase and weather come from server time.
-      
-      const hour=a.hour, night=hour<5||hour>=20?1:hour<8?(8-hour)/3:hour>=17?(hour-17)/3:0;
-      const shade=indoor60(mode)?.055+.15*night:indoor?.04:(mode==='yard60'?.37:.42)*night;
-      this.ambientShade+=(shade-this.ambientShade)*(1-Math.exp(-dt*1.8));
-      const view=this.cameras.main.worldView, x=view.x-30,y=view.y-30,w=view.width+60,h=view.height+60;
-      layer.fillStyle(0x162a51,this.ambientShade).fillRect(x,y,w,h);
-      const warmth=indoor?0:Math.max(0,1-Math.abs(hour-18.5)/2.5)*.15+Math.max(0,1-Math.abs(hour-6.5)/2.5)*.06;
-      if(warmth)layer.fillStyle(0xe39a55,warmth).fillRect(x,y,w,h);
-      if(!indoor&&night>.25){
-        const lamps=mode==='yard60'?(state.world.yard60?.pieces||[]).filter(f=>f.item==='lamp').map(f=>[ [340,470,730,860][f.cell%4], [235,315,395][Math.floor(f.cell/4)] ]):mode==='town'?[[350,220],[650,220],[870,235]]:mode==='home'?[[360,230],[850,225]]:[];
-        for(const [lx,ly] of lamps){
-          const flicker=reduce?1:.96+.04*Math.sin(t*2+lx*.02);
-          this.warmPool(lx,ly+12,68,night*.85*flicker);
-          for(let j=5;j>0;j--)layer.fillStyle(0xffcd74,(mode==='yard60'?.045:.018)*night*flicker).fillEllipse(lx,ly*pitch-(mode==='yard60'?45:32),j*24,j*17);
-          if(mode==='yard60')layer.fillStyle(0xffe5a6,.75*night).fillCircle(lx,ly*pitch-46,4);
+      const light=this.light475||daylight475(a.hour,mode),night=light.night;
+      this.weather475=weatherBlend475(this.weather475,a.weather,dt,reduce);
+      const {rain,mist}=this.weather475,cloud=Math.max(rain,mist);
+      const shade=light.shade+(indoor?0:.045*cloud);
+      this.ambientShade=reduce?shade:mix475(this.ambientShade,shade,1-Math.exp(-dt*2.1));
+      const view=this.cameras.main.worldView,x=view.x-30,y=view.y-30,w=view.width+60,h=view.height+60;
+      layer.fillStyle(light.shadeColor,this.ambientShade).fillRect(x,y,w,h);
+      if(light.warm>.003)layer.fillStyle(light.warmColor,light.warm*(1-.65*cloud)).fillRect(x,y,w,h);
+      if(!indoor){
+        // Local illumination on the ground; no artificial stars over walkable terrain.
+        const dawnDusk=Math.max(light.dawn,light.dusk),sun=light.sun*(1-.7*cloud);
+        if(dawnDusk>.02){
+          const gx=light.shadowDirection>0?300:900;
+          for(let j=6;j>=1;j--)this.lightLayer.fillStyle(light.warmColor,.011*dawnDusk*sun).fillEllipse(gx,230,100+j*115,65+j*56);
         }
-        if(!reduce)for(let i=0;i<22;i++){const px=230+(i*137%730)+Math.sin(t*.6+i)*16,py=160+(i*83%230)+Math.cos(t*.9+i)*10;layer.fillStyle(0xffe3a0,.25+.55*Math.pow(Math.sin(t*1.1+i),2)).fillCircle(px,py,1.7);}
-      }
-      // Foliage animation is handled after the actual RC4/RC5 textures have been placed.
-      const target=indoor||a.weather==='clear'?0:1;this.weatherOpacity+=(target-this.weatherOpacity)*(1-Math.exp(-dt*1.6));
-      if(!indoor&&a.weather==='rain'&&!reduce){layer.lineStyle(1,0xcce9f3,.36*this.weatherOpacity);for(let i=0;i<85;i++){const px=x+((i*113+t*55)%w),py=y+((i*71+t*270)%h);layer.lineBetween(px,py,px-6,py+15);}}
-      if(!indoor&&a.weather==='mist'){for(let i=0;i<7;i++){const px=x+w*(i/6)+Math.sin(t*.12+i)*70;layer.fillStyle(0xc8d8d5,.035*this.weatherOpacity).fillEllipse(px,y+h*(.35+i%3*.2),w*.55,90);}}
-      if(!indoor&&a.weather==='clear'&&!reduce&&a.phase!=='night'){
-        if(['sea','home','island'].includes(mode)){layer.lineStyle(1,0xe0f4ed,.45);for(let i=0;i<4;i++){const px=250+((t*25+i*180)%710),py=100+i*28+Math.sin(t*2+i)*3;layer.lineBetween(px-7,py,px,py-3).lineBetween(px,py-3,px+7,py);}}
-        if(['forest','mountain','home','town'].includes(mode))for(let i=0;i<12;i++){const px=220+(i*173+t*13)%760,py=140+(i*91+t*7)%230;layer.fillStyle(0xf2e7b1,.45).fillEllipse(px,py,3,2);}
+        if(night>.05){
+          const lamps=mode==='yard60'?(state.world.yard60?.pieces||[]).filter(f=>f.item==='lamp').map(f=>[[340,470,730,860][f.cell%4],[235,315,395][Math.floor(f.cell/4)]]):mode==='town'?[[350,220],[650,220],[870,235]]:mode==='home'?[[360,230],[850,225]]:[];
+          for(const [lx,ly] of lamps){
+            const flicker=reduce?1:.97+.03*Math.sin(t*2+lx*.02);
+            this.warmPool(lx,ly+12,68,night*.9*flicker);
+            const py=ly*pitch-(mode==='yard60'?45:32);
+            for(let j=5;j>=1;j--)layer.fillStyle(0xffd2a0,.027*night*flicker).fillEllipse(lx,py,j*22,j*15);
+            if(mode==='yard60')layer.fillStyle(0xffe5b6,.76*night).fillCircle(lx,py,3.5);
+            if(rain>.02)for(let j=0;j<5;j++)this.lightLayer.fillStyle(0xffd5a0,.03*night*rain).fillEllipse(lx,ly*pitch+8+j*4,31-j*4,3);
+          }
+          if(!reduce&&!this.quiet64&&cloud<.8&&['home','forest','yard60'].includes(mode))for(let i=0;i<15;i++){
+            const px=230+(i*137%730)+Math.sin(t*.6+i)*10,py=160+(i*83%230)+Math.cos(t*.9+i)*6;
+            const alpha=night*(1-cloud)*(.18+.32*Math.pow(Math.sin(t*.9+i),2));
+            layer.fillStyle(0xffe5b0,alpha).fillCircle(px,py,1.25);
+          }
+        }
+        if(rain>.008){
+          layer.fillStyle(0x748e9c,.075*rain).fillRect(x,y,w,h);
+          if(!reduce){
+            const count=this.quiet64?36:64;
+            for(let i=0;i<count;i++){const p=rainPoint475(i,t,w,h);layer.lineStyle(i%2?.9:.6,0xd7e7ee,(i%2?.23:.14)*rain).lineBetween(x+p.x,y+p.y,x+p.x-3,y+p.y+p.length);}
+          }
+        }
+        if(mist>.008){
+          layer.fillStyle(0xc3d5d0,.035*mist).fillRect(x,y,w,h);
+          for(let i=0;i<6;i++){const px=x+w*i/5+(reduce?0:Math.sin(t*.09+i)*36);layer.fillStyle(0xd9e4de,.022*mist).fillEllipse(px,y+h*(.24+i%3*.23),w*.52,h*.22);}
+        }
+        if(mode==='home'){
+          // Reflections are confined to the existing pond surface, not the shore.
+          const g=this.waterSurface,px=915,py=344;
+          for(let i=0;i<5;i++){const shift=reduce?0:Math.sin(t*.7+i)*2;
+            g.lineStyle(.9,night>.5?0xb9d4e8:light.warmColor,.13*(1-cloud*.65)).lineBetween(px-14+i*2+shift,py+i*3,px+14-i*2+shift,py+i*3);
+          }
+          if(rain>.02&&!reduce)for(let i=0;i<3;i++){const u=(t*.7+i/3)%1;g.lineStyle(.7,0xc4dbe5,.24*rain*(1-u)).strokeEllipse(px-13+i*13,py+4+i%2*4,3+u*16,1+u*6);}
+        }
       }
       if(indoor60(mode)){
-        // Restrained window light: soft layered quadrilaterals, entirely within the floor.
-        const sun=(1-night)*(a.weather==='clear'?1:.24),g=this.lightLayer;
-        if(sun>.05)for(const win of roomWindows473())for(let k=0;k<5;k++){
-          const wx=win.x+56,d=k*4;g.fillStyle(0xffe5b3,.021*sun).fillPoints([{x:wx-38+d,y:157},{x:wx+38-d,y:157},{x:wx+100-d,y:270-d},{x:wx+2+d,y:270-d}],true);
+        const sun=light.sun*(1-.72*cloud),g=this.lightLayer,finish=this.finishes60(state,mode);
+        if(sun>.02)for(const win of roomWindows473()){
+          const beam=windowBeam475(win,light),cx=beam.reduce((v,p)=>v+p.x,0)/4,cy=beam.reduce((v,p)=>v+p.y,0)/4;
+          for(let k=0;k<5;k++){const scale=1-k*.08;g.fillStyle(light.warmColor,.023*sun).fillPoints(beam.map(p=>({x:cx+(p.x-cx)*scale,y:cy+(p.y-cy)*scale})),true);}
         }
-        const finish=this.finishes60(state,mode);if(night>.05&&finish.light!=='off')layer.fillStyle(0xb98656,.055*night).fillRect(x,y,w,h);
-        // Only tint the four glass panes; window frames and curtains stay intact.
-        for(const win of roomWindows473())for(const pane of win.glass){const g=this.floor,{x:wx,y:wy,w:ww,h:hh}=pane;if(night>.05)g.fillStyle(0x263b61,.72*night).fillRect(wx,wy,ww,hh);if(a.weather==='rain'){g.fillStyle(0x7294a8,.25).fillRect(wx,wy,ww,hh);g.lineStyle(1,0xd8e8ec,.52);for(let j=0;j<5;j++){const px=wx+4+j*9,py=wy+2+(j*11+(reduce?0:t*17))%(hh-8);g.lineBetween(px,py,px-1,py+5);}}else if(night>.5){g.fillStyle(0xffe4ae,.55*night).fillCircle(wx+24,wy+8,1.2);}}
-        const f=this.finishes60(state,mode);if(f.light!=='off'&&night>.2){for(const table of (annex60(mode)?state.world.house60?.rooms?.[mode]?.furniture:state.world.interior)||[]){if(table.supper60){const [tx,ty]=furniturePos(table);this.warmPool(tx,ty,85,.45*night);}}}
+        if(night>.02&&finish.light!=='off')layer.fillStyle(0xc09064,.065*night).fillRect(x,y,w,h);
+        const panes=roomWindows473();
+        for(const win of panes)for(const [i,pane] of win.glass.entries()){
+          const {x:wx,y:wy,w:ww,h:hh}=pane,glass=this.floor;
+          if(light.dawn+light.dusk>.02)glass.fillStyle(light.warmColor,.14*(light.dawn+light.dusk)*(1-cloud)).fillRect(wx,wy,ww,hh);
+          if(night>.02)glass.fillStyle(0x263b61,.74*night).fillRect(wx,wy,ww,hh);
+          if(mist>.02)glass.fillStyle(0xc2d4d7,.23*mist).fillRect(wx,wy,ww,hh);
+          if(rain>.02){
+            glass.fillStyle(0x7294a8,.25*rain).fillRect(wx,wy,ww,hh);
+            for(let j=0;j<4;j++){const px=wx+5+j*11,py=wy+2+(j*11+(reduce?0:t*13))%(hh-8);glass.lineStyle(.8,0xd8e8ec,.53*rain).lineBetween(px,py,px-1,py+5);}
+          }
+          if(i<2&&night>.05&&cloud<.98)for(let j=0;j<4;j++){
+            const px=wx+5+(j*13+i*7)%38,py=wy+4+(j*7+i*3)%13;
+            const alpha=.64*night*(1-cloud)*(reduce?1:.82+.18*Math.sin(t*.9+j));
+            glass.fillStyle(0xf7e5bc,alpha).fillCircle(px,py,j===0?1.05:.65);
+          }
+        }
+        if(finish.light!=='off'){
+          const pieces=(annex60(mode)?state.world.house60?.rooms?.[mode]?.furniture:state.world.interior)||[];
+          if(finish.light==='warm'||finish.light==='soft')this.warmPool(600,320,finish.light==='warm'?190:150,finish.light==='warm'?1.25:.65);
+          for(const f of pieces){
+            const pos=furniturePos(f);if(!pos)continue;const [lx,ly]=pos;
+            if(f.supper60&&night>.05)this.warmPool(lx,ly,85,.45*night);
+            if(!['lamp','hearth'].includes(f.item))continue;
+            const power=(f.item==='hearth'?.78:.52)*(finish.light==='warm'?1.35:finish.light==='soft'?.65:1)*(reduce?1:.97+.03*Math.sin(t*2+lx));
+            this.warmPool(lx,ly,60,power);
+            const py=ly*pitch-(f.item==='lamp'?50:30);
+            for(let j=4;j>=1;j--)layer.fillStyle(0xffd8a5,.022*power).fillEllipse(lx,py,j*19,j*13);
+          }
+        }
       }
-      if(indoor60(mode)){const light=this.finishes60(state,mode).light;if(light==='warm'||light==='soft')this.warmPool(600,320,light==='warm'?190:150,light==='warm'?1.25:.65);for(const f of (annex60(mode)?state.world.house60?.rooms?.[mode]?.furniture:state.world.interior)||[]){if(!['lamp','hearth'].includes(f.item)||!interiorSlots[f.slot]||light==='off')continue;const [lx,ly]=furniturePos(f);this.warmPool(lx,ly,48,(f.item==='hearth'?.7:.45)*(light==='warm'?1.35:light==='soft'?.65:1)*(reduce?1:.96+.04*Math.sin(t*2+lx)));}}
       const eco=a.ecology;
       for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
       for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen)this.landmark('eco-wild-'+v.id,v.name,x,y,'observe',{size:25,dx:15,lift:31,badge:true});}
@@ -1048,7 +1139,8 @@ export function createGame(readState, options = {}) {
     }
 
     warmPool(x,y,r,strength){
-      const g=this.lightLayer;for(let j=9;j>=1;j--)g.fillStyle(j>5?0xc79058:0xffd8a3,.016*strength*(10-j)/3).fillEllipse(x,y*pitch,r*j/4,r*j/8);
+      const g=this.lightLayer,p=Math.max(0,Math.min(1.6,strength));
+      for(let j=9;j>=1;j--)g.fillStyle(j>5?0xc79058:0xffd8a3,.014*p*(10-j)/3).fillEllipse(x,y*pitch,r*j/4,r*j/8);
     }
 
     drawLivingWorld(state,mode,t,dt,battle){
