@@ -208,16 +208,16 @@ def home_action(r,p,m,t):
             if tree['planted_at'] is not None:return '纪念树已经种下'
             if slot in tree['contributors']:return '你已准备树苗，等待伙伴'
             tree['contributors'].append(slot)
-            if len(tree['contributors'])==2:
+            if len(tree['contributors'])==required_players(r):
                 tree['planted_at']=t
                 from exploration import record
-                record(w,'home','共同种下纪念树',t)
-                return '共同纪念树已种下 · 离线也会生长'
+                record(w,'home','种下我的纪念树' if solo(r) else '共同种下纪念树',t)
+                return '我的纪念树已种下 · 离线也会生长' if solo(r) else '共同纪念树已种下 · 离线也会生长'
             return '已准备树苗，伙伴下次上线可以一起完成'
         if tree['planted_at'] is None or t>=tree['planted_at']+TREE_SECONDS-60*len(tree['watered_by']):return '纪念树尚未种下或已长成'
         if slot in tree['watered_by']:return '你已为纪念树浇过水'
         tree['watered_by'].append(slot);mark_pose(p,'water',t,1.5)
-        return '为共同纪念树浇水 · 提前60秒成长'
+        return '为纪念树浇水 · 提前60秒成长' if solo(r) else '为共同纪念树浇水 · 提前60秒成长'
     if a in ('flower_plant','flower_clear'):
         i=m.get('bed');flower=m.get('flower')
         if scene(p)!='home' or type(i) is not int or not 0<=i<len(FLOWER_BEDS) or not close(p,FLOWER_BEDS[i],85):return '请靠近有效花园位置'
