@@ -183,6 +183,9 @@ def invite_action(r,p,m,t):
         mode=m.get('mode')
         if mode=='random':mode=random.choice(list(party.NAMES))
         if not isinstance(mode,str) or mode not in party.NAMES:return '未知小游戏'
+        if life.solo(r):
+            if life.busy(r) or not party.start(r,mode,t):return '请先到游乐园广场并结束其他活动'
+            return '个人挑战开始'
         return new_invite(r,p,'party_'+mode,t)
     if k=='town_invite':
         dest=m.get('destination')
@@ -200,11 +203,17 @@ def invite_action(r,p,m,t):
         if difficulty is not None and (not isinstance(difficulty,str) or difficulty not in adventure.DIFFICULTIES or mode!='dungeon'):return '未知难度'
         route=m.get('route')
         if route is not None and (route not in ('standard','random') or not difficulty or mode!='dungeon'):return '未知远征路线'
+        if life.solo(r):
+            role=m.get('role','vanguard')
+            if not isinstance(role,str) or role not in combat.ROLES:return '未知职业'
+            if life.busy(r) or not combat.start(r,mode,t,{str(i):role},difficulty,route):return '请先回到海岸并结束其他活动'
+            return '个人远征开始'
         old=r.get('invite');msg=new_invite(r,p,mode,t)
         if not old and r.get('invite') and difficulty:
             r['invite']['difficulty']=difficulty;r['invite']['route']=route or 'standard'
         return msg
     if k=='combat_leave':
+        if life.solo(r) and r.get('combat'):r['combat']=None;return '已返回个人小岛'
         if r.get('combat') and r['combat']['phase']!='playing':r['combat']=None;return '已返回家园'
         return new_invite(r,p,'leave',t)
     if k=='interaction':
@@ -265,7 +274,7 @@ def resume_combat(r,slot,t):
     if not g:return
     a=g['actors'].get(str(slot))
     if a:a['online']=True;a['hold']=False;a['dx']=a['dy']=0
-    if g.get('pausedAt') and len(r['players'])==2 and g['phase']=='playing':
+    if g.get('pausedAt') and len(r['players'])==life.required_players(r) and g['phase']=='playing':
         delta=t-g.pop('pausedAt');g['last']=t;g['end']+=delta;g['next']+=delta;g['started']+=delta
         for a in g['actors'].values():
             for k in ('attack',*combat.COOLDOWNS,'shield','dashUntil','regenAt'):

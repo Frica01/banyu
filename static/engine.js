@@ -532,8 +532,8 @@ export function createGame(readState, options = {}) {
         for(const [i,gem] of g.gems.entries()){const x=gem.x,y=gem.y*pitch+Math.sin(t*5+i)*4;this.effects.fillStyle(0x74e0e4,.2).fillCircle(x,y,15);this.effects.fillStyle(0x9df4f2,1).fillTriangle(x,y-11,x-8,y,x+8,y).fillTriangle(x-8,y,x+8,y,x,y+11);}
         for(const h of g.hazards){this.ring(h.x,h.y,78,0xff8866,.9,4);this.floor.fillStyle(0xe75a44,.25).fillEllipse(h.x,h.y*pitch,156,156*pitch);this.label('bomb-'+h.at,'爆炸预警',h.x,h.y*pitch-15,'#ffd3a4');}
       }else if(g.mode==='puzzle'){
-        for(const [i,x] of [360,840].entries()){const pressed=state.players.some(p=>Math.hypot(p.x-x,p.y-300)<=45);this.ring(x,300,44,pressed?0x9cf7bd:0xf1ce89,.9,4);this.label('plate-'+i,pressed?'已激活':'踏板 '+(i+1),x,300*pitch+28);}
-        this.sprite('crate','cache32',g.crate.x,g.crate.y,55);this.label('crate',g.open?'共同搬运':'机关锁定',g.crate.x,g.crate.y*pitch-57,'#ffe1ae');this.ring(600,490,42,0xa5e6b3,.9,3);this.label('goal','运送终点',600,490*pitch+26);
+        for(const [i,x] of [360,840].entries()){const pressed=!!g.plates?.includes(i)||state.players.some(p=>Math.hypot(p.x-x,p.y-300)<=45);this.ring(x,300,44,pressed?0x9cf7bd:0xf1ce89,.9,4);this.label('plate-'+i,pressed?'已激活':'踏板 '+(i+1),x,300*pitch+28);}
+        this.sprite('crate','cache32',g.crate.x,g.crate.y,55);this.label('crate',g.open?(g.solo?'搬运宝箱':'共同搬运'):'机关锁定',g.crate.x,g.crate.y*pitch-57,'#ffe1ae');this.ring(600,490,42,0xa5e6b3,.9,3);this.label('goal','运送终点',600,490*pitch+26);
       }
     }
     petAsset58(state,sleep=false){const w=state.world,s=w.exploration?.pet_species||'cat',suffix=sleep?'-sleep':'',key='v58-pet-'+w.collection58?.pet+'-'+s+suffix;return this.textures.exists(key)?key:'v54-pet-'+s+suffix;}

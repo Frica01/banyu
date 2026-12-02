@@ -95,6 +95,7 @@ def enter(g,index,t):
         if kind=='rest':actor['hp']=min(actor['max'],actor['hp']+round(actor['max']*.35)) if actor['hp']>0 else round(actor['max']*.25)
     if kind=='rest':return
     mult=DIFFICULTIES[a['difficulty']][0];count={'fight':4,'elite':5,'boss':3}[kind]
+    if g.get('solo'):count=max(2,count-2);mult*=.75
     for i in range(count):
         boss=kind=='boss' and i==0;hp=round((260 if boss else 55 if kind=='elite' else 38)*mult)
         g['enemies'].append(dict(id=f'room{index}-{i}',x=180+i*125,y=150+(i%2)*35,hp=hp,max=hp,boss=boss,breed='boss' if boss else (('runner','runner','guard') if name=='伏击回廊' else ('caster','guard','caster') if name=='秘法回廊' else ('runner','guard','caster'))[i%3],next=t+1,cast=None))
@@ -103,7 +104,7 @@ def confirm(g,slot,index,t):
     a=g['adventure'];actor=g['actors'][str(slot)]
     if type(index) is not int or index!=a['index'] or index>=len(ROOMS)-1 or not a['gateOpen'] or actor['hp']<=0 or math.hypot(actor['x']-GATE['x'],actor['y']-GATE['y'])>GATE['radius']:return False
     if slot not in a['ready']:a['ready'].append(slot)
-    if len(a['ready'])==2 and all(v['hp']>0 and math.hypot(v['x']-GATE['x'],v['y']-GATE['y'])<=GATE['radius'] for v in g['actors'].values()):enter(g,index+1,t)
+    if len(a['ready'])==len(g['actors']) and all(v['hp']>0 and math.hypot(v['x']-GATE['x'],v['y']-GATE['y'])<=GATE['radius'] for v in g['actors'].values()):enter(g,index+1,t)
     return True
 
 def update(g):
