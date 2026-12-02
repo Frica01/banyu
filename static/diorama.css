@@ -963,3 +963,5 @@ body.hybrid-layout.more-open #moreActions button{width:100%;min-width:0;white-sp
 #storyActions button{min-height:44px;background:#dec58f;color:#294037;border-color:#f0e2ba}
 body.hybrid-layout #storyDialog[open]{width:min(680px,calc(var(--r08-lw,100vw) - 24px))!important}
 @media(min-width:761px){body:not(.hybrid-layout) #storyTracker{top:49px}body:not(.hybrid-layout) #storyTracker:not([hidden])~#homeStatus{top:100px}}
+
+#atlasAuto{background:#ddc38b;color:#293e33;border-color:#f0e1b3;font-weight:700;margin-right:5px;min-height:40px}
