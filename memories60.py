@@ -62,7 +62,7 @@ def view(w,slot,m,t):
         for v in reversed(d['letters']):
             own=v['by']==slot;ready=t>=v['open_at'];item={k:v[k] for k in ('id','by','name','at','open_at','opened')}
             item['ready']=ready
-            if own or (ready and v['opened']):item.update(title=v['title'],text=v['text'])
+            if (own and w.get('mode')!='solo') or (ready and v['opened']):item.update(title=v['title'],text=v['text'])
             entries.append(item)
         result['total']=len(entries);result['items']=entries[page*PAGE:(page+1)*PAGE]
     elif tab=='review':
@@ -121,7 +121,7 @@ def handle(r,p,m,t):
         d['letters'].append({'id':secrets.token_hex(12),'by':slot,'name':p['name'],'at':int(t),'open_at':at,'title':title,'text':body,'opened':False})
     elif a=='open':
         v=next((v for v in d['letters'] if v['id']==m.get('id')),None)
-        if not v or v['by']==slot or t<v['open_at'] or v['opened']:return False,'信件未到开启时间、已打开或不属于你'
+        if not v or (v['by']==slot and w.get('mode')!='solo') or (w.get('mode')=='solo' and v['by']!=slot) or t<v['open_at'] or v['opened']:return False,'信件未到开启时间、已打开或不属于你'
         v['opened']=True
     else:return False,'未知纪念操作'
     d['revision']+=1;return True,{'pin':'已收藏到共同纪念册','unpin':'已移出纪念册，时间轴仍保留','remove':'已删除自己的日常','cover':'已换上新的封面','letter':'已封存，等未来的那一天','open':'打开了来自过去的心意'}[a]
