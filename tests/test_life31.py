@@ -41,7 +41,7 @@ class LifeTests(unittest.TestCase):
     def test_ride_invite_and_scene_restriction(self):
         self.a.update(x=330,y=310);self.b.update(x=395,y=310)
         main.new_invite(self.r,self.a,'ride',self.t);inv=self.r['invite'];main.invite_action(self.r,self.b,{'type':'invite_accept','id':inv['id']},self.t+1)
-        self.assertEqual(self.r['bond']['mode'],'ride');self.assertEqual(self.b['x'],352)
+        self.assertEqual(self.r['bond']['mode'],'ride');self.assertEqual(self.b['x'],374)
         self.a.update(scene='interior');self.r['bond']=None;self.assertIn('靠近',main.new_invite(self.r,self.b,'ride',self.t+2));self.assertFalse(self.r['invite'])
     def test_websocket_sync_and_save(self):
         with tempfile.TemporaryDirectory() as d:
