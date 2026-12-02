@@ -65,9 +65,39 @@ def run(browser):
         page.locator('[data-milestone=first_chapter]').get_by_role('button',name='领取 6金币').click()
         page.locator('[data-milestone=first_chapter][data-claimed=true]').wait_for(state='visible',timeout=10000)
         record('growth-claim');close('#regionDialog')
+        # Actual husbandry time and resource transaction, no clock manipulation.
+        def farm_panel(tab='animals'):
+            if not page.locator('#farmOpen').is_visible():page.locator('#moreToggle').click()
+            page.locator('#farmOpen').click();page.locator('#farmDialog').wait_for(state='visible')
+            page.locator('[data-farm-tab='+tab+']').click()
+        def near_farm(x,y):
+            page.wait_for_function("([x,y])=>{const p=banyuDiagnostics().player;return p.scene==='coastfarm'&&Math.hypot(p.x-x,p.y-y)<=55&&document.querySelector('#tapStop').hidden}",arg=[x,y],timeout=120000)
+        farm_panel()
+        page.locator('#farmContent [data-farm=chicken]').get_by_role('button',name='自动前往').click()
+        near_farm(350,320)
+        farm_panel()
+        chicken=page.locator('#farmContent [data-farm=chicken]')
+        chicken.get_by_role('button',name='投喂').click()
+        wait(page,lambda:state().get('coastfarm',{}).get('animals',{}).get('chicken',{}).get('ready_at',0)>0,'feed not persisted')
+        record('farm-feed')
+        chicken.get_by_role('button',name='收获').wait_for(state='visible',timeout=110000)
+        chicken.get_by_role('button',name='收获').click()
+        wait(page,lambda:state()['coastfarm']['animals']['chicken']['stock']==1,'harvest did not credit inventory')
+        assert state()['prosperity']['skills'][0][1]['count']==1
+        record('farm-harvest')
+        page.locator('[data-farm-tab=trade]').click()
+        page.locator('#farmContent [data-farm=chicken]').get_by_role('button',name='前往交易').click()
+        near_farm(575,405)
+        farm_panel('trade')
+        before=state()['world']['coins']
+        page.locator('#farmContent [data-farm=chicken]').get_by_role('button',name='出售1份').click()
+        wait(page,lambda:state()['coastfarm']['animals']['chicken']['stock']==0 and state()['world']['coins']==before+3,'sale did not deduct stock and credit coins')
+        assert page.locator('#farmContent [data-farm=chicken]').get_by_role('button',name='出售1份').is_disabled()
+        record('farm-sale')
+        close('#farmDialog')
         assert not obs['errors'],obs['errors']
         (OUT/'rebirth-final-journey-report.json').write_text(json.dumps({'environment':'headless Chromium / real HTTP and WebSocket / fresh solo room','timeline':timeline,'firstChapter':state()['story_rebirth']['done'],'secondChapter':state()['region_journey']['chapter']['done'],'firstThreeSeconds':timeline[3]['elapsedSeconds']},ensure_ascii=False,indent=2),encoding='utf-8')
-        print('PASS both chapters, first three goals < 600s, milestone claim',flush=True)
+        print('PASS both chapters, first three goals < 600s, milestone claim, actual feed / harvest / sale',flush=True)
     finally:page.close()
 
 if __name__=='__main__':
