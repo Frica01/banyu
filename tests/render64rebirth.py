@@ -166,6 +166,15 @@ with sync_playwright() as p:
   assert stats['fps']>0 and stats['p95Ms']>0 and stats['updateMs']>=0 and stats['target']==60 and stats['limit']==0
   assert page.evaluate("game.loop.fpsLimit===0")
   (out/f'performance-r05-{label}.json').write_text(json.dumps(stats,indent=2),encoding='utf-8')
+  # Separate steady-state observation from screenshot/action latency.
+  # This still uses headless Chromium with SwiftShader and reduced motion, not hardware FPS.
+  page.wait_for_timeout(500)
+  page.evaluate("rc().perfR05.reset()")
+  page.wait_for_timeout(5000)
+  steady=page.evaluate("({...rc().performanceR05(),renderer:game.renderer.type===Phaser.WEBGL?'WebGL':'Canvas',reducedMotion:rc().reducedMotion})")
+  assert steady['samples']>0 and steady['fps']>0
+  steady.update({'windowMs':5000,'environment':'headless Chromium / SwiftShader requested','fixture':True})
+  (out/f'performance-steady-r06-{label}.json').write_text(json.dumps(steady,indent=2),encoding='utf-8')
   # Render the four light/weather moods without changing the world clock implementation.
   for hour,phase,weather in [(6.5,'dawn','clear'),(18.5,'dusk','clear'),(22,'night','clear'),(12,'day','rain')]:
    page.evaluate("([hour,phase,weather])=>{Object.assign(state.atmosphere,{hour,phase,weather});renderStatus()}",[hour,phase,weather]);page.wait_for_timeout(120)
