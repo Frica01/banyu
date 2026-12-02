@@ -65,6 +65,20 @@ const appearanceRGB60=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 const appearanceSleeve60=p=>p?.appearance60?.active&&appearanceValid60(p.appearance60.config)?parseInt(appearanceColors60.topColor[p.appearance60.config.topColor].slice(1),16):null;
 const appearanceFrame60=112,appearanceAtlas60=896;
 
+// Beta 4.6: cosmetic proportions, preserve the original foot anchor and frame names.
+export function portraitRow66(y,seated=false){
+  const split=seated?.68:.54,target=seated?.63:.48,top=seated?.075:.105;
+  const v=y<=split?top+(target-top)*y/split:target+(1-target)*(y-split)/(1-split);
+  const u=Math.max(0,Math.min(1,(y-split+.09)/.18));
+  return [v,.82+.12*u*u*(3-2*u)];
+}
+export function materialPixel66(r,g,b,x,y){
+  const l=.299*r+.587*g+.114*b,wood=r>g*1.09&&g>b*1.06&&l>42;
+  const hash=((Math.imul(x+17,374761393)^Math.imul(y+31,668265263))>>>0)%19/18-.5;
+  const grain=wood?Math.sin(y*.39+Math.sin(x*.039)*1.7)*3.2+hash*2:((x%3===0?1:-.5)+(y%3===0?1:-.5))*1.6+hash*2;
+  const mix=wood?.13:.19;
+  return [r,g,b].map((c,i)=>Math.max(0,Math.min(255,Math.round(c*(1-mix)+l*mix+grain+(i===0?1:i===2?-1:0)))));
+}
 const furniture = ['flowers', 'bench', 'lamp'];
 // Scenic background textures are not needed on the coast or in the house.
 const remoteLand64=new Set(['rc2-town','rc2-forest','rc2-mountain','cave41','sea32','island33-fern','island33-amber','island33-moon'].map(coastalArt));
@@ -145,6 +159,40 @@ export function createGame(readState, options = {}) {
       // normally active (two travelers and two portraits on the wall).
       if(cache.size>8){const used=new Set([...this.entities.values()].filter(s=>s.visible).map(s=>s.texture.key));for(const k of cache.keys()){if(cache.size<=8)break;if(k!==key&&!used.has(k)){this.textures.remove(k);cache.delete(k);}}}
       return key;
+    }
+
+    studioCache66(kind,key,build,limit){
+      this.studio66??=new Map();const cache=this.studio66.get(kind)||new Map();this.studio66.set(kind,cache);
+      if(this.textures.exists(key)){cache.delete(key);cache.set(key,true);return this.textures.get(key);}
+      if(cache.size>=limit){const used=new Set([...this.entities.values()].map(s=>s.texture.key));for(const old of cache.keys()){if(!used.has(old)){this.textures.remove(old);cache.delete(old);break;}}}
+      if(cache.size>=limit)return null;
+      const tex=build();if(tex)cache.set(key,true);return tex;
+    }
+    portrait66(asset,frame,seated){
+      const source=this.textures.get(asset)?.get(frame);if(!source?.source?.image||source.cutWidth!==source.cutHeight||!source.cutWidth)return null;
+      const size=source.cutWidth,key='portrait66-'+asset+'-'+source.name+'-'+Number(seated);
+      const tex=this.studioCache66('portrait',key,()=>{
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=size;const ctx=canvas.getContext('2d');
+        // Sample one complete destination row at a time; integer row boundaries avoid alpha seams.
+        const split=seated?.68:.54,target=seated?.63:.48,top=seated?.075:.105;
+        for(let y=Math.ceil(top*size);y<size;y++){
+          const v=(y+.5)/size,sy=v<=target?split*(v-top)/(target-top):split+(1-split)*(v-target)/(1-target);
+          const [,w]=portraitRow66(sy,seated);
+          ctx.drawImage(source.source.image,source.cutX,source.cutY+Math.max(0,Math.min(size-1,sy*size-.5)),size,1,(1-w)*size/2,y,size*w,1);
+        }
+        const t=this.textures.addCanvas(key,canvas);if(t&&source.name!=='__BASE')t.add(source.name,0,0,0,size,size);t?.refresh();return t;
+      },72);
+      return tex?{asset:key,frame:source.name==='__BASE'?undefined:source.name}:null;
+    }
+    furniture66(asset){
+      const source=this.textures.get(asset)?.get();if(!source?.source?.image||!source.cutWidth||!source.cutHeight)return asset;
+      const key='material66-'+asset,tex=this.studioCache66('material',key,()=>{
+        const canvas=document.createElement('canvas'),w=canvas.width=source.cutWidth,h=canvas.height=source.cutHeight;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(source.source.image,source.cutX,source.cutY,w,h,0,0,w,h);
+        const im=ctx.getImageData(0,0,w,h),d=im.data;
+        for(let i=0;i<d.length;i+=4){if(d[i+3]<30)continue;const px=i/4,[r,g,b]=materialPixel66(d[i],d[i+1],d[i+2],px%w,Math.floor(px/w));d[i]=r;d[i+1]=g;d[i+2]=b;}
+        ctx.putImageData(im,0,0);return this.textures.addCanvas(key,canvas);
+      },32);return tex?key:asset;
     }
 
     sprite(id, asset, x, y, height, pose = {}) {
@@ -428,7 +476,7 @@ export function createGame(readState, options = {}) {
       const v=this.motion.get('traveler-'+me.id)||me;
       for(const [key,sprite] of this.entities){
         if(!sprite.visible||!(/^(cottage|lodge|grove(?:-.*)?|region-obs-\d+|forge|market|inn|interior-\d+)$/.test(key)))continue;
-        if(sprite.texture.key==='rc1-rug')continue;
+        if(/(?:^|-)rug(?:-side)?$/.test(sprite.texture.key))continue;
         const b=sprite.getBounds(),feet=v.y*pitch;
         const overlap=v.y<sprite.depth&&v.x>b.left-12&&v.x<b.right+12&&feet>b.top+8&&feet-46<b.bottom;
         const target=overlap?.36:1,prev=this.occlusion.get(key)??1;
@@ -442,7 +490,7 @@ export function createGame(readState, options = {}) {
       // Smooth blend, shared phase and weather come from server time.
       
       const hour=a.hour, night=hour<5||hour>=20?1:hour<8?(8-hour)/3:hour>=17?(hour-17)/3:0;
-      const shade=indoor?.04:(mode==='yard60'?.37:.42)*night;
+      const shade=indoor60(mode)?.055+.15*night:indoor?.04:(mode==='yard60'?.37:.42)*night;
       this.ambientShade+=(shade-this.ambientShade)*(1-Math.exp(-dt*1.8));
       const view=this.cameras.main.worldView, x=view.x-30,y=view.y-30,w=view.width+60,h=view.height+60;
       layer.fillStyle(0x162a51,this.ambientShade).fillRect(x,y,w,h);
@@ -467,6 +515,12 @@ export function createGame(readState, options = {}) {
         if(['forest','mountain','home','town'].includes(mode))for(let i=0;i<12;i++){const px=220+(i*173+t*13)%760,py=140+(i*91+t*7)%230;layer.fillStyle(0xf2e7b1,.45).fillEllipse(px,py,3,2);}
       }
       if(indoor60(mode)){
+        // Restrained window light: soft layered quadrilaterals, entirely within the floor.
+        const sun=(1-night)*(a.weather==='clear'?1:.35),g=this.lightLayer;
+        if(sun>.05)for(const wx of [377,777])for(let k=0;k<4;k++){
+          const d=k*4;g.fillStyle(0xffe5b3,.026*sun).fillPoints([{x:wx-22+d,y:141},{x:wx+35-d,y:141},{x:wx+112-d,y:268-d},{x:wx+23+d,y:268-d}],true);
+        }
+        const finish=this.finishes60(state,mode);if(night>.05&&finish.light!=='off')layer.fillStyle(0xb98656,.055*night).fillRect(x,y,w,h);
         // Only tint the four glass panes; window frames and curtains stay intact.
         for(const wx of [361,403,761,803]){const g=this.floor,wy=88,ww=36,hh=36;if(night>.05)g.fillStyle(0x263b61,.72*night).fillRect(wx,wy,ww,hh);if(a.weather==='rain'){g.fillStyle(0x7294a8,.27).fillRect(wx,wy,ww,hh);g.lineStyle(1,0xd8e8ec,.65);for(let j=0;j<5;j++){const px=wx+4+j*7,py=wy+3+(j*11+(reduce?0:t*17))%25;g.lineBetween(px,py,px-2,py+6);}}else if(night>.5){g.fillStyle(0xffe4ae,.65*night).fillCircle(wx+24,wy+8,1.6);}}
         const f=this.finishes60(state,mode);if(f.light!=='off'&&night>.2){for(const table of (annex60(mode)?state.world.house60?.rooms?.[mode]?.furniture:state.world.interior)||[]){if(table.supper60){const [tx,ty]=furniturePos(table);this.warmPool(tx,ty,85,.45*night);}}}
@@ -570,7 +624,7 @@ export function createGame(readState, options = {}) {
     }
 
     warmPool(x,y,r,strength){
-      const g=this.lightLayer;for(let j=9;j>=1;j--)g.fillStyle(j>5?0xf6bf79:0xffd18d,.018*strength*(10-j)/3).fillEllipse(x,y*pitch,r*j/4,r*j/8);
+      const g=this.lightLayer;for(let j=9;j>=1;j--)g.fillStyle(j>5?0xc79058:0xffd8a3,.016*strength*(10-j)/3).fillEllipse(x,y*pitch,r*j/4,r*j/8);
     }
 
     drawLivingWorld(state,mode,t,dt,battle){
@@ -659,13 +713,13 @@ export function createGame(readState, options = {}) {
       const side=f.rotation===90,styled='v60-'+style+'-'+f.item+(side?'-side':''),variant='v58-'+style+'-'+f.item,base='rc1-'+f.item;
       const key=this.textures.exists(styled)?styled:this.textures.exists(variant)?variant:this.textures.exists(base)?base:'life-'+f.item;
       const wide=['sofa','doublebed','sideboard'].includes(f.item),rug=f.item==='rug';
-      if(!rug)this.shadow(x,y,70);
+      if(!rug){const g=this.floor,py=y*pitch;for(let i=3;i>=1;i--)g.fillStyle(0x372e25,.065).fillEllipse(x,py-2, (wide?104:67)*(1+i*.08),10+i*5);}
       let height=rug?60:wide?100:85,width=rug?100:wide?108:82;
       if(key.startsWith('v60-')){ // New directional props must keep their native aspect ratio.
         width=({rug:side?86:100,bed:side?105:80,doublebed:side?125:110,sofa:108,table:95,nightstand:58,dresser:77,sideboard:108,plant:82,lamp:82,hearth:82,bookshelf:82})[f.item]||82;
         const frame=this.textures.getFrame(key);height=width*frame.height/frame.width;
       }
-      this.sprite('interior-'+f.slot,key,x,y,height,{width,depth:rug?-800:y});
+      this.sprite('interior-'+f.slot,this.furniture66(key),x,y,height,{width,depth:rug?-800:y});
       if(f.item==='table'){const served=f.supper60,active=state.players?.find(p=>p.scene===mode&&p.lifePose?.kind==='eat'&&p.lifePose?.slot===f.slot&&p.lifePose?.recipe&&p.lifePose.until>state.now);const meal=served||(active?{recipe:active.lifePose.recipe,eaten:[]}:null);if(meal){const asset='v60a6-'+meal.recipe;if(this.textures.exists(asset)){this.sprite('supper60-'+f.slot,asset,x,y,40,{width:53,depth:y+1,lift:29});this.label('supper60-'+f.slot,served?(meal.eaten.length?'留给伙伴的一份':'两人份料理'):'享用料理中',x,y*pitch-78,'#ffe6bf',11);if(!this.reducedMotion&&meal.recipe!=='herb_salad'){const g=this.effects;for(let j=0;j<3;j++){const f=(this.time.now/1500+j/3)%1;g.lineStyle(1.5,0xfff3da,.45*(1-f)).lineBetween(x-9+j*9+Math.sin(f*6)*3,y*pitch-58-f*12,x-7+j*9,y*pitch-65-f*12);}}}}}
 
     }
@@ -686,7 +740,7 @@ export function createGame(readState, options = {}) {
       if(state.homecoming?.gift){this.sprite('v56-surprise','v56-envelope',650,505,32,{width:46,depth:506});this.label('v56-surprise','给你的心意',650,505*pitch-44,'#f8e6be',11);}
       const bouquet=w.garden55?.display;if(bouquet&&this.textures.exists('v55-vase-'+bouquet)){const table=(w.interior||[]).find(v=>v.item==='table');const [x,y]=table?furniturePos(table):[805,240];this.sprite('v55-bouquet','v55-vase-'+bouquet,x,y,35,{width:34,depth:y+2,lift:table?35:30});}
       const shelf=(w.interior||[]).find(v=>v.item==='bookshelf');const exhibit=w.home44?.display;if(shelf&&exhibit){const [x,y]=furniturePos(shelf);this.sprite('home44-exhibit',exhibit==='cave'?'crystal':exhibit==='fish'?'pond':'boat32',x,y,25,{width:30,depth:y+1,lift:45});this.label('home44-exhibit',({island:'远航纪念',fish:'海钓纪念',cave:'萤石纪念'})[exhibit],x,y*pitch-90,'#ffe1a4',11);}
-      const owner=state.players.find(p=>p.id===w.exploration?.pet_follow);if(!state.atmosphere&&(!owner||owner.scene==='sea'))this.sprite('cat','v54-pet-'+(w.exploration?.pet_species||'cat'),480,475,42,{width:48});this.label('cat',owner?'宠物休息点':w.life?.pet_name||'小橘',480,475*pitch-40,'#ffe0ab',12);
+      const owner=state.players.find(p=>p.id===w.exploration?.pet_follow);if(!state.atmosphere&&(!owner||owner.scene==='sea'))this.sprite('cat','v54-pet-'+(w.exploration?.pet_species||'cat'),480,475,42,{width:48});if(!this.quiet64)this.label('cat',owner?'宠物休息点':w.life?.pet_name||'小橘',480,475*pitch-40,'#ffe0ab',12);
       if(!state.navigation){this.landmark('exit','回到海岸',600,505,'home',{size:52,sign:true});}
       this.landmark('kitchen','厨房',805,240,'kitchen',{size:65,sign:true});this.sprite('pet-nest','v54-nest-'+(w.exploration?.pet54?.nest||'mint'),480,475,29,{width:67,depth:474});this.landmark('pet','宠物小窝',480,475,'seat',{size:28,dx:38,badge:true});
     }
@@ -907,8 +961,9 @@ export function createGame(readState, options = {}) {
       const customFrame=walkingArt?frame:pairArt?43+frame:24+frame;
       const asset=custom||(walkingArt?walkSheet(costume):pairArt?'v51-pair-'+outfit:directionSheet(costume)),sourceFrame=custom?customFrame:frame;
       const closed=!battle&&!moving&&!paired&&!living&&!activePose&&!actor.aboard&&gestureFrame==null&&blink63(t,actor.id,reduce)?this.closedEyes63(asset,sourceFrame,v.direction):null;
-      this.sprite(key, closed||asset, v.x, v.y, artHeight, {
-        frame:closed?undefined:sourceFrame, width:artWidth,
+      const portrait=!battle&&!actor.aboard&&!paired&&!actor.scenic&&(!living||seated)&&gestureFrame==null?this.portrait66(closed||asset,closed?undefined:sourceFrame,seated):null;
+      this.sprite(key, portrait?.asset||closed||asset, v.x, v.y, artHeight, {
+        frame:portrait?portrait.frame:closed?undefined:sourceFrame, width:artWidth,
         flip: walkingArt?v.direction==='side'&&v.flip:pairArt?(actor.scenic||seated?false:social.mode==='hand'?handFacing:v.flip):gestureFrame===16||gestureFrame===18||v.direction==='side'?v.flip:false, lift: idleLift - footY + seatLift + (paired&&social.mode==='dance'&&!reduce?Math.abs(dance)*3:0),
         x: footX + attack * (v.flip ? -1 : 1) * (actor.role==='vanguard'?32:8) + (facePartner?(v.flip?-1:1)*(-gesture*3+dance*2):0), angle: (v.flip ? -1 : 1) * (dash ? 14 : attack * (actor.role==='vanguard'?23:7))+(facePartner?(v.flip?-1:1)*(gesture*3+dance*4):0),
         stretch: casting ? 1.09 : dash ? .87 : !alive ? .7 : (!battle&&!moving&&!paired&&!actor.aboard&&!activePose&&(!living||seated)?idleBreath63(t,actor.id,reduce):1), alpha: alive ? 1 : .48,
