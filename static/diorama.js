@@ -1,4 +1,4 @@
-import {createGame} from './engine.js?v=60.8-studio6';
+import {createGame} from './engine.js?v=60.8-rebirth7';
 import {setupRenderModes, baseRendererPreference} from './renderer40.js?v=52.0';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear} from './world25.js?v=60.8-bike1';
 
@@ -783,7 +783,7 @@ function renderWardrobeCustom60(){
  if(!controls.children.length){for(const [key,[name,values]] of Object.entries(wardrobeLabels60)){const label=document.createElement('label');label.textContent=name;const select=document.createElement('select');select.dataset.appearance=key;select.setAttribute('aria-label',name);for(const [v,n] of Object.entries(values))select.add(new Option(n,v));select.onchange=()=>{wardrobeDraft60[key]=select.value;renderWardrobeCustom60();};label.append(select);controls.append(label);}}
  for(const select of all('[data-appearance]')){select.value=wardrobeDraft60[select.dataset.appearance];select.disabled=select.dataset.appearance==='bottomColor'&&wardrobeDraft60.bottom==='dress';}
  for(const b of all('[data-wardrobe-pose]'))b.setAttribute('aria-pressed',String(+b.dataset.wardrobePose===wardrobePose60));
- const sig=JSON.stringify([wardrobeDraft60,wardrobePose60]);if(sig!==wardrobePreviewSig60){const img=wardrobeScene60()?.appearanceCanvas(wardrobeDraft60,wardrobePose60);if(img){const preview=$('#wardrobePreview60'),ctx=preview.getContext('2d');ctx.clearRect(0,0,preview.width,preview.height);ctx.drawImage(img,0,0,preview.width,preview.height);wardrobePreviewSig60=sig;}}
+ const sig=JSON.stringify([wardrobeDraft60,wardrobePose60]);if(sig!==wardrobePreviewSig60){const img=wardrobeScene60()?.wardrobe67(wardrobeDraft60,wardrobePose60);if(img){const preview=$('#wardrobePreview60'),ctx=preview.getContext('2d');ctx.clearRect(0,0,preview.width,preview.height);ctx.drawImage(img,0,0,preview.width,preview.height);wardrobePreviewSig60=sig;}}
  if(!connected)wardrobeWaiting60=false;const stale=wardrobeRevision60!==p?.revision, busy=wardrobeBusy60();$('#wardrobeApply60').disabled=busy||stale||wardrobeWaiting60;$('#wardrobeReset60').disabled=!p||wardrobeWaiting60;
  $('#wardrobeStatus').textContent=wardrobeWaiting60?'正在同步搭配…':stale?'衣橱已变化，点击恢复当前再编辑':busy?'结束当前互动后即可保存':p?.active?'当前为自由搭配 · 试穿仅自己可见':'当前为经典造型 · 保存后才会换装';
 }
