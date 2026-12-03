@@ -47,7 +47,21 @@ def run(browser):
         start=time.monotonic();record('first-view')
         if page.locator('#storyTrackAction').inner_text()=='前往':page.locator('#storyTrackAction').click()
         claim(1,1)
-        approach('抛竿');tracker('收竿！',15);page.locator('#storyTrackAction').click()
+        # The visible bite label is based on an extrapolated client clock.
+        # Require a fresh authoritative cast and a server-confirmed bite before
+        # the native click; do not advance the chapter without actual inventory.
+        def fish_count():return state().get('world',{}).get('life',{}).get('fish',0)
+        def fish_actor():return next((p for p in state().get('players',[]) if p['id']==obs['slot']),{})
+        before=fish_count()
+        approach('抛竿')
+        wait(page,lambda:fish_actor().get('fishUntil',0)>0,'cast not acknowledged by server',seconds=8)
+        bite=fish_actor()['fishUntil']
+        wait(page,lambda:state().get('now',0)>=bite,'server bite not observed',seconds=10)
+        tracker('收竿！',3)
+        assert state()['now']<bite+2.5,('bite expired before click',state()['now'],bite)
+        print('FISH HOOK',json.dumps({'serverNow':state()['now'],'bite':bite,'actor':{k:fish_actor().get(k) for k in ('x','y','scene','fishUntil')},'before':before},ensure_ascii=False),flush=True)
+        page.locator('#storyTrackAction').click(timeout=1800)
+        wait(page,lambda:fish_count()==before+1,'hook did not credit actual fish',seconds=8)
         claim(1,2)
         talk(False);claim(1,3)
         assert time.monotonic()-start<600,'automated first three goals exceeded ten minutes'
@@ -98,6 +112,15 @@ def run(browser):
         assert not obs['errors'],obs['errors']
         (OUT/'rebirth-final-journey-report.json').write_text(json.dumps({'environment':'headless Chromium / real HTTP and WebSocket / fresh solo room','timeline':timeline,'firstChapter':state()['story_rebirth']['done'],'secondChapter':state()['region_journey']['chapter']['done'],'firstThreeSeconds':timeline[3]['elapsedSeconds']},ensure_ascii=False,indent=2),encoding='utf-8')
         print('PASS both chapters, first three goals < 600s, milestone claim, actual feed / harvest / sale',flush=True)
+    except Exception:
+        try:
+            page.screenshot(path=str(OUT/'rebirth-final-journey-failure.png'))
+            actor=next((p for p in state().get('players',[]) if p['id']==obs['slot']),{})
+            evidence={'timeline':timeline,'serverNow':state().get('now'),'actor':{k:actor.get(k) for k in ('x','y','scene','fishUntil')},'story':state().get('story_rebirth'),'fish':state().get('world',{}).get('life',{}).get('fish'),'tracker':page.locator('#storyTrackAction').inner_text(timeout=1000),'pageErrors':obs['errors']}
+            (OUT/'rebirth-final-journey-failure.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),encoding='utf-8')
+            print('JOURNEY FAILURE',json.dumps(evidence,ensure_ascii=False),flush=True)
+        except Exception as diagnostic_error:print('failure diagnostics unavailable',repr(diagnostic_error),flush=True)
+        raise
     finally:page.close()
 
 if __name__=='__main__':
