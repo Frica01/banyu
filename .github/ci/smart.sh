@@ -29,6 +29,23 @@ case "${1:-}" in
     browser_deps
     python tests/immersive_live.py
     ;;
+  apk)
+    browser_deps
+    python -m unittest discover -s tests -p 'test_android_download.py'
+    node --check static/apk-download.js
+    trap 'docker compose logs --tail 80; docker compose down' EXIT
+    docker compose config --quiet && docker compose build
+    docker compose up -d --wait
+    curl --fail http://127.0.0.1:8000/healthz
+    tmp=$(mktemp -d)
+    for f in BANYU.apk BANYU-SHA256.txt android-update.json; do
+      curl --fail --silent --show-error "http://127.0.0.1:8000/downloads/$f" -o "$tmp/$f"
+    done
+    (cd "$tmp" && sha256sum -c BANYU-SHA256.txt)
+    cmp downloads/BANYU.apk "$tmp/BANYU.apk"
+    cmp downloads/android-update.json "$tmp/android-update.json"
+    python tests/apk_download_live.py
+    ;;
   docker)
     python -m pip install -r requirements-dev.txt
     python -m unittest discover -s tests -p 'test_deploy_rc9.py'
