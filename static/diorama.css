@@ -329,7 +329,7 @@ body.touch-layout #rotateHint:not([hidden]){display:block;position:absolute;left
 body.hybrid-layout #joystick{display:block!important;width:96px;height:96px;background:#25474e70;border:1px solid #cbe1d477;box-shadow:inset 0 0 0 8px #d7eed50a;flex:none}
 body.hybrid-layout #controls{left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));gap:10px}
 body.hybrid-layout #keyboardHint,body.hybrid-layout #controls kbd{display:none}
-body.hybrid-layout #tapStop{position:absolute;left:106px;bottom:0}
+
 body.hybrid-layout #menu{display:block;min-height:36px}body.hybrid-layout #menuBody{display:none;max-height:calc(100dvh - 135px);overflow:auto;width:190px}body.hybrid-layout .expeditions.open #menuBody{display:block}
 body.hybrid-layout .expeditions{top:55px;left:max(12px,env(safe-area-inset-left));width:auto;z-index:4}
 body.hybrid-layout #ambientStatus{top:53px;font-size:11px}body.hybrid-layout #messageStack{top:88px;width:min(340px,45vw)}
@@ -699,7 +699,7 @@ body.hybrid-layout.battle-mobile{--skill-mobile:clamp(48px,calc(var(--r08-lh,100
 body.hybrid-layout.battle-mobile #controls{--pad-mobile:clamp(120px,calc(var(--r08-lh,100dvh) * .43),166px);--skill-mobile:clamp(48px,calc(var(--r08-lh,100dvh) * .17),66px)}
 body.hybrid-layout #joystick{width:var(--pad-mobile);height:var(--pad-mobile);background:radial-gradient(circle,#264e51b0 0 35%,#243f48a8 36% 69%,#1b313ac9 70%);border:2px solid #c8e0d0a6;box-shadow:inset 0 0 0 6px #d7eed014,0 3px 12px #132a3388;flex-shrink:0}
 body.hybrid-layout #stick{width:42%;height:42%;left:29%;top:29%;background:#c0dacf;border:2px solid #f1f9dfb0}
-body.hybrid-layout #tapStop{left:calc(var(--pad-mobile) + 8px)}
+
 body.hybrid-layout.battle-mobile #controls .skills{max-width:min(calc(var(--skill-mobile) * 3 + 12px),44%);gap:5px;align-items:flex-end}
 body.hybrid-layout.battle-mobile .skills [data-act]{width:var(--skill-mobile);min-width:var(--skill-mobile);min-height:var(--skill-mobile);padding:3px}
 body.hybrid-layout.battle-mobile .skills [data-act="attack"]{border:2px solid #f6d6a2;background:linear-gradient(150deg,#a08048,#534b35);box-shadow:0 0 9px #e9c88744}
@@ -816,7 +816,7 @@ body.hybrid-layout dialog.panel button:not([hidden]){min-height:36px}
 body.hybrid-layout:not(.battle-mobile) #joystick{display:none!important}
 body.hybrid-layout:not(.battle-mobile) #controls{min-height:44px;pointer-events:none;align-items:flex-end}
 body.hybrid-layout:not(.battle-mobile) #zoomControlsR08{left:0;bottom:0;transform:none}
-body.hybrid-layout:not(.battle-mobile) #tapStop{left:50%;bottom:0;transform:translateX(-50%)}
+
 body.hybrid-layout:not(.battle-mobile) #interact:disabled{display:none!important}
 body.hybrid-layout:not(.battle-mobile) #controls .skills{margin-left:auto;max-width:46%}
 body.hybrid-layout:not(.battle-mobile) #ambientStatus{left:auto;right:max(10px,env(safe-area-inset-right));transform:none;gap:4px;padding:2px 5px}
@@ -1031,3 +1031,23 @@ body.hybrid-layout:not(.battle-mobile) :is(#homeStatus,#interiorStatus,#townStat
 @media(min-width:761px){body.newcomer-rf:not(.hybrid-layout) #expeditions #menu{display:block;min-height:40px}body.newcomer-rf:not(.hybrid-layout) #expeditions:not(.open) #menuBody{display:none}body.newcomer-rf:not(.hybrid-layout) #expeditions.open #menuBody{display:block}body:not(.hybrid-layout) #storyTracker:not([hidden])~#homeStatus{top:119px}}
 #regionDialog>.fixed-journey-tabs,#farmDialog>.fixed-journey-tabs{flex:0 0 auto;margin:0;padding:6px 10px;border-bottom:1px solid #a9bca24a;background:#243e35;gap:5px}#regionDialog>.fixed-journey-tabs button,#farmDialog>.fixed-journey-tabs button{min-height:40px;padding-inline:5px;min-width:0;white-space:nowrap}
 #regionDialog .region-card,#farmDialog .farm-card{background:#a8bc9b0b;border-color:#a8ba9a4d}#regionDialog .region-card strong{font-size:14px;letter-spacing:.02em}#regionDialog .region-card p{font-size:12px}#storyOpen,#storyTrackAction,#storyActions button{background:#d8bf89!important;color:#263b32!important;box-shadow:none}
+
+/* Maintenance: keep the walking control in the right-hand action lane, never on top of the route HUD. */
+#controls .skills #tapStop{position:static;transform:none;min-width:88px;min-height:42px;white-space:nowrap}
+body.hybrid-layout:not(.battle-mobile) #controls .skills:has(#tapStop:not([hidden])){width:176px;max-width:176px;gap:4px}
+body.hybrid-layout:not(.battle-mobile) #controls .skills #tapStop{flex:0 0 100%;min-height:42px}
+/* Keep the navigation action row stable even when the distance changes or the route is paused. */
+body.navigation-active-r03 #navigationStrip:not([hidden]){box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4px;width:min(420px,calc(100% - 250px));max-width:none}
+body.navigation-active-r03 #navLocation{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.navigation-active-r03 #navDirection{grid-column:1/-1;line-height:1.4;block-size:2.8em;overflow:auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;pointer-events:auto;scrollbar-width:thin}
+body.navigation-active-r03 :is(#navWalk,#navCancel){box-sizing:border-box;width:100%;max-width:96px;min-width:0;min-height:34px;margin:3px 0 0;padding:4px 2px;white-space:nowrap}
+body.navigation-active-r03 #navWalk{grid-column:1;justify-self:end}
+body.navigation-active-r03 #navCancel{grid-column:2;justify-self:start}
+body.hybrid-layout.navigation-active-r03:not(.battle-mobile) #navigationStrip:not([hidden]){width:min(43%,max(140px,calc(100% - 400px)));max-width:none}
+body.hybrid-layout.navigation-active-r03 #navDirection{block-size:4.2em}
+body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) :is(#homeStatus,#interiorStatus,#townStatus,#parkStatus,#regionStatus,#annex60Status,#yard60Status,#farmStatus){box-sizing:border-box;max-height:max(0px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 187px));overflow-y:auto}
+body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) #moreActions{max-height:max(44px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 118px))}
+body:has(dialog[open]) #tapStop{visibility:hidden;pointer-events:none}
+
+/* Actual desktop navigation capture showed the existing central zoom control overlapping the route strip. */
+body.navigation-active-r03:not(.hybrid-layout) #zoomControlsR08{left:0;transform:none}
