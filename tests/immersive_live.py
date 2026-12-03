@@ -76,9 +76,15 @@ def solo(browser,label,w,h,deny,native=False):
         else:assert p.evaluate("document.documentElement.classList.contains('wechat-android')")
         # Actual local APK download (no simulated server response); verify against its published manifest.
         apk=p.locator('#androidDownload')
-        if native:assert not apk.is_visible()
+        fallback=p.locator('#androidDownloadFallback');hint=p.locator('#androidDownloadHint')
+        if native:assert not apk.is_visible() and not fallback.is_visible() and not hint.is_visible()
         else:
             assert apk.is_visible() and apk.get_attribute('href')=='/downloads/BANYU.apk'
+            assert fallback.is_visible() and fallback.get_attribute('href')=='https://github.com/Frica01/banyu/raw/refs/heads/main/downloads/BANYU.apk'
+            assert fallback.get_attribute('target')=='_blank' and 'noopener' in fallback.get_attribute('rel').split()
+            assert hint.is_visible() and '在浏览器打开' in hint.inner_text()
+            p.wait_for_function("""()=>{const e=document.querySelector('#androidDownloadFallback'),r=e.getBoundingClientRect(),a=document.querySelector('#androidDownload').getBoundingClientRect(),j=document.querySelector('#join').getBoundingClientRect();const separate=b=>r.right<=b.left||b.right<=r.left||r.bottom<=b.top||b.bottom<=r.top;return r.width>=44&&r.height>=44&&r.x>=-1&&r.y>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&separate(a)&&separate(j)}""",timeout=15000)
+            print('PASS manual fallback target and WeChat guidance (UA proxy, not public download)',label,flush=True)
             p.wait_for_function("""()=>{const e=document.querySelector('#androidDownload'),r=e.getBoundingClientRect(),j=document.querySelector('#join').getBoundingClientRect();return r.width>=44&&r.height>=44&&r.x>=-1&&r.y>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&(r.right<=j.left||j.right<=r.left||r.bottom<=j.top||j.bottom<=r.top)}""",timeout=15000)
             snap(p,label+'-apk-login')
             with p.expect_download(timeout=15000) as d:apk.click()
