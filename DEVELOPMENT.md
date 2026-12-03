@@ -1003,3 +1003,8 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 基线 main 3d6cf7820bfd04de7856eb007cffd5532de449d3，PR #34 已合并；main SMART 47155087803 实际仅 FAST 成功、复用前序证据，不冒充独立 FULL。读取 PR #34 CI 47148817059 最新作业日志：402 Python 测试通过；两手机视口真实 Chromium 下载正式包、SHA256、登录状态与命中成功；Docker 实际 GET 200、sha256sum 与 cmp 通过。重新读取 main 的实际 APK 二进制，计算 1680143 bytes、SHA256 627dd1aa62509d7a27646198b6e0b8d71b570e48334aa5cfa0bc25febd8889e9，与清单一致，ZIP 文件头正常。
 - 已确认首页只有同源下载按钮，服务端仅在本地三件套缺失时跳转；用户没有主动备用入口，微信内也没有下载失败操作提示。仅在原按钮旁增加固定 GitHub 正式包备用链接（新标签页、noopener noreferrer），安卓微信 UA 显示系统浏览器操作提示，原生 APK 隐藏两入口和提示。保留原同源直下、服务端白名单、签名、版本、存档、Docker 及所有发布门禁；仅 CSS 缓存键 apkdownload2 更新，不重新构建正式包、不自动部署。无 UA 特权、无微信私有桥、无后台下载或自动外跳。
 - 扩展原 immersive 实际浏览器专项：两手机视口验证备用地址/安全属性、提示、真实命中区且不与原下载/登岛重叠，native UA 隐藏；保留实际本地下载及哈希检查。新增断言尚待远端 SMART 执行；不宣称实际微信或公网备用下载通过。当前环境无公网 DNS，生产 HTTPS 地址/反向代理返回尚未提供，不能确认线上失败根因。生产排查可先对比容器 localhost:8000/downloads/BANYU.apk 与公网同一路径的 HTTP 状态、Content-Type、Content-Length、SHA256；若公网异常但容器通过，优先查部署快照和反代。只完成已授权补丁，验收后恢复冻结。
+
+
+## APK DOWNLOAD II · 一键直达（2026-12-04）
+- 基线 main 0983114a92179f229cf0ebff05f3b84d0b6d0e4a，PR #35 已合并，CI 47165229481 复查时 FAST、immersive、visual 成功，mobile 尚运行。参考摩托 `src/ui.js` 的 HEAD 预检：网页首页按钮打开既有横屏 dialog，显式同源 HEAD（no-store、omit credentials、8 秒超时），要求 2xx、APK MIME 和正安全整数 Content-Length；拒绝跳转，分别显示 404/其他 HTTP/MIME/长度/超时/网络异常。成功才开放真实附件链接，失败可重试或手动使用固定官方 GitHub 备用地址；关闭取消请求并废弃旧回调，不在异步回调自动触发下载。原生 APK 不显示入口，微信提示保留。缓存键 apkdownload3，运行时/正式 APK/签名/数值/存档/部署不变。
+- 扩展原 immersive 门禁：两手机视口真实 HEAD、真实下载及 SHA256、下载面板真实可见及命中、原生隐藏、微信提示；另用浏览器拦截模拟 404、503、HTML、零大小、跳转、网络失败与重试，模拟不替代实际下载。核心 JS 改动按现有 policy 回退 FULL（包括 Docker 正式包实际 GET/hash/cmp；Android 测试构建不发布或替换正式包）。候选 CI 未完成前不合并；未提供生产 URL，线上根因及实际微信仍未验证。
