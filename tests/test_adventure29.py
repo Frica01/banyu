@@ -98,7 +98,7 @@ class Adventure(unittest.TestCase):
             actors[1].update(x=cache['x'],y=cache['y'])
             self.assertTrue(adventure.collect_cache(self.g));self.assertFalse(adventure.collect_cache(self.g))
             self.assertEqual(self.r['world']['coins'],100);self.gate(102+3*i)
-        self.clear(111);self.assertEqual(self.g['phase'],'won');self.assertEqual(self.r['world']['coins'],150);self.assertEqual(self.r['world']['materials'],8)
+        self.clear(111);self.assertEqual(self.g['phase'],'won');self.assertEqual(self.r['world']['coins'],141);self.assertEqual(self.r['world']['materials'],8)
         self.assertEqual(self.a['cachesFound'],3)
     def test_endless_progress_reward_cap_and_return_consent(self):
         self.r['combat']=None
@@ -174,3 +174,31 @@ class Adventure(unittest.TestCase):
                 self.assertEqual(r['world']['materials'],3*max(1,materials//3))
                 self.assertFalse(adventure.settle_endless(r,306,'retreated'))
                 self.assertEqual(r['world']['expeditionRecords']['endless'][difficulty+('Solo' if solo else 'Duo')],50)
+
+    def test_endless_layout_seeds_and_spawn_clearance(self):
+        from unittest.mock import patch
+        for solo in (False,True):
+            formations=[]
+            for layout in range(3):
+                r={'players':{i:{'id':i} for i in range(1 if solo else 2)},'world':migrate({'coins':0,**({'mode':'solo'} if solo else {})})}
+                with patch('adventure.random.randrange',return_value=layout):
+                    self.assertTrue(combat.start(r,'dungeon',100,difficulty='normal',route='endless'))
+                g=r['combat'];formations.append(tuple((e['x'],e['y']) for e in g['enemies']))
+                for wave in range(1,16):
+                    self.assertEqual(g['wave'],wave)
+                    self.assertTrue(all(combat.clear_point(g,e['x'],e['y'],combat.body_radius(e)) for e in g['enemies']))
+                    for i,e in enumerate(g['enemies']):
+                        self.assertTrue(all(combat.distance(e,v)>combat.body_radius(e)+combat.body_radius(v) for v in g['enemies'][i+1:]))
+                    g['enemies']=[];adventure.update_endless(g,100+wave*4);adventure.update_endless(g,103.1+wave*4)
+            self.assertEqual(len(set(formations)),3)
+    def test_treasure_bonus_budget_and_idempotence_all_difficulties(self):
+        for difficulty,(_,coins,materials) in adventure.DIFFICULTIES.items():
+            for count in range(4):
+                r={'players':{0:{'id':0}},'world':migrate({'mode':'solo','coins':0})}
+                self.assertTrue(combat.start(r,'dungeon',100,difficulty=difficulty,route='treasure'))
+                g=r['combat'];g['adventure']['cachesFound']=count
+                # Isolate settlement; normal collection/proximity covered separately.
+                reward=adventure.reward(r['world'],g)
+                self.assertEqual((reward['coins'],reward['materials']),(coins+2*count,materials+count))
+                self.assertEqual(adventure.reward(r['world'],g),reward)
+                self.assertEqual((r['world']['coins'],r['world']['materials']),(coins+2*count,materials+count))

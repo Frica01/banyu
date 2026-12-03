@@ -107,7 +107,10 @@ class TeamCombat(unittest.TestCase):
                     if difficulty=='casual':self.assertEqual(g['phase'],'won',(role,mode,solo,layout,g['stats'],sorted(rooms)))
                     if g['phase']=='won':
                         self.assertEqual(rooms,set(range(5 if mode=='trial' else 4)))
-                        if mode=='treasure':self.assertEqual(a['cachesFound'],3)
+                        if mode=='treasure':
+                            self.assertEqual(a['cachesFound'],3)
+                            _,coins,materials=adventure.DIFFICULTIES[difficulty]
+                            self.assertEqual((r['world']['coins'],r['world']['materials']),(coins+6,materials+3))
                     else:
                         self.assertEqual(g['phase'],'lost');self.assertEqual(r['world']['coins'],0)
                 self.assertGreater(g['stats']['0']['damage'],0)

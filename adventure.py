@@ -24,6 +24,7 @@ SETS = {
 ROUTES = [ROOMS, [ROOMS[0],ROOMS[2],('伏击回廊','elite'),ROOMS[3]],
           [ROOMS[0],('秘法回廊','elite'),ROOMS[2],ROOMS[3]]]
 ROUTE_MODES=('standard','random','endless','trial','treasure')
+TREASURE_CACHE_COINS=2
 TRIAL_ROOMS=[('铁壁领主','boss'),('回息营地','rest'),('风暴领主','boss'),('星火营地','rest'),('星陨领主','boss')]
 TREASURE_ROUTES=[
     [('寻宝前庭','fight'),('伏击回廊','elite'),('遗物营地','rest'),('宝库守卫','boss')],
@@ -66,7 +67,14 @@ def spawn_endless(g,t):
     for i in range(count):
         boss=wave%5==0 and i==count//2
         hp=round((230 if boss else 36)*mult*scale)
-        g['enemies'].append(dict(id=f'endless-{wave}-{i}',x=125+i*125,y=115+(i%2)*45,hp=hp,max=hp,boss=boss,breed='boss' if boss else ('runner','guard','caster')[(i+wave)%3],next=t+1,cast=None))
+        # Layout seeds previously produced identical wave positions. Rotate
+        # three bounded, non-overlapping formation patterns; keep HP, count
+        # and enemy speeds unchanged.
+        formation=(a['layout']+wave-1)%3
+        if formation==0:y=115+(i%2)*45
+        elif formation==1:y=115+(i%2)*90
+        else:y=115+round(75*abs(i-(count-1)/2)/max(1,(count-1)/2))
+        g['enemies'].append(dict(id=f'endless-{wave}-{i}',x=125+i*125,y=y,hp=hp,max=hp,boss=boss,breed='boss' if boss else ('runner','guard','caster')[(i+wave)%3],next=t+1,cast=None))
     g['next']=t+2;a['betweenWaves']=False
 
 def update_endless(g,t):
@@ -135,7 +143,7 @@ def roll(difficulty, rng=random):
 def reward(w,g):
     if g.get('reward') is not None:return g['reward']
     a=g['adventure'];_,coins,materials=DIFFICULTIES[a['difficulty']]
-    if a.get('routeMode')=='treasure':coins+=5*a.get('cachesFound',0);materials+=a.get('cachesFound',0)
+    if a.get('routeMode')=='treasure':coins+=TREASURE_CACHE_COINS*a.get('cachesFound',0);materials+=a.get('cachesFound',0)
     if a.get('routeMode')=='trial':coins+=10;materials+=2
     w['coins']+=coins;w['materials']+=materials
     loot={}
