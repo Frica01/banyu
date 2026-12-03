@@ -307,6 +307,8 @@ def verify_variant_modes(browser,label,w,h,touch):
                   return rects.every((r,i)=>r.width>=44&&r.height>=44&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&buttons[i].contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&rects.every((s,j)=>i===j||Math.min(r.right,s.right)-Math.max(r.left,s.left)<=1||Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)<=1));
                 }"""),(label,'combat buttons overlap or are not reachable')
             assert page.locator('#lobby').is_hidden()
+            if touch:
+                assert page.locator('#notice').evaluate("""el=>{const r=el.getBoundingClientRect(),rot=banyuDiagnostics().rotated;return el.hidden||((rot?r.height:r.width)<=Math.min(300,(rot?innerHeight:innerWidth)*.46)+2&&(rot?r.width:r.height)<=40&&getComputedStyle(el.closest('#messageStack')).pointerEvents==='none')}"""),(label,'oversized battle notice')
             page.screenshot(path=str(OUT/f'expedition-{mode}-battle-{label}.png'),scale='css')
             page.locator('[data-act="attack"]').click()
             leave=page.locator('#battleHome' if touch else '#leave');assert leave.is_visible()
@@ -746,6 +748,14 @@ def run(browser,label,w,h,touch):
             tap_world(page,'scenic','atmosphere')
             page.wait_for_function("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&Math.hypot(p.x-460,p.y-310)<2&&document.querySelector('#tapStop').hidden}",timeout=30000)
             page.screenshot(path=str(OUT/f'feedback-solo-seat-{label}.png'))
+            tap_world(page,'merchant','life')
+            page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
+            page.locator('#lifeDialog .dialog-close-r10 button').click()
+            page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
+            # Natural timing: no fabricated message, clock or renderer state.
+            page.wait_for_function("banyuAmbientSpeech().some(b=>b.key==='ambient-speech-home-merchant'&&b.text&&b.width>0&&b.height>0)",timeout=45000)
+            assert page.evaluate("banyuAmbientSpeech().length===1&&!document.querySelector('dialog[open]')")
+            page.screenshot(path=str(OUT/f'feedback-npc-speech-{label}.png'))
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
             assert page.evaluate("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&[[570,200],[530,270],[570,270],[610,270]].some(([x,y])=>Math.hypot(p.x-x,p.y-y)<=60)}"),(label,'object tap moved away from garden')

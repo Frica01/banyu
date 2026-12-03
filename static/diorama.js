@@ -856,6 +856,8 @@ window.banyuDiagnostics=()=>({build:'bugfix15',ready:gameReady64,renderRunning:g
 // Opt-in, read-only performance summary; do not calculate texture totals in the ordinary input diagnostics.
 // Read-only actual screen hit test; no state mutation or action API.
 window.banyuMobileHit=(x,y)=>{const el=document.elementFromPoint(x,y);if(!el||!sceneEventR08({target:el})||!worldInputR07())return null;const pt=worldPoint({clientX:x,clientY:y}),a=tapActor();if(!pt||!a)return null;const q=tapHit(pt),g=tapGeometry();return {point:[pt.x,pt.y],distance:Math.hypot(pt.x-a.x,pt.y-a.y),target:q?{key:q.key,type:q.type,range:q.range,point:q.point}:null,walkable:!!g&&terrainValid(g,pt.x,pt.y,bikeRouteOffset())};};
+// Read-only renderer evidence for native browser regression; no state mutation.
+window.banyuAmbientSpeech=()=>{const sc=game?.scene?.getScenes(true)[0];return [...(sc?.labels??[])].filter(([k,v])=>k.startsWith('ambient-speech-')&&v.visible).map(([key,v])=>({key,text:v.text,width:v.width,height:v.height}));};
 window.banyuNameplates=()=>{const scene=game?.scene?.getScenes(true)[0];return [...(scene?.labels??[])].filter(([k,v])=>k.startsWith('traveler-')&&v.visible).map(([key,v])=>{const b=v.getBounds();return {key,text:v.text,left:b.left,right:b.right,top:b.top,bottom:b.bottom};});};
 window.banyuPerformance=()=>game?.scene?.getScenes(true)[0]?.performanceR05?.()??null;
 // A single contact either taps or pans; once it crosses the tap threshold

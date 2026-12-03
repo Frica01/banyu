@@ -19,7 +19,7 @@ class AmbientTests(unittest.TestCase):
     def test_talk_validates_scene_and_distance(self):
         self.assertIn('走近',self.handle(self.p,'talk',npc='smith'));self.p.update(scene='town',x=350,y=300);self.assertIn('铁匠',self.handle(self.p,'talk',npc='smith'));self.p.update(x=950,y=500);self.assertIn('走近',self.handle(self.p,'talk',npc='smith'))
     def test_scenic_once_and_no_rewards(self):
-        self.assertIn('等待',self.handle(self.p,'scenic'));self.assertIn('共同回忆',self.handle(self.q,'scenic'));self.assertEqual(len(exploration.data(self.w)['journal']),1);self.handle(self.p,'scenic');self.handle(self.p,'scenic');self.assertEqual(len(exploration.data(self.w)['journal']),1);self.assertEqual(self.w['coins'],0)
+        self.assertIn('等待',self.handle(self.p,'scenic'));self.assertIn('共同回忆',self.handle(self.q,'scenic'));self.assertEqual(len(exploration.data(self.w)['journal']),1);self.assertEqual((self.p['x'],self.q['x']),(439,481));self.assertEqual((self.p['y'],self.q['y']),(310,310));self.handle(self.p,'scenic');self.handle(self.p,'scenic');self.assertEqual(len(exploration.data(self.w)['journal']),1);self.assertEqual(self.w['coins'],0)
         self.p.update(scene='town');a.step(self.r,self.t+1,main.walkable);self.assertNotIn('scenic',self.p)
     def test_feedback_solo_seat_and_extended_coast(self):
         self.r['mode']='solo';self.w['mode']='solo';self.r['players']={'a':self.p}

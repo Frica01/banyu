@@ -28,5 +28,5 @@ class GrowthTest(unittest.TestCase):
                 with c.websocket_connect('/ws/GROWTH') as a:
                     a.send_json({'token':'a'*32});a.receive_json();self.assertEqual(a.receive_json()['players'][0]['look'],1)
     def test_collision(self):
-        w={'bridge':0};self.assertFalse(main.walkable(600,340,w));self.assertFalse(main.walkable(360,180,w));self.assertFalse(main.walkable(900,480,w));self.assertFalse(main.walkable(175,145,w));self.assertTrue(main.walkable(330,310,w));w['bridge']=1;self.assertTrue(main.walkable(600,340,w))
+        w={'bridge':0};self.assertFalse(main.walkable(600,340,w));self.assertFalse(main.walkable(360,180,w));self.assertFalse(main.walkable(900,480,w));self.assertTrue(main.walkable(175,145,w));self.assertFalse(main.walkable(35,40,w));self.assertTrue(main.walkable(330,310,w));w['bridge']=1;self.assertTrue(main.walkable(600,340,w))
 if __name__=='__main__': unittest.main()

@@ -854,7 +854,8 @@ export function createGame(readState, options = {}) {
     }
 
     ambientBubble(id,lines,x,y,now,offset=0){
-      if(this.viewR03||this.quiet64||!this.viewer||Math.hypot(this.viewer.x-x,this.viewer.y-y)>220)return;
+      // Quiet mode is on by default; one nearby bubble must still be visible.
+      if(this.viewR03||!this.viewer||Math.hypot(this.viewer.x-x,this.viewer.y-y)>220)return;
       const cycle=Math.floor((now+offset)/37),phase=(now+offset)%37;
       if(phase>3.7||this.ambientBubbleShown)return;
       this.ambientBubbleShown=true;
@@ -1199,9 +1200,10 @@ export function createGame(readState, options = {}) {
         // Blend four short grass verges and sandy walking paths into the old
         // painted coast. Existing land/pond/buildings remain at their original positions.
         // Extended coast, unchanged legacy anchors.
-        g.lineStyle(48,0xb6aa7c,1).strokeEllipse(600,338*pitch,1112,585*pitch);
-        g.lineStyle(31,0x829b70,1).strokeEllipse(600,338*pitch,1090,565*pitch);
-        g.lineStyle(11,0xd0c398,.9).strokeEllipse(600,338*pitch,1070,548*pitch);
+        // Fill the narrow water seam seen between the original shore and new path.
+        g.lineStyle(80,0x97af7e,1).strokeEllipse(600,338*pitch,1080,510*pitch);
+        g.lineStyle(14,0xd2c197,.96).strokeEllipse(600,338*pitch,1094,554*pitch);
+        g.lineStyle(3,0xe5d5ae,.8).strokeEllipse(600,338*pitch,1094,554*pitch);
         const verges=[[149,338,104,136],[1051,338,104,136],[600,136,230,54],[600,552,210,65]];
         for(const [x,y,w,h] of verges){
           g.fillStyle(0x819b6d,.92).fillEllipse(x,y*pitch,w,h*pitch);
@@ -1853,9 +1855,9 @@ export function createGame(readState, options = {}) {
        this.sprite('feedback-coast-east','grove',1113,334,68,{width:66});
        this.sprite('feedback-coast-north','grove',600,70,54,{width:54});
        this.sprite('feedback-coast-south','grove',660,599,58,{width:58});
-       if(this.viewer&&!this.quiet64){
+       if(this.viewer&&!this.viewR03){
          for(const [key,label,x,y] of [['walk','海岸散步道',95,338],['garden','花圃与小屋',360,463],['rest','长椅休憩区',460,346],['fish','垂钓海岸',850,525],['east','海滨生活区',1040,333]]){
-           if(Math.hypot(this.viewer.x-x,this.viewer.y-y)<155)this.label('home-zone-'+key,label,x,y*pitch+18,'#e9e4c3',11);
+           if(Math.hypot(this.viewer.x-x,this.viewer.y-y)<85){this.label('home-zone-'+key,label,x,y*pitch+18,'#e9e4c3',11);break;}
          }
        }
       for (const [key, [x, y, label]] of Object.entries(regions)) {
