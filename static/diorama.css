@@ -1064,7 +1064,9 @@ body.hybrid-layout #lifeMiniMap{top:calc(var(--mobile-top-edge,48px) + 2px);righ
 body.hybrid-layout.more-open #lifeMiniMap,body.hybrid-layout:has(#expeditions.open) #lifeMiniMap{display:none!important}
 body.hybrid-layout.navigation-active-r03:not(.battle-mobile) #navigationStrip:not([hidden]){width:min(43%,max(144px,calc(100% - 400px)));grid-template-columns:repeat(2,minmax(0,1fr));padding:3px 5px;gap:2px;bottom:max(7px,env(safe-area-inset-bottom));font-size:10px;border-radius:9px}
 body.hybrid-layout.navigation-active-r03 #navLocation,body.hybrid-layout.navigation-active-r03 #navDirection{display:none}
-body.hybrid-layout.navigation-active-r03 #navCompact{display:block;grid-column:1/-1;height:2.65em;line-height:1.25;overflow:hidden;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#f4ead1}
+body.hybrid-layout.navigation-active-r03 #navCompact{display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr;height:2.65em;line-height:1.25;overflow:hidden;font-variant-numeric:tabular-nums;color:#f4ead1}
+body.hybrid-layout #navCompactLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.hybrid-layout #navCompactDistance{white-space:nowrap;font-weight:600}
 body.hybrid-layout.navigation-active-r03 :is(#navWalk,#navCancel){width:100%;min-height:36px;max-width:none;margin:0;font-size:10px;padding:2px 1px}
 body.hybrid-layout:not(.battle-mobile) #controls .skills:has(#tapStop:not([hidden])){width:146px;max-width:146px}
 body.hybrid-layout:not(.battle-mobile) #controls .skills #tapStop{min-height:38px}
