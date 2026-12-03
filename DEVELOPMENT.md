@@ -1,6 +1,6 @@
 # 伴屿 · 开发与维护文档
 
-> 当前维护阶段：REBIRTH FINAL · 流连忘返（功能冻结，维护模式；正式交付以合并后的 main 完整 CI 为准）；运行时 R15 / bugfix15，Beta 4.7.6 美术系列及 6.0 Alpha 8 底层功能保留。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
+> 当前维护阶段：ANDROID FINAL · 随身伴屿（正式 APK 已交付，功能冻结，维护模式；生产发布仍遵循独立门禁）；运行时 R15 / bugfix15，Beta 4.7.6 美术系列及 6.0 Alpha 8 底层功能保留。本文随源码更新，是后续开发的技术入口；产品原则见 `docs/PRODUCT-DIRECTION.md`，游玩与部署见 `README.md`，实测范围见 `TEST-REPORT.md`。
 
 ## 每轮交付报告（强制，2026-12-03）
 
@@ -982,3 +982,12 @@ PR #33 初次 CI 47129780075 全部六项门禁通过，Android 候选产物 157
 
 ### ANDROID FINAL · 截图检测夹具复修
 CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过，系统教学已确认；首次截图因 getRootInActiveWindow() 返回 null 而测试失败（AndroidShellTest.java:66），尚未到真实 BACK 验收，不能认定运行时故障。仅修测试：通过 dumpsys window 的 mCurrentFocus 核实实际应用焦点、保留绘制同步及实拍检查，显式启用 accessibility interactive windows 并遍历原生窗口确认退出提示，保留真实 BACK 按键与原门禁，增加窗口状态诊断。未修改任何产品运行时代码、不升级版本、不部署。
+
+## ANDROID FINAL · 正式签名交付与开发冻结（2026-12-04）
+- 实际完成：Android 原生横屏沉浸、刘海/手势安全边距、IME 适配、分层 BACK（先子层/游戏确认再原生退出）、前后台连接恢复、原生品牌加载与 HTTPS 入口、固定签名更新校验。未增加玩法、未改服务器协议、未升级游戏版本。
+- PR #33 HEAD 6920c4fdb0618e1bb54516afbe87ca3afa6c9092 CI 47136886101 七作业成功；下载产物 15740676475，四张 2400×1080 无遮挡实际截图目视通过，真实 Android BACK 注入、3 项 instrumentation、测试包同证书覆盖保留数据、原单双人返回协议通过。覆盖安装证据为测试签名包，不冒充生产真机。
+- 已合并 main 5b8dc150a3d4b4005e9608faedf36bbd285aaa50，精确 SHA 完整 CI 47140815366 七作业全部通过；所有者配置 Frica 既有签名，正式 Android Stable Signed APK 47145477111 / artifact 15746177901 成功。下载原始产物重新计算 SHA256、独立校验 V2 签名和内容摘要，与 ROAD FURY XI 固定证书一致；本次导入再次使用原 import-signed-apk.py 的 apksigner/aapt 校验，三件套原子提交。
+- 正式包 com.frica.banyu.android，Android versionCode=1，1680143 bytes；SHA256 627dd1aa62509d7a27646198b6e0b8d71b570e48334aa5cfa0bc25febd8889e9；证书 SHA256 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23。downloads/BANYU.apk、BANYU-SHA256.txt、android-update.json 一起交付，无重签、无打包重建、无自动部署。导入只在独立一次性分支执行，main 不纳入该工作流；交付提交仅下载文件及文档，运行时代码保持经过完整 CI 的 5b8dc150a3d4b4005e9608faedf36bbd285aaa50，GitHub Actions token 推送不会自动重触发 CI，不将来源 CI 冒充交付 SHA 新的生产门禁。
+- 开发正式冻结，仅处理用户确认的实际阻塞；不再开启阶段。首次需要真实 HTTPS 游戏根地址及部署含新 WebView hook 的服务器；APK 与浏览器身份隔离，不能自动继承旧令牌。实体手机输入法、手势、发热、公网及生产发布门禁仍须用户真实验收，不宣称已部署或已完成真机验收。
+
+- 一次性导入作业： https://github.com/Frica01/banyu/actions/runs/47147408779

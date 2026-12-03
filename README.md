@@ -257,3 +257,12 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 - 新增原生品牌图标、加载/网络错误/配置界面、同源导航限制、无特权 JS 桥、证书失败拒绝；固定 GitHub HTTPS 更新源，校验包名、递增版本、大小、SHA256 和当前 APK 签名，用户确认系统安装。保留原服务器、网页端和玩法/协议，禁止自动部署。
 - 滚动开发：所有文件集中一次提交，PR SMART 走 FULL fallback（六门禁，新增 android）；浏览器真实单双人 APK 布局与返回、模拟器真实 WebView/HTTP/WS、横屏双方向、输入、返回、前后台、替换安装和实际截图。未运行的项目不报通过。Android debug 测试包独立、不得冒充稳定版，签名密钥仍须所有者在本机复用摩托的 Frica key，通过 setup-signing.ps1 安全配置仓库 Secrets/证书指纹。稳定工作流只在 main 手动执行，下载验签导入后统一交付 downloads 三件套；不能读取密钥或伪造正式签名。本次尚待 CI、签名和实体机验收，不提前冻结。
 - 接力：复查本轮 PR 完整六门禁及实际 Android 产物，确认浏览器/模拟器回归通过后按 Skill 合并；仅处理已确认失败项；正式签名 APK、SHA256、更新清单完成后再收官。无后续玩法阶段。
+
+## ANDROID FINAL · 正式签名交付与开发冻结（2026-12-04）
+- 实际完成：Android 原生横屏沉浸、刘海/手势安全边距、IME 适配、分层 BACK（先子层/游戏确认再原生退出）、前后台连接恢复、原生品牌加载与 HTTPS 入口、固定签名更新校验。未增加玩法、未改服务器协议、未升级游戏版本。
+- PR #33 HEAD 6920c4fdb0618e1bb54516afbe87ca3afa6c9092 CI 47136886101 七作业成功；下载产物 15740676475，四张 2400×1080 无遮挡实际截图目视通过，真实 Android BACK 注入、3 项 instrumentation、测试包同证书覆盖保留数据、原单双人返回协议通过。覆盖安装证据为测试签名包，不冒充生产真机。
+- 已合并 main 5b8dc150a3d4b4005e9608faedf36bbd285aaa50，精确 SHA 完整 CI 47140815366 七作业全部通过；所有者配置 Frica 既有签名，正式 Android Stable Signed APK 47145477111 / artifact 15746177901 成功。下载原始产物重新计算 SHA256、独立校验 V2 签名和内容摘要，与 ROAD FURY XI 固定证书一致；本次导入再次使用原 import-signed-apk.py 的 apksigner/aapt 校验，三件套原子提交。
+- 正式包 com.frica.banyu.android，Android versionCode=1，1680143 bytes；SHA256 627dd1aa62509d7a27646198b6e0b8d71b570e48334aa5cfa0bc25febd8889e9；证书 SHA256 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23。downloads/BANYU.apk、BANYU-SHA256.txt、android-update.json 一起交付，无重签、无打包重建、无自动部署。导入只在独立一次性分支执行，main 不纳入该工作流；交付提交仅下载文件及文档，运行时代码保持经过完整 CI 的 5b8dc150a3d4b4005e9608faedf36bbd285aaa50，GitHub Actions token 推送不会自动重触发 CI，不将来源 CI 冒充交付 SHA 新的生产门禁。
+- 开发正式冻结，仅处理用户确认的实际阻塞；不再开启阶段。首次需要真实 HTTPS 游戏根地址及部署含新 WebView hook 的服务器；APK 与浏览器身份隔离，不能自动继承旧令牌。实体手机输入法、手势、发热、公网及生产发布门禁仍须用户真实验收，不宣称已部署或已完成真机验收。
+
+- 一次性导入作业： https://github.com/Frica01/banyu/actions/runs/47147408779
