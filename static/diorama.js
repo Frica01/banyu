@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=playerfeedback2';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=immersive1';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -32,7 +32,10 @@ let entryMode='duo',roomMode='duo';
 const soloPlay=()=>state?.world?.mode==='solo';
 const soloKey='banyu-solo-room-v1';
 const randomHex=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
-function virtualLandscape(){return hybridControls()&&!landscapeTouch.matches;}
+// A soft keyboard can change the viewport aspect ratio without rotating the phone.
+let editingLandscape=null,editingHeight=0,keyboardRaised=false;
+function textEditor(el){return el instanceof HTMLElement&&!el.matches('[disabled],[readonly]')&&el.matches('textarea,[contenteditable=true],input:not([type]),input[type=text],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],input[type=number]');}
+function virtualLandscape(){return hybridControls()&&(editingLandscape??!landscapeTouch.matches);}
 function logicalPoint(e,rect){return virtualLandscape()?[(e.clientY-rect.top)/rect.height,1-(e.clientX-rect.left)/rect.width]:[(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height];}
 function logicalDelta(dx,dy){return virtualLandscape()?[dy,-dx]:[dx,dy];}
 function syncVirtualLandscape(){
@@ -60,6 +63,9 @@ function syncViewportR08(){
  root.style.setProperty('--r08-pw',w+'px');root.style.setProperty('--r08-ph',h+'px');
  root.style.setProperty('--r08-lw',(rotated?h:w)+'px');root.style.setProperty('--r08-lh',(rotated?w:h)+'px');
  root.classList.toggle('lobby-tight-r08',(rotated?w:h)<340);
+ keyboardRaised=editingLandscape!==null&&editingHeight-h>80;
+ root.classList.toggle('immersive-keyboard',keyboardRaised);
+ if(keyboardRaised&&textEditor(document.activeElement))document.activeElement.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
 }
 syncViewportR08();
 window.visualViewport?.addEventListener('resize',syncViewportR08);
@@ -81,7 +87,7 @@ function returnToLobby(){
   clearTimeout(retry);clearTimeout(attemptTimer);joining=false;connected=false;
   const old=socket;socket=null;if(old&&old.readyState<WebSocket.CLOSING)old.close();
   resetInput();closeDialogs();clearArrival();notice('');setView476(false);setZoomR07(1);state=null;id=null;navGoal=null;lastEvent=undefined;guideOrigin=null;gardenAttempt=null;mailPending=null;home56Draft='';home56Kind='note';
-  retryCount=0;document.body.classList.remove('solo-play','more-open','battle-mobile','battle-finished');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();updateMusic();
+  retryCount=0;document.body.classList.remove('solo-play','more-open','battle-mobile','battle-finished');$('#expeditions').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');$('#companionPanel').hidden=true;$('#companionToggle').setAttribute('aria-expanded','false');$('#moreToggle').setAttribute('aria-expanded','false');selectEntryMode(roomMode);$('#world').hidden=true;if(gameReady64&&game?.loop)game.loop.sleep();$('#assetLoading64').hidden=true;$('#sceneLoading64').hidden=true;sceneLoading64=false;$('#lobby').hidden=false;$('#hud').hidden=true;$('#join').disabled=false;$('#error').textContent='';connectionStatus('',false);syncOrientationGate();updateAmbientAudio();updateMusic();
 }
 let tapGoal=null, tapFlash=null;
 let viewZoomR07=1,viewAnchorR09=null,pinchAnchorR09=null;const pinchR07=createPinchR07();let touchSceneR07=null,gestureBaseR07=1,sceneDragMobile=null,scenePressMobile=null,lastTapMobile=null;
@@ -247,7 +253,7 @@ function connect(reconnecting=false) {
       localStorage.setItem('banyu-name', $('#name').value);
       roomMode=message.mode||roomMode;localStorage.setItem('banyu-last-mode',roomMode);
       if(roomMode==='duo')localStorage.setItem('banyu-last-duo',room);
-      history.replaceState(null, '', roomMode==='solo'?location.pathname:`?room=${room}`);
+      history.replaceState(history.state, '', roomMode==='solo'?location.pathname:`?room=${room}`);
       $('#legacy').href = roomMode==='solo'?'#':`/legacy.html?room=${room}`;
       $('#hud').hidden = false;
       $('#lobby').hidden = true;
@@ -1075,7 +1081,7 @@ $('#name').value = localStorage.getItem('banyu-name') || '';
 $('#random').onclick = () => {
   $('#room').value = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
 };
-$('#entryForm').onsubmit = event => { event.preventDefault(); if(entryMode==='duo'&&!$('#room').value.trim())$('#random').click();if(hybridControls())requestImmersiveR09();connect(); };
+$('#entryForm').onsubmit = event => { event.preventDefault(); if(entryMode==='duo'&&!$('#room').value.trim())$('#random').click();if(hybridControls()){if(textEditor(document.activeElement))document.activeElement.blur();armMobileBack();requestImmersiveR09();}connect(); };
 $('#returnLobby').onclick=()=>returnToLobby();$('#sceneLoadingExit64').onclick=returnToLobby;$('#sceneLoadingRetry64').onclick=()=>game?.scene?.getScenes(true)[0]?.retryScenic64();
 $('#invite').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); notice('邀请链接已复制。'); }
@@ -1100,10 +1106,15 @@ function confirmGame(message,callback){openActionDialog('请确认',message,call
 $('#actionConfirm').onclick=async()=>{
  const d=$('#actionDialog'),link=$('#actionLink');
  if(!link.hidden){try{await navigator.clipboard.writeText(link.value);d.close();notice('邀请链接已复制。');}catch{link.focus();link.select();}return;}
+ // Consume this opening's callback synchronously. A queued close event from
+ // an earlier cancel must not consume the callback of a newly opened dialog.
+ if(!d.open)return;
+ const pending=actionPending;actionPending=null;
  d.close('confirm');
+ if(pending?.room===room&&connected)pending.callback?.();
 };
-$('#actionCancel').onclick=()=>$('#actionDialog').close();
-$('#actionDialog').addEventListener('close',()=>{const pending=actionPending;actionPending=null;if($('#actionDialog').returnValue==='confirm'&&pending?.room===room&&connected)pending.callback?.();});
+$('#actionCancel').onclick=()=>{actionPending=null;$('#actionDialog').close('cancel');};
+$('#actionDialog').addEventListener('close',()=>{if(!$('#actionDialog').open)actionPending=null;});
 let layoutKeyR10=null;
  // Keep one stable row on mobile. Move secondary life actions into the existing
  // More menu without cloning buttons or losing event handlers; restore desktop order.
@@ -2071,23 +2082,112 @@ const fullscreenButton=$('#fullscreen');
 function fullscreenActive(){return !!(document.fullscreenElement||document.webkitFullscreenElement);}
 function standaloneActive(){return !!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches);}
 function canFullscreen(){return !!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)&&(document.fullscreenEnabled!==false||!!document.webkitFullscreenEnabled);}
-function syncOrientationGate(){syncVirtualLandscape();orientationBlocked=false;const b=$('#fullscreen');b.hidden=standaloneActive();b.textContent=fullscreenActive()?'退出全屏':'全屏';b.setAttribute('aria-pressed',String(fullscreenActive()));}
+let immersiveLock='not-requested',fullscreenAttempt='not-requested',orientationAttempt=false;
+function immersiveMode(){return fullscreenActive()?'native-fullscreen':standaloneActive()?'standalone':'web-viewport';}
+function syncOrientationGate(){
+ syncVirtualLandscape();orientationBlocked=false;const b=$('#fullscreen'),mode=immersiveMode();
+ b.hidden=standaloneActive();b.textContent=fullscreenActive()?'退出全屏':'全屏';b.setAttribute('aria-pressed',String(fullscreenActive()));
+ b.title=mode==='native-fullscreen'?'系统全屏 · '+(virtualLandscape()?'网页旋转':'横屏'):mode==='standalone'?'独立应用窗口':'尝试系统全屏（微信可能限制）';
+}
+async function lockNativeLandscape(){
+ if(!hybridControls()||orientationAttempt||immersiveLock==='locked'||(!fullscreenActive()&&!standaloneActive()))return;
+ if(typeof screen.orientation?.lock!=='function'){immersiveLock='unsupported';return;}
+ orientationAttempt=true;immersiveLock='pending';
+ try{await screen.orientation.lock('landscape');immersiveLock='locked';}
+ catch{immersiveLock='denied';}finally{orientationAttempt=false;syncOrientationGate();syncViewportR08();}
+}
 async function requestImmersiveR09(){
- if(fullscreenActive()||standaloneActive()||immersivePending)return;
- if(!canFullscreen()){immersiveFallback=true;syncOrientationGate();return;}
- immersivePending=true;
+ if(immersivePending)return;
+ if(fullscreenActive()||standaloneActive()){await lockNativeLandscape();return;}
+ if(!canFullscreen()){immersiveFallback=true;fullscreenAttempt='unsupported';syncOrientationGate();return;}
+ immersivePending=true;fullscreenAttempt='pending';
  try{
   await (document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen).call(document.documentElement);
-  if(fullscreenActive()&&screen.orientation?.lock)try{await screen.orientation.lock('landscape');}catch{}
- }catch{immersiveFallback=true;}
+  fullscreenAttempt=fullscreenActive()?'granted':'requested';
+  if(fullscreenActive())await lockNativeLandscape();
+ }catch{immersiveFallback=true;fullscreenAttempt='denied';}
  finally{immersivePending=false;syncOrientationGate();syncViewportR08();}
 }
 fullscreenButton.onclick=async()=>{
  if(fullscreenActive()){try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch{}}
- else{await requestImmersiveR09();if(!fullscreenActive()&&!standaloneActive())notice('浏览器限制网页全屏；iPhone 可通过 Safari 添加到主屏幕独立打开。');}
+ else{await requestImmersiveR09();if(!fullscreenActive()&&!standaloneActive())notice(/MicroMessenger/i.test(navigator.userAgent)?'微信限制系统全屏；已使用网页横屏。可从右上角菜单在系统浏览器打开。':'浏览器限制系统全屏；可尝试在主屏幕独立打开。');}
  syncOrientationGate();
 };
-for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,syncOrientationGate);
+for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,()=>{
+ if(fullscreenActive()){fullscreenAttempt='granted';void lockNativeLandscape();}
+ else{if(immersiveLock==='locked')try{screen.orientation.unlock();}catch{}immersiveLock='not-requested';}
+ syncOrientationGate();syncViewportR08();
+});
+
+// One same-document guard per active mobile session. Never intercept external
+// navigation on the login screen and never synthesize OS/WebView privileges.
+const backKey='banyuMobileBackV1';
+let mobileBackCount=0,mobileBackLast='',backBusy=false;
+function armMobileBack(){
+ if(!hybridControls()||history.state?.[backKey]==='guard')return;
+ try{
+  history.replaceState({...history.state,[backKey]:'base'},'',location.href);
+  history.pushState({...history.state,[backKey]:'guard'},'',location.href);
+ }catch{}
+}
+function backLayer(){
+ if(textEditor(document.activeElement)){document.activeElement.blur();return 'keyboard';}
+ const dialogs=all('dialog[open]');
+ if(dialogs.length){
+  const d=dialogs.at(-1);
+  // A nested choice or action is topmost even when its DOM order differs.
+  const choice=$('#expeditionChoiceDialog'),action=$('#actionDialog'),inv=$('#inviteDialog');
+  if(choice?.open){choice.close();return 'dialog';}
+  if(action.open){action.close('cancel');return 'dialog';}
+  if(inv.open&&state?.invite){
+   const i=state.invite;inviteCommand(i.phase==='pending'&&i.by!==id?'invite_reject':'invite_cancel');return 'invite';
+  }
+  d.close();return 'dialog';
+ }
+ if(document.body.classList.contains('more-open')){$('#moreToggle').click();return 'menu';}
+ if($('#expeditions').classList.contains('open')){$('#menu').click();return 'menu';}
+ if(!$('#companionPanel').hidden){$('#companionClose').click();return 'menu';}
+ if(view476){setView476(false);return 'view';}
+ if(!connected||!me()){
+  if(!$('#lobby').hidden&&joining){returnToLobby();return 'login';}
+  notice('连接恢复后再返回家园；也可使用连接面板返回登录。');return 'connection';
+ }
+ if(state.invite){notice('请先处理当前邀请。');return 'invite';}
+ if(state.combat){confirmGame('确定结束本次远征，返回家园？',leaveExpedition);return 'expedition';}
+ if(state.party){confirmGame('确定结束当前挑战，返回广场？',()=>partySend(state.party?.phase==='done'?'return':'cancel'));return 'activity';}
+ if(state.activity||state.race||state.dates57?.active){notice('请先通过当前活动的结束入口退出，再返回家园。');return 'activity';}
+ if(me().scene!=='home'){
+  if(navAuto?.goal==='home'){notice('正在返回家园，请沿路线前进。');return 'home-route';}
+  if(state.navigation?.busy){notice('请先结束当前活动。');return 'activity';}
+  setNavigation('home');beginAutoNavigation();
+  if(!navAuto)notice('请依照地图返回家园；共同航行需要伙伴配合。');
+  else notice('正在按正常路线返回家园。海上入口仍需确认互动。');
+  return 'home-route';
+ }
+ confirmGame('返回登录界面？家园存档会保留。',returnToLobby);return 'lobby-confirm';
+}
+addEventListener('popstate',event=>{
+ if(event.state?.[backKey]!=='base'||!hybridControls()||backBusy)return;
+ mobileBackCount++;
+ const active=$('#lobby').hidden||joining||textEditor(document.activeElement);
+ if(!active){mobileBackLast='exit';history.back();return;}
+ backBusy=true;
+ try{armMobileBack();mobileBackLast=backLayer();}finally{backBusy=false;}
+});
+document.addEventListener('focusin',e=>{
+ if(!hybridControls()||!textEditor(e.target))return;
+ if(editingLandscape===null){editingLandscape=virtualLandscape();editingHeight=window.visualViewport?.height||innerHeight;}
+ armMobileBack();syncViewportR08();
+});
+document.addEventListener('focusout',()=>{
+ queueMicrotask(()=>{if(textEditor(document.activeElement))return;editingLandscape=null;editingHeight=0;keyboardRaised=false;syncVirtualLandscape();syncViewportR08();});
+});
+screen.orientation?.addEventListener?.('change',()=>{
+ if(editingLandscape!==null)editingLandscape=!landscapeTouch.matches;
+ syncOrientationGate();syncViewportR08();
+});
+window.banyuImmersiveDiagnostics=()=>({mode:immersiveMode(),fullscreen:fullscreenActive(),standalone:standaloneActive(),fullscreenAttempt,orientationLock:immersiveLock,rotated:virtualLandscape(),keyboardRaised,editing:textEditor(document.activeElement),guard:history.state?.[backKey]||null,backCount:mobileBackCount,lastBack:mobileBackLast});
+
 
 // 5.7: choice of outings, real route, consent and durable illustrated postcards.
 let dateTab='places',dateSignature='';
