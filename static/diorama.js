@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=touch2';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -25,6 +25,8 @@ let musicEnabled=localStorage.getItem('banyu-bgm')!=='off',musicContext=null,mus
 const guidePreference = 'banyu-guide-seen';
 const touchControls = matchMedia('(any-pointer: coarse), (pointer: coarse), (max-width: 760px)');
 const landscapeTouch = matchMedia('(orientation: landscape)');
+const wechatAndroid=/Android/i.test(navigator.userAgent)&&/MicroMessenger/i.test(navigator.userAgent);
+document.documentElement.classList.toggle('wechat-android',wechatAndroid);
 const hybridControls=()=>touchControls.matches||(navigator.maxTouchPoints>0&&Math.min(innerWidth,innerHeight)<=600);
 let entryMode='duo',roomMode='duo';
 const soloPlay=()=>state?.world?.mode==='solo';
@@ -53,12 +55,15 @@ function syncViewportR08(){
  const w=Math.max(1,Math.floor(normal&&vv?Math.min(innerWidth,vv.width):innerWidth));
  const h=Math.max(1,Math.floor(normal&&vv?Math.min(innerHeight,vv.height):innerHeight));
  const rotated=virtualLandscape(),root=document.documentElement;
+ root.style.setProperty('--r08-vtop',(normal&&vv?Math.max(0,vv.offsetTop||0):0)+'px');
+ root.style.setProperty('--r08-vleft',(normal&&vv?Math.max(0,vv.offsetLeft||0):0)+'px');
  root.style.setProperty('--r08-pw',w+'px');root.style.setProperty('--r08-ph',h+'px');
  root.style.setProperty('--r08-lw',(rotated?h:w)+'px');root.style.setProperty('--r08-lh',(rotated?w:h)+'px');
  root.classList.toggle('lobby-tight-r08',(rotated?w:h)<340);
 }
 syncViewportR08();
 window.visualViewport?.addEventListener('resize',syncViewportR08);
+window.visualViewport?.addEventListener('scroll',syncViewportR08);
 window.addEventListener('resize',syncViewportR08);
 let state, id, socket, room, stateAt, retry, noticeTimer, lastEvent;
 let guideMode = localStorage.getItem(guidePreference) ? null : 'move';
@@ -479,6 +484,11 @@ function renderStatus() {
   const t = now();
   const current=me()?.scene||'home',inside=current==='interior',inTown=current==='town',atSea=current==='sea',onIsland=current==='island';
   document.body.dataset.scene = combat?.mode || current;
+  $('#homeIndex').hidden=!!(combat||state.party||state.activity||state.race)||current==='home';
+  $('#homeIndex').disabled=!!state.invite||!!state.navigation?.busy;
+  $('#battleHome').hidden=!(combat?.mode==='dungeon'&&hybridControls()&&combat.phase==='playing');
+  $('#battleHome').disabled=!!state.invite;
+  $('#battleHome').textContent=state.invite?.kind==='leave'?'等待确认':'回家';
   document.body.classList.toggle('battle-mobile',!!combat);
   const terminal=!!combat&&['won','lost'].includes(combat.phase);
   const wasTerminal=document.body.classList.contains('battle-finished');
@@ -568,6 +578,7 @@ function renderStatus() {
 
   if (combat) {
     $('#battle').dataset.phase = combat.phase;
+    $('#battle').dataset.paused=String(!!combat.pausedAt);
     $('#battle').dataset.expanded=String(battleExpanded);
     $('#battle').dataset.role = actor?.role || '';
     $('.skills').dataset.role = actor?.role || '';
@@ -591,7 +602,7 @@ function renderStatus() {
     $('#battleStats').classList.toggle('gate-open',!!adv?.gateOpen);
     const link=$('#linkStatus');link.hidden=!adv;const ward=combat.sigils;link.textContent=solo?(ward?'站入青色符印即可破阵':`成功破阵 ${combat.wardsBroken||0} 次`):ward?`双人破阵 · 分别站入青色符印 ${ward.ready?.filter(v=>v.length).length||0}/2 · ${Math.max(0,Math.ceil(ward.until-t))}秒 · ${wardHint(ward,actor,t)}`:combat.phase==='playing'?`连携 ${combat.combos||0}次 · 3秒内交替命中同一敌人`:`连携 ${combat.combos||0}次 · 成功破阵 ${combat.wardsBroken||0}次`;link.classList.toggle('ward-active',!!ward);
     const score=$('#combatScore');score.hidden=combat.phase==='playing'||!combat.stats;score.textContent=Object.entries(combat.stats||{}).map(([slot,s])=>`${players.find(p=>String(p.id)===slot)?.name||'旅人'+slot}：${statText(s)}`).join('\n');
-    $('#leave').textContent = combat.returnAt ? '立即回家' : '结束远征';
+    $('#leave').textContent = combat.returnAt ? '立即回家' : '返回家园';
     renderBattleStatus(combat, actor, t);
   } else {
     battleExpanded=false;$('#battleDetails').setAttribute('aria-expanded','false');$('#battleDetails').textContent='详情';
@@ -1079,9 +1090,9 @@ function syncTouchLayout(){
  if(layoutKeyR10!==key){layoutKeyR10=key;inputTraceR10.layoutReset++;resetInput();}
  document.body.classList.toggle('touch-layout',hybridControls());document.body.classList.toggle('hybrid-layout',hybridControls());syncSecondaryTopMobile();syncOrientationGate();syncViewportR08();renderGuide();
 }
-const topbarMobile=$('.topbar');function syncTopbarMobile(){document.documentElement.style.setProperty('--mobile-top-edge',Math.ceil(topbarMobile.offsetTop+topbarMobile.offsetHeight+4)+'px');}
+const topbarMobile=$('.topbar');function syncTopbarMobile(){document.documentElement.style.setProperty('--mobile-top-edge',Math.ceil(topbarMobile.offsetTop+topbarMobile.offsetHeight+2)+'px');}
 if(typeof ResizeObserver==='function')new ResizeObserver(syncTopbarMobile).observe(topbarMobile);
-addEventListener('resize',syncTopbarMobile);syncTopbarMobile();
+addEventListener('resize',syncTopbarMobile);window.visualViewport?.addEventListener('resize',syncTopbarMobile);syncTopbarMobile();
 touchControls.addEventListener('change',syncTouchLayout);landscapeTouch.addEventListener('change',syncTouchLayout);window.addEventListener('resize',syncTouchLayout);syncTouchLayout();
 $('#moreToggle').onclick=()=>{const open=$('#moreToggle').getAttribute('aria-expanded')!=='true';$('#moreToggle').setAttribute('aria-expanded',String(open));document.body.classList.toggle('more-open',open);};
 $('#moreActions').addEventListener('click',e=>{if(!e.target.closest('button'))return;document.body.classList.remove('more-open');$('#moreToggle').setAttribute('aria-expanded','false');});
@@ -1124,7 +1135,9 @@ $('#interact').onclick = ()=>interact();
 function pauseWalking(){clearTap();if(state?.combat)send({type:'combat_move',dx:0,dy:0});else send({type:'move',dx:0,dy:0,autoPortal:false});}
 $('#tapStop').onclick=pauseWalking;
 $('#trailCheck').onclick = () => send({type:'trail_check'});
-$('#leave').onclick = () => send({type:'combat_leave'});
+function leaveExpedition(){if(!connected||!state?.combat||state.invite)return;resetInput();send({type:'combat_leave'});}
+$('#leave').onclick = $('#battleHome').onclick = leaveExpedition;
+$('#homeIndex').onclick=()=>{if(!connected||!state||state.combat||state.invite)return;setNavigation('home');beginAutoNavigation();};
 $('#towerKind').onchange=()=>renderStatus();
 $('#build').onclick = () => send({type:'combat_build',kind:$('#towerKind').value});
 $('#sellTower').onclick=()=>send({type:'combat_sell_tower'});
@@ -1658,8 +1671,9 @@ function navStep(){
  const result=computeNavStep();navMemo={state,goal:navGoal,result};return result;
 }
 function setNavigation(key){clearTap();navGoal=key;for(const sel of ['#mapDialog','#journeyDialog'])if($(sel).open)$(sel).close();renderNavigation();}
-let mapSelected='home';
-function openMap(keepSelection=false){if(!connected||!state||state.combat||state.party||blockingInvite()||all('dialog[open]').length)return;resetForDialog();if(keepSelection!==true)mapSelected=typeof navGoal==='string'&&navGoal!=='partner'?navGoal:(me()?.scene||'home');mapSignature='';$('#mapDialog').showModal();$('#mapScrollR09').scrollTop=0;renderWorldMap();}
+let mapSelected=null,mapListOpen=false;
+function syncAtlasPanel(){const list=$('#mapDestinations'),preview=$('#mapPreview'),panel=$('#mapScrollR09');list.hidden=!mapListOpen;preview.hidden=mapListOpen||!mapSelected;panel.hidden=!mapListOpen&&!mapSelected;$('#mapDetailTitle').textContent=mapListOpen?'地点列表':'地点详情';$('#mapListToggle').setAttribute('aria-expanded',String(mapListOpen));}
+function openMap(keepSelection=false){if(!connected||!state||state.combat||state.party||blockingInvite()||all('dialog[open]').length)return;resetForDialog();if(keepSelection!==true)mapSelected=null;mapListOpen=false;resetAtlasView();mapSignature='';$('#mapDialog').showModal();syncAtlasPanel();$('#mapScrollR09').scrollTop=0;renderWorldMap();}
 const atlasDescriptions={bamboo:'穿过神秘森林，寻找竹鹿、风铃古亭与竹根木匣。',lostruins:'沿竹林古道前行，调查石碑、月光蝶与双星宝匣。',hiddenbay:'从海岸牧场进入，发现天然石拱、翠鸟与潮汐宝藏。',coastfarm:'海岸家园的新区域：鸡舍、鸭塘、鱼池、居民委托和自然发现。',yard60:'自由布置、种花、长椅和双人秋千。',home:'共同生活、花园、垂钓和远征的起点。',interior:'摆放家具、烹饪和休息。',bedroom:'独立卧室，可自由布置。',kitchen60:'独立厨房，可烹饪和布置。',town:'农田、铁匠、集市与出海码头。',park:'餐厅、竞速、竞技和默契挑战。',forest:'自然图鉴、香草、林间营火和古树秘密。',mountain:'观景、山野资源与通往小镇的山道。',cave:'矿晶与需要两人开启的宝箱。',sea:'两人共同登船，可海钓、寻宝和登陆。',island:'随本次航线探索不同海岛。',fern:'蕨语岛，可在发起出海邀请时指定。',amber:'琥珀湾，可在发起出海邀请时指定。',moon:'月影礁，可在发起出海邀请时指定。'};
 function atlasRoute(src,dst){const named=['fern','amber','moon'].includes(dst),v=state.exploration?.voyage;let goal=dst,notes=[];
  if(dst==='mountain'&&!state.world.unlocked?.includes('mountain')){goal='forest';notes.push('抵达森林后调查中央路标，再继续前往山脉。');}
@@ -1667,16 +1681,17 @@ function atlasRoute(src,dst){const named=['fern','amber','moon'].includes(dst),v
  let edges=pathTo(src,goal);if(named&&edges&&goal==='sea'){const land=(state.navigation?.edges||[]).find(e=>e.from==='sea'&&e.to==='island');if(land)edges=[...edges,land];}if(edges?.some(e=>['sail','land','embark'].includes(e.kind)))notes.push(soloPlay()?'靠近对应码头、登陆点后即可独自航行。':'出海、登陆及登船需伙伴同行，并满足原有交互条件。');
  if(!soloPlay()&&edges?.some(e=>e.kind==='sail')&&state.players.length<2)notes.push('伙伴当前离线，可以先前往码头等待。');
  return {edges:edges||[],notes,unavailable:edges===null,arrived:src===dst&&!named};}
-function selectMapDestination(key){mapSelected=key;mapSignature='';renderWorldMap();}
-function renderAtlasPreview(plan,src,visited){const root=$('#mapPreview');root.replaceChildren();const title=document.createElement('h3');title.textContent=placeName(mapSelected);root.append(title);const line=document.createElement('p');line.textContent=(soloPlay()?({home:'个人生活、花园、垂钓与家园。',cave:'矿晶与可独自开启的宝箱。',sea:'独自驾驶小船，可海钓、寻宝和登陆。'}[mapSelected]):null)||atlasDescriptions[mapSelected]||'';root.append(line);const region=state.region_journey?.regions?.find(q=>q.id===mapSelected);if(region){const info=document.createElement('p');info.className='map-region-progress';info.textContent='共同探索 '+region.done+'/'+region.total+' · '+(region.claimed?'奖励已领取':region.done===region.total?'可领取奖励':'尚有待发现内容');root.append(info);const btn=conversationButton('区域详情',()=>{const dialog=$('#mapDialog');dialog.addEventListener('close',()=>openRegionJourney('explore'),{once:true});dialog.close();});root.append(btn);}const route=document.createElement('p');route.textContent=plan.arrived?'已经在这里':plan.unavailable?'暂时没有可用路线':`路线：${[src,...plan.edges.map(e=>e.to)].map(k=>k==='island'&&['fern','amber','moon'].includes(mapSelected)?placeName(mapSelected):placeName(k)).join(' → ')}${mapSelected==='mountain'&&!state.world.unlocked?.includes('mountain')?' → 调查路标 → 冒险山脉':''}`;root.append(route);for(const note of plan.notes){const p=document.createElement('p');p.textContent=note;root.append(p);}const go=conversationButton('仅查看路线',()=>setNavigation(mapSelected));go.id='atlasStart';go.disabled=plan.arrived||plan.unavailable||!!state.navigation?.busy;const auto=conversationButton('自动前往',()=>{const goal=mapSelected,d=$('#mapDialog');d.addEventListener('close',()=>{if(connected){setNavigation(goal);beginAutoNavigation();}},{once:true});d.close();});auto.id='atlasAuto';auto.disabled=go.disabled;root.append(auto,go);}
+function selectMapDestination(key){mapSelected=key;mapListOpen=false;syncAtlasPanel();$('#mapScrollR09').scrollTop=0;mapSignature='';renderWorldMap();}
+function renderAtlasPreview(plan,src,visited){const root=$('#mapPreview');root.replaceChildren();const title=document.createElement('h3');title.textContent=placeName(mapSelected);root.append(title);const line=document.createElement('p');line.textContent=(soloPlay()?({home:'个人生活、花园、垂钓与家园。',cave:'矿晶与可独自开启的宝箱。',sea:'独自驾驶小船，可海钓、寻宝和登陆。'}[mapSelected]):null)||atlasDescriptions[mapSelected]||'';root.append(line);const region=state.region_journey?.regions?.find(q=>q.id===mapSelected);if(region){const info=document.createElement('p');info.className='map-region-progress';info.textContent='共同探索 '+region.done+'/'+region.total+' · '+(region.claimed?'奖励已领取':region.done===region.total?'可领取奖励':'尚有待发现内容');root.append(info);const btn=conversationButton('区域详情',()=>{const dialog=$('#mapDialog');dialog.addEventListener('close',()=>openRegionJourney('explore'),{once:true});dialog.close();});root.append(btn);}const route=document.createElement('p');route.textContent=plan.arrived?'已经在这里':plan.unavailable?'暂时没有可用路线':`路线：${[src,...plan.edges.map(e=>e.to)].map(k=>k==='island'&&['fern','amber','moon'].includes(mapSelected)?placeName(mapSelected):placeName(k)).join(' → ')}${mapSelected==='mountain'&&!state.world.unlocked?.includes('mountain')?' → 调查路标 → 冒险山脉':''}`;root.append(route);for(const note of plan.notes){const p=document.createElement('p');p.textContent=note;root.append(p);}const go=conversationButton('仅查看路线',()=>setNavigation(mapSelected));go.id='atlasStart';go.disabled=plan.arrived||plan.unavailable||!!state.navigation?.busy;const auto=conversationButton('自动前往',()=>{const goal=mapSelected,d=$('#mapDialog');d.addEventListener('close',()=>{if(connected){setNavigation(goal);beginAutoNavigation();}},{once:true});d.close();});auto.id='atlasAuto';auto.disabled=go.disabled;root.append(auto,go);if(['home','interior','town','park','forest','mountain'].includes(mapSelected)&&['home','interior','town','park','forest','mountain'].includes(src)&&visited.includes(mapSelected)&&mapSelected!==src&&visited.includes(src)){const dst=mapSelected,fast=conversationButton('快旅',()=>{clearTap();send({type:'navigation',action:'travel',destination:dst});$('#mapDialog').close();navGoal=null;});fast.disabled=!!state.navigation?.busy;root.append(fast);}}
 function renderWorldMap(){const own=me();if(!own)return;const src=own.scene||'home',partner=state.players.find(p=>p.id!==id),v=state.exploration?.voyage;const visited=state.world.navigation?.[String(id)]||['home'];const sig=JSON.stringify([src,partner?.scene,visited,state.navigation?.edges,state.navigation?.busy,v?.destinations,v?.island,mapSelected,!!partner,state.world.unlocked,state.region_journey?.regions]);if(sig===mapSignature)return;mapSignature=sig;
  $('#mapPosition').textContent=`你在 ${placeName(src)} · ${soloPlay()?'独自生活':partner?'伙伴在 '+placeName(partner.scene||'home'):'伙伴离线'}`;
  const regionList=state.region_journey?.regions||[];$('#mapFogSummary').textContent='共同探索 · '+regionList.filter(q=>q.visited).length+'/'+regionList.length+'区域已到访 · 灰色为个人尚未到访';
  const svg=$('#worldChart'),NS='http://www.w3.org/2000/svg';svg.replaceChildren();function shape(tag,attrs,text){const el=document.createElementNS(NS,tag);for(const [k,val] of Object.entries(attrs))el.setAttribute(k,val);if(text)el.textContent=text;svg.append(el);return el;}
- shape('rect',{width:440,height:244,rx:9,fill:'#315960'});const preview=atlasRoute(src,mapSelected);const activeEdges=new Set(preview.edges.map(e=>e.from+'>'+e.to));shape('path',{d:'M18 28 Q90 0 161 15 Q256 2 352 12 Q430 25 425 120 L420 219 Q369 241 310 220 L275 152 Q242 152 160 148 L90 190 Q12 192 18 28Z',fill:'#819c75',stroke:'#c5bf9a','stroke-width':3});
+ shape('rect',{width:440,height:244,rx:9,fill:'#315960'});const preview=mapSelected?atlasRoute(src,mapSelected):{edges:[],notes:[]};const activeEdges=new Set(preview.edges.map(e=>e.from+'>'+e.to));shape('path',{d:'M18 28 Q90 0 161 15 Q256 2 352 12 Q430 25 425 120 L420 219 Q369 241 310 220 L275 152 Q242 152 160 148 L90 190 Q12 192 18 28Z',fill:'#819c75',stroke:'#c5bf9a','stroke-width':3});
  for(const e of state.navigation?.edges||[]){const a=chartNodes[e.from],b=chartNodes[e.to];if(!a||!b)continue;shape('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:activeEdges.has(e.from+'>'+e.to)||activeEdges.has(e.to+'>'+e.from)?'#fff1a1':e.locked?'#82918a':'#d0c5a5','stroke-width':activeEdges.has(e.from+'>'+e.to)||activeEdges.has(e.to+'>'+e.from)?5:e.kind==='walk'?3:2,'stroke-dasharray':e.kind==='walk'?'0':'5 4'});}
  for(const [key,[x,y]] of Object.entries(chartNodes)){if(['cave','coastfarm','bamboo','lostruins','hiddenbay'].includes(key)&&!state.navigation?.names?.[key])continue;const here=key===src,there=key===(partner?.scene||'__'),locked=key==='mountain'&&!state.world.unlocked?.includes('mountain'),selected=key===mapSelected||key==='island'&&['fern','amber','moon'].includes(mapSelected);const discovered=visited.includes(key)||here;const g=shape('g',{role:'button',tabindex:0,'aria-label':placeName(key),'aria-pressed':String(selected),'data-fog':String(!discovered)});const rect=shape('rect',{x:x-36,y:y-11,width:72,height:24,rx:7,fill:here?'#efe1ad':selected?'#5d826c':!discovered||locked?'#64766a':'#203c35',stroke:there?'#77e1ce':selected?'#fff0ab':'#d0c6a1','stroke-width':there||selected?2.6:1});g.append(rect);g.append(shape('text',{x,y:y+4,'text-anchor':'middle','font-size':10,fill:here?'#31463b':'#fff0d0'},key==='island'?'探索海岛':placeName(key)));if(here)g.append(shape('circle',{cx:x-31,cy:y-8,r:3,fill:'#f7bc55'}));g.onclick=()=>selectMapDestination(key);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectMapDestination(key);}};}
- renderAtlasPreview(preview,src,visited);
+ if(mapSelected)renderAtlasPreview(preview,src,visited);else $('#mapPreview').replaceChildren();
+ syncAtlasPanel();
  const root=$('#mapDestinations');root.replaceChildren();for(const key of ['home',...(state.navigation?.names?.coastfarm?['coastfarm']:[]),'yard60','interior',...['bedroom','kitchen60'].filter(k=>state.navigation?.names?.[k]),'town','park','forest','mountain',...Object.keys(state.wildjourney?.names||{}),'sea','fern','amber','moon',...(state.navigation?.names?.cave?['cave']:[])]){const row=document.createElement('div');row.className='map-destination';row.dataset.selected=String(key===mapSelected);row.dataset.fog=String(!visited.includes(key)&&src!==key);const name=document.createElement('span');name.textContent=placeName(key)+(visited.includes(key)||src===key?' · 已到访':' · 尚未到访')+(key==='mountain'&&!state.world.unlocked?.includes('mountain')?' · 需森林路标解锁':'')+(v?.destinations?.includes(key)?' · 本次航线':'');row.append(name);const go=document.createElement('button');go.textContent='查看';go.onclick=()=>selectMapDestination(key);row.append(go);if(['home','interior','town','park','forest','mountain'].includes(key)&&['home','interior','town','park','forest','mountain'].includes(src)&&visited.includes(key)&&key!==src&&visited.includes(src)){const fast=document.createElement('button');fast.textContent='快旅';fast.disabled=!!state.navigation?.busy;fast.onclick=()=>{clearTap();send({type:'navigation',action:'travel',destination:key});$('#mapDialog').close();navGoal=null;};row.append(fast);}root.append(row);}
  $('#mapPartner').disabled=!partner;
 }
@@ -1735,6 +1750,32 @@ $('#worldMap').onclick=openMap;$('#navCancel').onclick=()=>{clearTap();navGoal=n
 $('#mapCloseR09').onclick=()=>$('#mapDialog').close();
 // A rotated top-layer modal needs logical-axis drag, not physical vertical scroll.
 const mapScrollR09=$('#mapScrollR09');
+// Atlas viewport is independent of the scrollable detail sheet. Use SVG's
+// inverse screen matrix so rotated Android portrait uses the same map coordinates.
+const atlasSvg=$('#worldChart'),atlasTouches=new Map();
+let atlasView={x:0,y:0,w:440,h:244},atlasGesture=null,atlasClickUntil=0;
+function applyAtlasView(x,y,w){w=Math.max(146.667,Math.min(440,w));const h=w*244/440;atlasView={x:Math.max(0,Math.min(440-w,x)),y:Math.max(0,Math.min(244-h,y)),w,h};atlasSvg.setAttribute('viewBox',[atlasView.x,atlasView.y,w,h].join(' '));}
+function resetAtlasView(){atlasTouches.clear();atlasGesture=null;atlasClickUntil=0;applyAtlasView(0,0,440);}
+function atlasPoint(clientX,clientY){const matrix=atlasSvg.getScreenCTM();if(!matrix)return null;const p=atlasSvg.createSVGPoint();p.x=clientX;p.y=clientY;return p.matrixTransform(matrix.inverse());}
+function atlasZoom(f,clientX,clientY){const p=atlasPoint(clientX,clientY);if(!p)return;const old=atlasView,w=Math.max(146.667,Math.min(440,old.w/f)),k=w/old.w;applyAtlasView(p.x-(p.x-old.x)*k,p.y-(p.y-old.y)*k,w);}
+function atlasCenterZoom(f){const b=atlasSvg.getBoundingClientRect();atlasZoom(f,b.x+b.width/2,b.y+b.height/2);}
+$('#atlasZoomIn').onclick=()=>atlasCenterZoom(1.3);$('#atlasZoomOut').onclick=()=>atlasCenterZoom(1/1.3);$('#atlasZoomReset').onclick=resetAtlasView;
+$('#mapListToggle').onclick=()=>{mapListOpen=!mapListOpen;if(!mapListOpen)mapSelected=null;syncAtlasPanel();mapScrollR09.scrollTop=0;mapSignature='';renderWorldMap();};
+$('#mapDetailClose').onclick=()=>{mapSelected=null;mapListOpen=false;syncAtlasPanel();mapSignature='';renderWorldMap();};
+atlasSvg.addEventListener('wheel',e=>{e.preventDefault();atlasZoom(Math.exp(-e.deltaY*.002),e.clientX,e.clientY);},{passive:false});
+function atlasDown(e){if(e.pointerType==='mouse'&&e.button!==0)return;atlasClickUntil=0;atlasTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});atlasGesture=null;}
+function atlasMove(e){const old=atlasTouches.get(e.pointerId);if(!old)return;const next={x:e.clientX,y:e.clientY};const others=[...atlasTouches].filter(([id])=>id!==e.pointerId);if(!atlasGesture&&!others.length&&Math.hypot(next.x-old.x,next.y-old.y)<6)return;
+ if(!atlasGesture){atlasGesture=true;for(const id of atlasTouches.keys())try{atlasSvg.setPointerCapture(id);}catch{}}
+ if(e.cancelable)e.preventDefault();atlasClickUntil=performance.now()+450;
+ if(others.length){const other=others[0][1],before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(next.x-other.x,next.y-other.y);if(before>4&&after>4)atlasZoom(after/before,(next.x+other.x)/2,(next.y+other.y)/2);}
+ else{const a=atlasPoint(old.x,old.y),b=atlasPoint(next.x,next.y);if(a&&b)applyAtlasView(atlasView.x+a.x-b.x,atlasView.y+a.y-b.y,atlasView.w);}
+ atlasTouches.set(e.pointerId,next);
+}
+function atlasUp(e){atlasTouches.delete(e.pointerId);if(atlasGesture)atlasClickUntil=performance.now()+450;if(!atlasTouches.size)atlasGesture=null;}
+atlasSvg.addEventListener('pointerdown',atlasDown);atlasSvg.addEventListener('pointermove',atlasMove,{passive:false});for(const type of ['pointerup','pointercancel','lostpointercapture'])atlasSvg.addEventListener(type,atlasUp);
+atlasSvg.addEventListener('click',e=>{if(e.detail!==0&&performance.now()<atlasClickUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
+$('#mapDialog').addEventListener('close',resetAtlasView);
+
 
 
 $('#islandGuide').onclick=()=>{navGoal='home';renderNavigation();};

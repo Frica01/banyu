@@ -148,6 +148,15 @@ const battleOutfit=key=>`rc3-battle-${key}`;
 const directionSheet=key=>'rc8-'+key.slice(4);
 const immersiveArt=['rc2-interior',...['park','kitchen','race','arena','puzzle'].map(k=>'party34-'+k)];
 const directionFor=(dx,dy,previous='front')=>Math.hypot(dx,dy)<.01?previous:Math.abs(dx)>Math.abs(dy)*(previous==='side'?.68:1.05)?'side':dy<0?'back':'front';
+// Separate visual facing from position interpolation and attack target changes.
+// A turn must persist for 65ms; an ongoing attack/cast keeps its initial facing.
+export function battleFacingR16(previous,desired,poseKey,dt){
+ const next=desired.direction+':'+Number(desired.direction==='side'&&desired.flip);
+ const s=previous?{...previous}:{key:next,pending:next,age:0,pose:null};
+ if(poseKey&&s.pose!==poseKey){s.key=next;s.pending=next;s.age=0;s.pose=poseKey;}
+ else if(!poseKey){s.pose=null;if(next===s.key){s.pending=next;s.age=0;}else{if(s.pending!==next){s.pending=next;s.age=0;}s.age+=Math.max(0,Math.min(.1,dt));if(s.age>=.065){s.key=next;s.age=0;}}}
+ const [direction,flip]=s.key.split(':');return {...s,direction,flip:flip==='1'};
+}
 // Beta 3 motion pass: cosmetic only; all server coordinates remain authoritative.
 const movementActive63=(was,gap,speed)=>gap>.65&&speed>(was?4:9);
 const idleBreath63=(t,id,reduce)=>reduce?1:1+Math.sin(t*2.1+id*1.7)*.009;
@@ -1945,6 +1954,14 @@ export function createGame(readState, options = {}) {
       if((!v.moving||battle&&activePose)&&facing&&Math.hypot(...facing)>.1)v.direction=directionFor(facing[0],facing[1],v.direction);
       if(facePartner&&Number.isFinite(actor.partnerX)&&Number.isFinite(actor.partnerY))v.direction=directionFor(actor.partnerX-v.x,actor.partnerY-v.y,v.direction);
       if(actor.handMotion?.moving){v.direction=actor.handMotion.direction;v.flip=actor.handMotion.flip;}
+      if(battle){
+        const moveDir=moving&&Math.hypot(actor.dx||0,actor.dy||0)>.15?[actor.dx,actor.dy]:null;
+        const dir=activePose||dash?actor.dir:moveDir;
+        const old=v.battleFacing;
+        const desired=dir&&Math.hypot(...dir)>.1?{direction:directionFor(dir[0],dir[1],old?.direction||v.direction),flip:dir[0]<0}:{direction:v.direction,flip:v.flip};
+        v.battleFacing=battleFacingR16(old,desired,activePose?actor.pose.kind+':'+actor.pose.until:dash?'dash:'+actor.dashUntil:null,dt);
+        v.direction=v.battleFacing.direction;v.flip=v.battleFacing.flip;
+      }
       const gestureFrame=!battle?(living&&!seated?16:actor.scenic?15:paired&&embrace64(social.mode)?18:paired&&social.mode==='dance'?16:paired&&social.mode==='hand'&&!moving?16:profile?.fishUntil>now?16:profile?.emote==='👋'&&profile?.emoteUntil>now?17:null):null;
       const handWalk=!battle&&paired&&social.mode==='hand'&&moving;
       const handFacing=paired&&social.mode==='hand'&&Number.isFinite(actor.partnerX)&&Math.abs(actor.partnerX-v.x)>3?actor.partnerX<v.x:v.flip;
