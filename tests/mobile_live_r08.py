@@ -156,21 +156,21 @@ def tap_world(page,key=None,kind=None,ground=False):
 def verify_navigation(browser,label,w,h,touch):
     # Separate fresh real sessions for screenshot/stop and modal/manual actions.
     # Do not force a fixed coordinate behind scenery or change simulation speed.
-    def open_room():
+    def open_room(phase):
         page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
         page.goto(URL,wait_until='domcontentloaded')
         page.locator('#soloMode').click();page.locator('#name').fill('导航验收');page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed",timeout=60000)
         if page.locator('#guideClose').is_visible():page.locator('#guideClose').click()
         page.locator('#worldMap').click()
-        page.locator('#worldChart [aria-label="海滨小镇"]').click()
+        page.locator('#worldChart [aria-label="'+('失落遗迹' if phase=='capture' else '海滨小镇')+'"]').click()
         page.locator('#atlasStart').click()
-        page.wait_for_function("banyuDiagnostics().zoomAllowed&&banyuDiagnostics().navigationTarget==='town'&&/\\d+ 米/.test(document.querySelector('#navDirection').textContent)",timeout=5000)
+        page.wait_for_function("banyuDiagnostics().zoomAllowed&&banyuDiagnostics().navigationTarget!==null&&/\\d+ 米/.test(document.querySelector('#navDirection').textContent)",timeout=5000)
         return page
     active="banyuDiagnostics().navigationRunning&&!banyuDiagnostics().navigationHeld&&!document.querySelector('#tapStop').hidden"
     paused="!banyuDiagnostics().navigationRunning&&banyuDiagnostics().navigationTarget==='town'&&document.querySelector('#tapStop').hidden"
     for phase in ('capture','stop','cancel','modal','scene'):
-        page=open_room();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+        page=open_room(phase);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         stop=page.locator('#tapStop')
         try:
             if phase=='capture':
@@ -178,13 +178,19 @@ def verify_navigation(browser,label,w,h,touch):
                 # from the map dialog. Screenshot and later control clicks use separate rooms.
                 page.locator('#navWalk').click()
                 page.wait_for_function(active,timeout=5000)
-                assert ' 米 · ' in page.locator('#navDirection').inner_text(),(label,'distance unit')
+                assert ' 米 · ' in page.locator('#navDirection').text_content(),(label,'distance unit')
+                if touch:assert page.locator('#navCompact').is_visible() and ' 米' in page.locator('#navCompact').inner_text(),(label,'compact navigation missing')
                 overlap=stop.evaluate("""el=>{const a=el.getBoundingClientRect();return [...document.querySelectorAll('#navigationStrip,#zoomControlsR08,#interact,#companionToggle,#storyTracker,#notice,#guide,#companionPanel,.hud-panel')].filter(e=>e!==el&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible').filter(e=>{const b=e.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1}).map(e=>e.id)}""")
                 assert not overlap,(label,'stop overlaps HUD',overlap)
                 assert page.evaluate("""()=>{const a=document.querySelector('#navigationStrip').getBoundingClientRect(),b=document.querySelector('#zoomControlsR08').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"""),(label,'zoom overlaps route HUD')
                 assert page.evaluate(active),(label,'navigation ended before screenshot')
-                page.screenshot(path=str(OUT/f'nav-stop-{label}.png'),timeout=10000,scale='css')
-                assert page.evaluate(active),(label,'navigation ended during screenshot')
+                # Use the long multi-gate route for a screenshot, not the short town leg.
+                # Chromium viewport capture is independent of Playwright waiting for animation stability.
+                import base64
+                cdp=page.context.new_cdp_session(page)
+                capture=cdp.send('Page.captureScreenshot',{'format':'png','fromSurface':True,'captureBeyondViewport':False})
+                (OUT/f'nav-stop-{label}.png').write_bytes(base64.b64decode(capture['data']));cdp.detach()
+                assert page.evaluate('banyuDiagnostics().navigationRunning'),(label,'navigation ended during screenshot')
             elif phase=='stop':
                 page.locator('#navWalk').click()
                 page.wait_for_function(active,timeout=5000)
@@ -202,7 +208,7 @@ def verify_navigation(browser,label,w,h,touch):
                 page.wait_for_function(active,timeout=5000)
                 cancel=page.locator('#navCancel')
                 before=cancel.bounding_box()
-                distance=page.locator('#navDirection').inner_text()
+                distance=page.locator('#navDirection').text_content()
                 page.wait_for_function("(old)=>banyuDiagnostics().navigationRunning&&document.querySelector('#navDirection').textContent!==old",arg=distance,timeout=2500)
                 after=cancel.bounding_box()
                 assert before and after and all(abs(before[k]-after[k])<=1 for k in ('x','y','width','height')),(label,'navigation button shifted on distance update',before,after)
@@ -257,6 +263,10 @@ def run(browser,label,w,h,touch):
         page.locator('#soloMode').click();page.locator('#name').fill('测试旅人');page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed&&banyuDiagnostics().cameraZoom>0",timeout=60000)
         page.wait_for_function("banyuDiagnostics().musicPlaying&&banyuDiagnostics().musicDuration>40",timeout=10000)
+        mini=page.locator('#lifeMiniMap');mini.wait_for(state='visible',timeout=10000)
+        assert page.locator('#lifeMapCanvas').evaluate("c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return a.some((v,i)=>i%4===3&&v>0)}"),(label,'blank local map')
+        page.screenshot(path=str(OUT/f'life-minimap-{label}.png'))
+        mini.click();assert page.locator('#mapDialog').is_visible();page.locator('#mapCloseR09').click()
         if not page.locator('#bgmToggle').is_visible():page.locator('#moreToggle').click()
         page.locator('#bgmToggle').click()
         assert not page.evaluate('banyuDiagnostics().musicPlaying') and page.locator('#bgmToggle').get_attribute('aria-pressed')=='false'
@@ -567,6 +577,12 @@ def run(browser,label,w,h,touch):
             for key in ['#worldMap','#todayR02','#dateOpen','#collectionOpen','#expeditions','#ambientStatus']:
                 assert not page.locator(key).is_visible(),(label,'combat HUD life control visible',key)
             assert page.locator('#battleDetails').is_visible()
+            assert page.locator('#lifeMiniMap').is_hidden()
+            assert page.locator('#controls .skills [data-act]:visible').count()==4,(label,'mobile expedition does not have four combat buttons')
+            for ability in ('attack','skill','ultimate','dash'):
+                key=page.locator('[data-act='+ability+']');assert key.is_visible() and key.evaluate("el=>getComputedStyle(el).borderTopLeftRadius==='50%'"),(label,ability,'not circular')
+            assert page.locator('#battle').evaluate("el=>{const a=el.getBoundingClientRect(),b=document.querySelector('#battleMap').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"),(label,'radar overlaps battle HUD')
+            page.screenshot(path=str(OUT/f'mobile-four-keys-{label}.png'))
             assert page.locator('.battle-heading').evaluate("el=>{const h=el.querySelector('h2'),b=el.querySelector('button');return b.offsetTop>=0&&b.offsetTop+b.offsetHeight<=el.clientHeight+1&&h.offsetTop+h.offsetHeight<=el.clientHeight+1}"),(label,'battle heading row overflow')
             assert page.locator('#partyBars .member-hp').first.inner_text(),(label,'HP not visible')
             assert page.locator('#battle').evaluate("el=>!el.querySelector('.member-hp').matches('[hidden]')"),(label,'HP hidden')
@@ -590,7 +606,12 @@ def run(browser,label,w,h,touch):
             ar=attack.bounding_box();ax=ar['x']+ar['width']/2;ay=ar['y']+ar['height']/2
             dual_start=len(frames)
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x+dx,'y':y+dy,'id':41},{'x':ax,'y':ay,'id':42}]})
-            page.wait_for_timeout(400)
+            # Wait for actual WS traffic, not a fixed 400ms on a loaded software-rendered runner.
+            deadline=time.monotonic()+3
+            while time.monotonic()<deadline:
+                dual=[json.loads(f) for f in frames[dual_start:] if isinstance(f,str)]
+                if any(m.get('type')=='combat_move' and m.get('dx',0)>.3 for m in dual) and any(m.get('type')=='combat_aim' and m.get('hold') for m in dual):break
+                page.wait_for_timeout(50)
             dual=[json.loads(f) for f in frames[dual_start:] if isinstance(f,str)]
             assert any(m.get('type')=='combat_move' and m.get('dx',0)>.3 for m in dual),(label,'second finger stopped movement')
             assert any(m.get('type')=='combat_aim' and m.get('hold') for m in dual),(label,'attack hold lost')

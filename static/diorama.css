@@ -1051,3 +1051,37 @@ body:has(dialog[open]) #tapStop{visibility:hidden;pointer-events:none}
 
 /* Actual desktop navigation capture showed the existing central zoom control overlapping the route strip. */
 body.navigation-active-r03:not(.hybrid-layout) #zoomControlsR08{left:0;transform:none}
+
+
+/* MOBILE UX · 轻盈相伴 — touch-only chrome; authoritative combat and desktop controls remain intact. */
+#navCompact{display:none}
+#lifeMiniMap{position:absolute;right:calc(290px + max(10px,env(safe-area-inset-right)));top:92px;width:106px;padding:3px;background:#203934ed;border:1px solid #b9c9a37a;border-radius:10px;box-shadow:0 3px 12px #14251f55;color:#f5e8c8;z-index:2}
+#lifeMiniMap canvas{display:block;width:100%;height:auto;border-radius:6px;pointer-events:none}
+#lifeMapName{display:block;text-align:center;font-size:9px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.view476 #lifeMiniMap,body.battle-mobile #lifeMiniMap,body:has(dialog[open]) #lifeMiniMap{display:none!important}
+body.hybrid-layout .topbar{top:max(3px,env(safe-area-inset-top))}
+body.hybrid-layout #lifeMiniMap{top:calc(var(--mobile-top-edge,48px) + 2px);right:calc(35% + max(12px,env(safe-area-inset-right)));width:84px;min-height:44px}
+body.hybrid-layout.more-open #lifeMiniMap,body.hybrid-layout:has(#expeditions.open) #lifeMiniMap{display:none!important}
+body.hybrid-layout.navigation-active-r03:not(.battle-mobile) #navigationStrip:not([hidden]){width:min(43%,max(144px,calc(100% - 400px)));grid-template-columns:repeat(2,minmax(0,1fr));padding:3px 5px;gap:2px;bottom:max(7px,env(safe-area-inset-bottom));font-size:10px;border-radius:9px}
+body.hybrid-layout.navigation-active-r03 #navLocation,body.hybrid-layout.navigation-active-r03 #navDirection{display:none}
+body.hybrid-layout.navigation-active-r03 #navCompact{display:block;grid-column:1/-1;height:2.65em;line-height:1.25;overflow:hidden;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#f4ead1}
+body.hybrid-layout.navigation-active-r03 :is(#navWalk,#navCancel){width:100%;min-height:36px;max-width:none;margin:0;font-size:10px;padding:2px 1px}
+body.hybrid-layout:not(.battle-mobile) #controls .skills:has(#tapStop:not([hidden])){width:146px;max-width:146px}
+body.hybrid-layout:not(.battle-mobile) #controls .skills #tapStop{min-height:38px}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"]:not(.battle-finished) #controls .skills{display:grid;grid-template-columns:repeat(2,var(--skill-mobile));grid-template-rows:repeat(2,var(--skill-mobile));gap:5px;max-width:none;align-items:center;justify-items:center}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills :is([data-act="skill2"],[data-act="skill3"]){display:none!important}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act]{width:var(--skill-mobile);height:var(--skill-mobile);min-width:0;min-height:0;border-radius:50%;gap:0;touch-action:none;user-select:none;position:relative;padding:4px;justify-content:center}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="skill"]{grid-column:1;grid-row:1}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="ultimate"]{grid-column:2;grid-row:1}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="dash"]{grid-column:1;grid-row:2;transform:scale(.91)}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act="attack"]{grid-column:2;grid-row:2;transform:scale(1.05)}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act] .ability-icon{width:25px;height:25px;object-fit:contain}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act] .ability-name{font-size:9px;line-height:1.1;white-space:nowrap}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act] .ability-meta{display:none!important}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act] .ability-cooldown{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:700;background:#162d2ca8;z-index:1}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] .skills [data-act]::after{inset:0;width:100%;height:100%;border-radius:50%;background:conic-gradient(#f5dba3 var(--cool-progress,0%),transparent 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));opacity:.9}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"]:not(.battle-finished) #battleMap{left:auto;right:max(10px,env(safe-area-inset-right));top:calc(var(--mobile-top-edge,48px) + 2px);width:64px}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"]:not(.battle-finished) #battle{right:calc(72px + max(10px,env(safe-area-inset-right)));top:calc(var(--mobile-top-edge,48px) + 2px);width:min(150px,28%);max-width:28%;padding:3px 5px;max-height:max(76px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,48px) - var(--skill-mobile)*2 - 20px))}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"]:not(.battle-finished) #battle[data-expanded="true"]{width:min(224px,40%);max-width:40%}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] #battle[data-phase="playing"][data-expanded="false"] #roomRoute:not([hidden]){display:grid!important;margin:2px 0;gap:2px}
+body.hybrid-layout.battle-mobile[data-scene="dungeon"] #battle[data-expanded="false"] #roomRoute span{font-size:8px;padding:1px 0}

@@ -18,7 +18,7 @@ def available(r,p,q):
 
 def segment(r,scene,a,b,home_valid):
     n=max(1,math.ceil(math.dist(a,b)/5))
-    return all(175<=x<=1025 and 145<=y<=555 and atmosphere.valid(r,scene,x,y,home_valid) for i in range(n+1) for x,y in [(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n)])
+    return all((scene=='home' or 175<=x<=1025 and 145<=y<=555) and atmosphere.valid(r,scene,x,y,home_valid) for i in range(n+1) for x,y in [(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n)])
 
 def start(r,leader,mode,t,home_valid):
     people=list(r['players'].values());a=next((p for p in people if p['id']==leader),None);b=next((p for p in people if p['id']!=leader),None)

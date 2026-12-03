@@ -7,6 +7,15 @@ class NavigationTests(unittest.TestCase):
         self.w=migrate({'coins':0,'materials':0,'bridge':1,'plants':[],'furniture':[]});self.a={'id':0,'scene':'home','x':360,'y':310};self.b={'id':1,'scene':'home','x':390,'y':310};self.r={'world':self.w,'players':{'a':self.a,'b':self.b}};self.t=1000
     def at(self,p,point):p.update(x=point[0],y=point[1]);self.t+=2
     def go(self,dst,action='enter'):return n.handle(self.r,self.a,{'action':action,'destination':dst},self.t,main.walkable)
+    def test_expanded_home_keeps_existing_geometry_and_accepts_new_verges(self):
+        g=n.geometry(self.r)['home'];self.assertEqual(tuple(g['bounds']),n.HOME_BOUNDS)
+        for x,y in ((140,338),(1060,338),(600,120),(600,575),(360,310),(910,335)):
+            self.assertTrue(main.walkable(x,y,self.w),(x,y))
+        for x,y in ((119,338),(1081,338),(600,114),(600,586),(902,480),(360,200)):
+            self.assertFalse(main.walkable(x,y,self.w),(x,y))
+        import companionship
+        self.assertTrue(companionship.segment(self.r,'home',(140,338),(160,338),main.walkable))
+        self.assertFalse(companionship.segment(self.r,'home',(140,338),(110,338),main.walkable))
     def test_entry_requires_location_and_unlock(self):
         self.assertIn('入口',self.go('forest'));self.at(self.a,(490,410));self.assertIn('抵达',self.go('forest'));self.assertEqual(self.a['scene'],'forest');self.assertEqual(self.b['scene'],'home');self.at(self.a,(940,265));self.assertIn('解锁',self.go('mountain'));self.at(self.a,(600,300));self.go(None,'survey');self.assertIn('mountain',self.w['unlocked']);self.at(self.a,(940,265));self.go('mountain');self.assertEqual(self.a['scene'],'mountain');self.at(self.a,(940,265));self.go('town');self.assertEqual(self.a['scene'],'town')
     def test_auto_crossing_and_no_bounce(self):

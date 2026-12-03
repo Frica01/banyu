@@ -6,6 +6,22 @@ class TeamCombat(unittest.TestCase):
     def setUp(self):
         self.r={'players':{i:{'id':i} for i in range(2)},'world':migrate({'coins':100})}
         combat.start(self.r,'dungeon',100,{'0':'ranger','1':'arcanist'},'normal');self.g=self.r['combat'];self.a,self.b=self.g['actors'].values();self.e=self.g['enemies'][0];self.e.update(hp=200,max=200)
+    def test_mobile_four_key_role_kit(self):
+        # The mobile profile uses the original attack, skill, ultimate and dash
+        # messages. No extra power or platform-specific server advantage.
+        for role in combat.ROLES:
+            with self.subTest(role=role):
+                r={'players':{0:{'id':0},1:{'id':1}},'world':migrate({'coins':100})}
+                self.assertTrue(combat.start(r,'dungeon',100,{'0':role,'1':'support'},'normal'))
+                g=r['combat'];a,b=g['actors'].values()
+                for field in ('attack','skill','ultimate','dash'):
+                    self.assertTrue(combat.input_action(r,r['players'][0],{'type':'combat_'+field},101))
+                    self.assertFalse(combat.input_action(r,r['players'][0],{'type':'combat_'+field},101.01))
+                self.assertGreater(a['shield'],101)
+                if role=='support':
+                    b.update(x=a['x']+20,y=a['y'],hp=0)
+                    self.assertTrue(combat.input_action(r,r['players'][0],{'type':'combat_ultimate'},132))
+                    self.assertGreater(b['hp'],0)
     def test_alternate_and_cooldown(self):
         e=self.e;g=self.g
         combat.hit(g,e,20,100,0);combat.hit(g,e,20,101,0);self.assertEqual(g['combos'],0)
