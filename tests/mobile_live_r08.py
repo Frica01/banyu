@@ -196,8 +196,20 @@ def verify_navigation(browser,label,w,h,touch):
                 # The long multi-gate route avoids the old short town leg race.
                 # Playwright's CSS-scale viewport capture removes the unused CDP
                 # device-scale framebuffer margins seen in the actual mobile PNGs.
-                page.screenshot(path=str(OUT/f'nav-stop-{label}.png'),timeout=10000,scale='css')
-                assert page.evaluate('banyuDiagnostics().navigationRunning'),(label,'navigation ended during screenshot')
+                # A route can cross a portal while software Chromium is capturing.
+                # Only accept a frame if the route remains active on the same fully
+                # presented scene, with no loading overlay before or after capture.
+                presented=active+"&&banyuDiagnostics().zoomAllowed&&document.querySelector('#sceneLoading64').hidden"
+                frame=None
+                for _ in range(4):
+                    page.wait_for_function(presented,timeout=10000)
+                    scene=page.evaluate('banyuDiagnostics().player.scene')
+                    candidate=page.screenshot(timeout=10000,scale='css')
+                    if page.evaluate("(scene)=>banyuDiagnostics().navigationRunning&&!banyuDiagnostics().navigationHeld&&banyuDiagnostics().zoomAllowed&&document.querySelector('#sceneLoading64').hidden&&!document.querySelector('#tapStop').hidden&&banyuDiagnostics().player.scene===scene",scene):
+                        frame=candidate
+                        break
+                assert frame is not None,(label,'no fully presented active navigation screenshot')
+                (OUT/f'nav-stop-{label}.png').write_bytes(frame)
             elif phase=='stop':
                 page.locator('#navWalk').click()
                 page.wait_for_function(active,timeout=5000)
