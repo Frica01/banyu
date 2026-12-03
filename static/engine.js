@@ -864,7 +864,19 @@ export function createGame(readState, options = {}) {
       const bubble=this.labels.get(key);if(bubble){
         if(!bubble.getData('speech-style')){bubble.setData('speech-style',true);bubble.setStroke('#f9f0d9',0);bubble.setBackgroundColor('#f9f0d9');bubble.setPadding(8,5,8,5);}
         bubble.setDepth(1100);
-        const b=bubble.getBounds(),g=this.effects;g.fillStyle(0xf9f0d9,1).fillTriangle(x-5,b.bottom-1,x+5,b.bottom-1,x,b.bottom+7);
+        // Position in the visible camera rectangle, including rotated mobile HUD.
+        const cam=this.cameras.main,cx=cam.midPoint.x,cy=cam.midPoint.y,kx=cam.zoom/cam.width,ky=cam.zoom/cam.height;
+        const b=bubble.getBounds(),hw=b.width*kx/2,hh=b.height*ky/2,px=(x-cx)*kx+.5,py=(y*pitch-100-cy)*ky+.5;
+        const margin=.012,clamp=(v,h)=>Math.max(h+margin,Math.min(1-h-margin,v));
+        const clear=(u,v)=>u-hw>=margin-.0001&&u+hw<=1-margin+.0001&&v-hh>=margin-.0001&&v+hh<=1-margin+.0001&&!(this.speechHud||[]).some(([l,t,r,b])=>u+hw+.008>l&&u-hw-.008<r&&v+hh+.008>t&&v-hh-.008<b);
+        const candidates=[[px,py],[px,py+hh*2.6],[px,py+hh*4.2],[px-hw*1.5,py],[px+hw*1.5,py]];
+        for(const dy of [0,hh*2.6,hh*4.2,-hh*2.4,hh*6])for(const dx of [-hw*2.6,hw*2.6,-hw*4.2,hw*4.2])candidates.push([px+dx,py+dy]);
+        let pos=candidates.map(([u,v])=>[clamp(u,hw),clamp(v,hh)]).filter(([u,v])=>clear(u,v)).sort((a,b)=>Math.hypot((a[0]-px)*cam.width,(a[1]-py)*cam.height)-Math.hypot((b[0]-px)*cam.width,(b[1]-py)*cam.height))[0];
+        if(!pos||px<-.05||px>1.05||py<-.15||py>1.05){bubble.setVisible(false);this.ambientBubbleShown=false;return;}
+        bubble.setPosition(cx+(pos[0]-.5)/kx,cy+(pos[1]-.5)/ky);
+        const box=bubble.getBounds(),g=this.effects,headY=y*pitch-68;
+        const tx=Math.max(box.left+7,Math.min(box.right-7,x)),bottom=headY>=box.centerY,ty=bottom?box.bottom:box.top;
+        g.fillStyle(0xf9f0d9,1).fillTriangle(tx-5,ty,tx+5,ty,tx+(x<tx?-3:x>tx?3:0),ty+(bottom?7:-7));
       }
     }
 
@@ -962,7 +974,7 @@ export function createGame(readState, options = {}) {
     retryScenic64(){const key=this.loadingLandKey64;if(!key||this.pendingLand64)return;if(this.attemptLand64)this.attemptLand64[key]=0;if(this.retryLand64)this.retryLand64[key]=0;}
 
     update(ms, elapsed) {
-      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet, scenicView, viewZoom, viewAnchor} = readState();
+      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet, scenicView, viewZoom, viewAnchor,speechHud} = readState();
       if(!state){this.perfR05?.reset();this.retryScenic64();options.onSceneLoading?.(false);return;}this.quiet64=!!quiet;this.viewR03=!!scenicView&&!state.combat&&!state.party;
       let switched=false;
       const battle = state?.combat, mode = battle?.mode || (state?.players.find(p=>p.id===id)?.scene || 'home');
@@ -1007,7 +1019,7 @@ export function createGame(readState, options = {}) {
       const sharedSeat=!battle&&sharedActivity63(actors,mode,now);
       const sharedUmbrella=!battle&&state?.atmosphere?.weather==='rain'&&actors.length===2&&actors.every(a=>a.umbrella)&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<=62&&['home','town','forest','mountain','island','park','yard60'].includes(mode);
       this.bedPieces63=indoor60(mode)?(annex60(mode)?state?.world?.house60?.rooms?.[mode]?.furniture:state?.world?.interior)||[]:[];
-      this.viewer=me;this.worldHour=state?.atmosphere?.hour??12;this.light475=daylight475(this.worldHour,mode);this.interaction=interaction;this.markerTime=t;this.reducedMotion=this.reduceQueryR14?.matches??false;this.motionR04=motionBudgetR04(options.quality,this.reducedMotion);this.weatherR04=state?.atmosphere?.weather||'clear';
+      this.viewer=me;this.speechHud=speechHud||[];this.worldHour=state?.atmosphere?.hour??12;this.light475=daylight475(this.worldHour,mode);this.interaction=interaction;this.markerTime=t;this.reducedMotion=this.reduceQueryR14?.matches??false;this.motionR04=motionBudgetR04(options.quality,this.reducedMotion);this.weatherR04=state?.atmosphere?.weather||'clear';
       const camera = this.cameras.main;
       this.pairFocus=!battle&&actors.length===2&&(date||socialModes64.slice(1).includes(state?.bond?.mode)&&state.bond.scene===mode)&&!this.reducedMotion&&Math.hypot(actors[0].x-actors[1].x,actors[0].y-actors[1].y)<160;
       const width = camera.width / pixelRatio, height = camera.height / pixelRatio;

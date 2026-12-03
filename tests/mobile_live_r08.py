@@ -753,8 +753,8 @@ def run(browser,label,w,h,touch):
             page.locator('#lifeDialog .dialog-close-r10 button').click()
             page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
             # Natural timing: no fabricated message, clock or renderer state.
-            page.wait_for_function("banyuAmbientSpeech().some(b=>b.key==='ambient-speech-home-merchant'&&b.text&&b.width>0&&b.height>0)",timeout=45000)
-            assert page.evaluate("banyuAmbientSpeech().length===1&&!document.querySelector('dialog[open]')")
+            page.wait_for_function("banyuAmbientSpeech().some(b=>b.key==='ambient-speech-home-merchant'&&b.text&&b.width>0&&b.height>0&&b.readable)",timeout=45000)
+            assert page.evaluate("banyuAmbientSpeech().length===1&&banyuAmbientSpeech()[0].readable&&!document.querySelector('dialog[open]')")
             page.screenshot(path=str(OUT/f'feedback-npc-speech-{label}.png'))
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)

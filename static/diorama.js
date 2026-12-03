@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=playerfeedback1';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=playerfeedback2';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -91,7 +91,18 @@ let heard = new Set();
 
 const now = () => state ? state.now + (performance.now() - stateAt) / 1000 : Date.now() / 1000;
 const me = () => state?.players.find(player => player.id === id);
-const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:hybridControls(), tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,viewAnchor:viewAnchorR09,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
+// Cache the real HUD layout; do not force DOM layout for every rendered frame.
+const speechHudSelectors='#storyTracker,#lifeMiniMap,.topbar,#expeditions,#moreActions,#ambientStatus,#navigationStrip,#arrivalBanner,#zoomControlsR08,#interact,#guide,#messageStack,.hud-panel';
+let speechHudAt=-Infinity,speechHudCache=[];
+function speechHudBounds(force=false){
+ const stamp=performance.now();if(!force&&stamp-speechHudAt<150)return speechHudCache;
+ speechHudAt=stamp;const rect=game?.canvas?.getBoundingClientRect();if(!rect?.width||!rect.height)return speechHudCache=[];
+ speechHudCache=[...document.querySelectorAll(speechHudSelectors)].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility==='visible'&&getComputedStyle(el).opacity!=='0').map(el=>{
+  const b=el.getBoundingClientRect(),a=logicalPoint({clientX:b.left,clientY:b.top},rect),c=logicalPoint({clientX:b.right,clientY:b.bottom},rect);
+  return [Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[0],c[0]),Math.max(a[1],c[1])];
+ }).filter(b=>b[2]>b[0]&&b[3]>b[1]);return speechHudCache;
+}
+const readRenderState = () => ({state, id, now: now(), speechHud:state&&!state.combat&&!view476?speechHudBounds():[], nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:hybridControls(), tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,viewAnchor:viewAnchorR09,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
 let game=null,gameReady64=false,sceneLoading64=false,sceneLoadingFailed64=false;
 let quiet64=localStorage.getItem('banyu-quiet64')!=='off',view476=false;
 function setView476(value){
@@ -857,7 +868,14 @@ window.banyuDiagnostics=()=>({build:'bugfix15',ready:gameReady64,renderRunning:g
 // Read-only actual screen hit test; no state mutation or action API.
 window.banyuMobileHit=(x,y)=>{const el=document.elementFromPoint(x,y);if(!el||!sceneEventR08({target:el})||!worldInputR07())return null;const pt=worldPoint({clientX:x,clientY:y}),a=tapActor();if(!pt||!a)return null;const q=tapHit(pt),g=tapGeometry();return {point:[pt.x,pt.y],distance:Math.hypot(pt.x-a.x,pt.y-a.y),target:q?{key:q.key,type:q.type,range:q.range,point:q.point}:null,walkable:!!g&&terrainValid(g,pt.x,pt.y,bikeRouteOffset())};};
 // Read-only renderer evidence for native browser regression; no state mutation.
-window.banyuAmbientSpeech=()=>{const sc=game?.scene?.getScenes(true)[0];return [...(sc?.labels??[])].filter(([k,v])=>k.startsWith('ambient-speech-')&&v.visible).map(([key,v])=>({key,text:v.text,width:v.width,height:v.height}));};
+window.banyuAmbientSpeech=()=>{
+ const sc=game?.scene?.getScenes(true)[0],cam=sc?.cameras?.main;if(!cam)return [];
+ const hud=speechHudBounds(true);
+ return [...sc.labels].filter(([k,v])=>k.startsWith('ambient-speech-')&&v.visible).map(([key,v])=>{
+  const b=v.getBounds(),kx=cam.zoom/cam.width,ky=cam.zoom/cam.height,l=(b.left-cam.midPoint.x)*kx+.5,r=(b.right-cam.midPoint.x)*kx+.5,t=(b.top-cam.midPoint.y)*ky+.5,bot=(b.bottom-cam.midPoint.y)*ky+.5;
+  return {key,text:v.text,width:v.width,height:v.height,readable:l>=0&&r<=1&&t>=0&&bot<=1&&!hud.some(([hl,ht,hr,hb])=>r>hl&&l<hr&&bot>ht&&t<hb),bounds:[l,t,r,bot]};
+ });
+};
 window.banyuNameplates=()=>{const scene=game?.scene?.getScenes(true)[0];return [...(scene?.labels??[])].filter(([k,v])=>k.startsWith('traveler-')&&v.visible).map(([key,v])=>{const b=v.getBounds();return {key,text:v.text,left:b.left,right:b.right,top:b.top,bottom:b.bottom};});};
 window.banyuPerformance=()=>game?.scene?.getScenes(true)[0]?.performanceR05?.()??null;
 // A single contact either taps or pans; once it crosses the tap threshold
