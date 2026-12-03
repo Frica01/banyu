@@ -153,22 +153,67 @@ def tap_world(page,key=None,kind=None,ground=False):
     assert actual['valid'],actual
     return hit[2]
 
-def assert_navigation_stop(page,label):
-    assert ' 米 · ' in page.locator('#navDirection').inner_text(),(label,'missing distance unit')
+def verify_navigation(browser,label,w,h,touch):
+    # Use a separate real fresh solo room, not the short portal legs of the
+    # long journey. Keep enough walking distance for screenshots and clicks.
+    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
+    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     stop=page.locator('#tapStop')
-    stop.wait_for(state='visible')
-    overlap=stop.evaluate("""el=>{const a=el.getBoundingClientRect();return [...document.querySelectorAll('#navigationStrip,#zoomControlsR08,#interact,#companionToggle,#storyTracker,#notice,#guide,#companionPanel,.hud-panel')].filter(e=>e!==el&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible').filter(e=>{const b=e.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1}).map(e=>e.id)}""")
-    assert not overlap,(label,'stop overlaps HUD',overlap)
-    page.screenshot(path=str(OUT/f'nav-stop-{label}.png'))
-    stop.click()
-    page.wait_for_function("document.querySelector('#tapStop').hidden&&document.querySelector('#navWalk').textContent==='自动前往'&&document.body.classList.contains('navigation-active-r03')",timeout=5000)
-    page.locator('#navWalk').click()
-    page.wait_for_function("!document.querySelector('#tapStop').hidden",timeout=5000)
-    page.locator('#worldMap').click()
-    assert page.locator('#mapDialog').is_visible() and not stop.is_visible(),(label,'stop overlaps dialog')
-    page.locator('#mapCloseR09').click()
-    page.locator('#navWalk').click()
-    page.wait_for_function("!document.querySelector('#tapStop').hidden",timeout=5000)
+    route=page.locator('#navDirection')
+    active="!document.querySelector('#tapStop').hidden&&document.querySelector('#navWalk').textContent==='暂停寻路'"
+    paused="document.querySelector('#tapStop').hidden&&document.querySelector('#navWalk').textContent==='自动前往'&&document.body.classList.contains('navigation-active-r03')"
+    def retreat():
+        # Actual keyboard movement, no server fixtures, clock changes or position injection.
+        assert page.evaluate("banyuDiagnostics().player?.scene==='home'"),(label,'premature portal during control probe')
+        if page.evaluate('banyuDiagnostics().player.x>300'):
+            page.keyboard.down('a')
+            try:page.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().player.x<=300",timeout=12000)
+            finally:page.keyboard.up('a')
+        page.wait_for_function("document.body.classList.contains('navigation-active-r03')&&Number(document.querySelector('#navDirection').textContent.match(/(\\d+) 米/)?.[1])>=450",timeout=5000)
+    def resume():
+        retreat()
+        page.locator('#navWalk').click(timeout=5000)
+        page.wait_for_function(active,timeout=5000)
+        stop.wait_for(state='visible',timeout=5000)
+    try:
+        page.goto(URL,wait_until='domcontentloaded')
+        page.locator('#soloMode').click();page.locator('#name').fill('导航验收');page.locator('#join').click()
+        page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed",timeout=60000)
+        if page.locator('#guideClose').is_visible():page.locator('#guideClose').click()
+        page.locator('#worldMap').click()
+        page.locator('#worldChart [aria-label="海滨小镇"]').click()
+        page.locator('#atlasStart').click()
+        page.wait_for_function(paused,timeout=5000)
+        resume()
+        assert ' 米 · ' in route.inner_text(),(label,'missing distance unit')
+        overlap=stop.evaluate("""el=>{const a=el.getBoundingClientRect();return [...document.querySelectorAll('#navigationStrip,#zoomControlsR08,#interact,#companionToggle,#storyTracker,#notice,#guide,#companionPanel,.hud-panel')].filter(e=>e!==el&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible').filter(e=>{const b=e.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1}).map(e=>e.id)}""")
+        assert not overlap,(label,'stop overlaps HUD',overlap)
+        assert page.evaluate("""()=>{const a=document.querySelector('#navigationStrip').getBoundingClientRect(),b=document.querySelector('#zoomControlsR08').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"""),(label,'zoom overlaps route HUD')
+        # Capture the actual viewport immediately via Chromium, without waiting
+        # for an animation or crossing a portal while Playwright takes a screenshot.
+        cdp=page.context.new_cdp_session(page)
+        capture=cdp.send('Page.captureScreenshot',{'format':'png','fromSurface':True,'captureBeyondViewport':False})
+        (OUT/f'nav-stop-{label}.png').write_bytes(__import__('base64').b64decode(capture['data']))
+        assert stop.is_visible() and page.evaluate("banyuDiagnostics().player?.scene==='home'"),(label,'route ended before screenshot')
+        stop.click(timeout=2500)
+        page.wait_for_function(paused,timeout=5000)
+        assert page.locator('#navCancel').is_visible(),(label,'stop lost route')
+        resume()
+        page.locator('#worldMap').click(timeout=2500)
+        assert page.locator('#mapDialog').is_visible() and not stop.is_visible(),(label,'stop overlaps dialog')
+        page.locator('#mapCloseR09').click()
+        page.wait_for_function("banyuDiagnostics().zoomAllowed&&"+paused,timeout=5000)
+        resume()
+        page.locator('#navCancel').click(timeout=2500)
+        page.wait_for_function("document.querySelector('#tapStop').hidden&&!document.body.classList.contains('navigation-active-r03')",timeout=5000)
+        assert page.locator('#navCancel').is_hidden(),(label,'cancel did not clear route')
+        assert not errors,(label,errors)
+        print('PASS real navigation distance, stop geometry, pause, resume, modal and cancel:',label,flush=True)
+    except Exception:
+        page.screenshot(path=str(OUT/f'nav-failure-{label}.png'))
+        print('NAV FAILURE',label,json.dumps(page.evaluate('window.banyuDiagnostics?.()'),ensure_ascii=False),flush=True)
+        raise
+    finally:page.close()
 
 def run(browser,label,w,h,touch):
     page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
@@ -584,7 +629,6 @@ def run(browser,label,w,h,touch):
             # Starting a new journey then pressing a manual direction must cancel auto without losing the route.
             page.locator('#worldMap').click();page.locator('#worldChart [aria-label="神秘森林"]').click();page.locator('#atlasAuto').click()
             page.wait_for_function("!document.querySelector('#tapStop').hidden&&document.querySelector('#navWalk').textContent==='暂停寻路'",timeout=10000)
-            assert_navigation_stop(page,label)
             page.keyboard.press('a')
             page.wait_for_function("document.querySelector('#tapStop').hidden&&document.querySelector('#navWalk').textContent==='自动前往'",timeout=5000)
             page.locator('#navCancel').click()
@@ -620,9 +664,6 @@ def run(browser,label,w,h,touch):
 
         # Real connected home district: no fixture or teleport, actual map route and farm panel.
         page.locator('#worldMap').click();page.locator('#worldChart [aria-label="海岸牧场"]').click();page.locator('#atlasAuto').click()
-        if not touch:
-            page.wait_for_function("!document.querySelector('#tapStop').hidden&&document.querySelector('#navWalk').textContent==='暂停寻路'",timeout=10000)
-            assert_navigation_stop(page,label)
         page.wait_for_function("banyuDiagnostics().player?.scene==='coastfarm'&&banyuDiagnostics().zoomAllowed",timeout=60000)
         page.screenshot(path=str(OUT/f'rebirth-ii-farm-{label}.png'))
         if not page.locator('#farmOpen').is_visible():page.locator('#moreToggle').click()
@@ -699,9 +740,10 @@ if __name__=='__main__':
                 try:
                     failures=[]
                     for label,w,h,touch in [('landscape-small',568,300,True),('portrait-small',320,568,True),('desktop',1280,720,False)]:
-                        try:run(browser,label,w,h,touch)
-                        except Exception as exc:
-                            import traceback;traceback.print_exc();failures.append((label,str(exc)))
+                        for probe in (verify_navigation,run):
+                            try:probe(browser,label,w,h,touch)
+                            except Exception as exc:
+                                import traceback;traceback.print_exc();failures.append((label,probe.__name__,str(exc)))
                     assert not failures,failures
                 finally:browser.close()
         finally:proc.terminate();proc.wait(timeout=10)

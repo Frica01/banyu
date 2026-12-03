@@ -1040,3 +1040,6 @@ body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) #navigationSt
 body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) :is(#homeStatus,#interiorStatus,#townStatus,#parkStatus,#regionStatus,#annex60Status,#yard60Status,#farmStatus){box-sizing:border-box;max-height:max(0px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 187px));overflow-y:auto}
 body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) #moreActions{max-height:max(44px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 118px))}
 body:has(dialog[open]) #tapStop{visibility:hidden;pointer-events:none}
+
+/* Actual desktop navigation capture showed the existing central zoom control overlapping the route strip. */
+body.navigation-active-r03:not(.hybrid-layout) #zoomControlsR08{left:0;transform:none}
