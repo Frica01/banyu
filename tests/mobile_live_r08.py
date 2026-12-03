@@ -68,9 +68,8 @@ def settle_camera(page):
     page.wait_for_function("""()=>new Promise(resolve=>{const a=banyuDiagnostics().cameraCenter;requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=banyuDiagnostics().cameraCenter;resolve(a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.35)}));})""",timeout=8000)
 
 def find_world_hit(page,key=None,kind=None,ground=False):
-    settle_camera(page)
     page.wait_for_function("!banyuDiagnostics().arrivalPending&&document.querySelector('#arrivalBanner').hidden",timeout=12000)
-    settle_camera(page)
+    wait_camera_stable(page)
     # Real canvas point with clearance from visible HUD, not just a hitbox edge.
     return page.evaluate("""({key,kind,ground})=>{
       const matches=h=>h&&(ground?!h.target&&h.walkable&&h.distance>65&&h.distance<160:h.target?.key===key&&(!kind||h.target.type===kind));
@@ -139,8 +138,12 @@ def wait_camera_stable(page):
 def tap_world(page,key=None,kind=None,ground=False):
     wait_camera_stable(page)
     if not ground:expose_world_target(page,key,kind)
-    wait_camera_stable(page)
     hit=find_world_hit(page,key,kind,ground)
+    if not hit and not ground:
+        # Re-expose after a moving resident or a late camera settle, rather than
+        # accepting a hit from an earlier screen. Keep all native hit checks.
+        expose_world_target(page,key,kind)
+        hit=find_world_hit(page,key,kind,ground)
     assert hit,('no visible world target',key,kind,ground,page.evaluate('banyuDiagnostics().player'))
     assert page.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('#world')",hit[:2]),('HUD changed before touch',hit)
     print('WORLD TOUCH',key,kind,ground,hit,flush=True)
@@ -381,6 +384,8 @@ def run(browser,label,w,h,touch):
         assert page.locator('#worldChart g[data-fog=true]').count()>0
         assert page.locator('#mapScrollR09').is_hidden(),(label,'atlas opens with details already shown')
         assert page.locator('#worldChart').evaluate("el=>{const b=el.getBoundingClientRect(),d=document.querySelector('#mapDialog').getBoundingClientRect();return b.width*b.height>=d.width*d.height*.55}"),(label,'atlas does not occupy main area')
+        assert page.locator('#worldChart').evaluate("el=>{const a=el.getBoundingClientRect(),b=document.querySelector('#mapZoomTools').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"),(label,'map zoom controls cover map')
+        assert page.locator('#worldChart [aria-label="海岸牧场"]').evaluate("el=>{const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}"),(label,'farm node not tappable')
         page.screenshot(path=str(OUT/f'rebirth-iv-fog-{label}.png'),scale='css')
         page.locator('#atlasZoomIn').click();assert page.locator('#worldChart').evaluate("el=>el.viewBox.baseVal.width<440")
         chart=page.locator('#worldChart');b=chart.bounding_box();cx=b['x']+b['width']/2;cy=b['y']+b['height']/2
