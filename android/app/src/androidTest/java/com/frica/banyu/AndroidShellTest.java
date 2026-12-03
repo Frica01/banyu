@@ -3,6 +3,9 @@ package com.frica.banyu;
 import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.UiAutomation;
+import java.io.ByteArrayOutputStream;
 import android.os.Build;
 import android.view.*;
 import android.webkit.WebView;
@@ -43,11 +46,26 @@ public class AndroidShellTest {
         fail("Waiting for actual WebView state: "+expression);
     }
     // Deliver a real Android input event instead of invoking the Activity handler.
-    private void systemBack() throws Exception {
-        try(ParcelFileDescriptor p=InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("input keyevent 4");
-            FileInputStream in=new FileInputStream(p.getFileDescriptor())){
-            byte[] b=new byte[1024];while(in.read(b)!=-1){}
+    private String shell(String command) throws Exception {
+        try(ParcelFileDescriptor p=InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command);
+            FileInputStream in=new FileInputStream(p.getFileDescriptor());
+            ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+            return out.toString("UTF-8");
         }
+    }
+    private void systemBack() throws Exception { shell("input keyevent 4"); }
+    private void assertFocusedApp() throws Exception {
+        String pkg=InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
+        long deadline=android.os.SystemClock.elapsedRealtime()+10000;
+        String focus="";
+        do {
+            String dump=shell("dumpsys window");
+            focus=java.util.Arrays.stream(dump.split("\\r?\\n")).filter(line->line.contains("mCurrentFocus=")).findFirst().orElse("");
+            if(focus.contains(pkg+"/"))return;
+            Thread.sleep(250);
+        }while(android.os.SystemClock.elapsedRealtime()<deadline);
+        fail("Expected app focused window, actual: "+focus);
     }
     private void back(ActivityScenario<MainActivity> sc,String layer) throws Exception {
         String before=js(sc,"banyuImmersiveDiagnostics().backCount");
@@ -62,9 +80,7 @@ public class AndroidShellTest {
         }));
         assertTrue("WebView visual state was not committed",drawn.await(10,TimeUnit.SECONDS));
         Thread.sleep(750);
-        AccessibilityNodeInfo active=InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
-        assertNotNull("No active window for screenshot",active);
-        assertEquals("System overlay obscures app evidence",InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName(),String.valueOf(active.getPackageName()));
+        assertFocusedApp();
         Bitmap image=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
         assertNotNull(image);
         try(FileOutputStream out=InstrumentationRegistry.getInstrumentation().getTargetContext().openFileOutput(name+".png",0)){
@@ -93,6 +109,10 @@ public class AndroidShellTest {
             assertNull(s,MainActivity.normalizeServer(s));
     }
     @Test public void realWebViewLandscapeBackAndResume() throws Exception{
+        UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        AccessibilityServiceInfo info=automation.getServiceInfo();
+        info.flags|=AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS|AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
+        automation.setServiceInfo(info);
         try(ActivityScenario<MainActivity> sc=ActivityScenario.launch(MainActivity.class)){
             sc.onActivity(a->a.getPreferences(0).edit().putString("gameOrigin","http://10.0.2.2:8771/").commit());
             sc.recreate();
@@ -138,8 +158,11 @@ public class AndroidShellTest {
             long deadline=android.os.SystemClock.elapsedRealtime()+10000;
             boolean shown=false;
             do {
-                AccessibilityNodeInfo active=InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
-                if(active!=null&&!active.findAccessibilityNodeInfosByText("退出伴屿？").isEmpty()){shown=true;break;}
+                for(android.view.accessibility.AccessibilityWindowInfo win:automation.getWindows()){
+                    AccessibilityNodeInfo node=win.getRoot();
+                    if(node!=null&&InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName().contentEquals(node.getPackageName())&&!node.findAccessibilityNodeInfosByText("退出伴屿？").isEmpty()){shown=true;break;}
+                }
+                if(shown)break;
                 Thread.sleep(200);
             }while(android.os.SystemClock.elapsedRealtime()<deadline);
             assertTrue("Native exit confirmation missing",shown);

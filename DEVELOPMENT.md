@@ -966,3 +966,6 @@ SMART 分组：backend、client、visual、mobile、journey、immersive、docker
 
 ### ANDROID FINAL · 模拟器视觉证据修复
 PR #33 初次 CI 47129780075 全部六项门禁通过，Android 候选产物 15734808923 CRC 正常，真实 WebView instrumentation OK (3 tests)，同签名覆盖保留数据标记，APK/浏览器返回及双人协议通过。然而实际四张 2400×1080 截图全部被 Android 首次全屏教学 Viewing full screen 遮挡，且 JS 状态与画面合成可能不同步，视觉验收不能放行。仅修改测试夹具：模拟器预确认系统一次性全屏教学（不修改产品系统提示行为）、实际 Android BACK 按键注入覆盖非 IME 分层返回、等待 WebView visual state 和原生退出提示、确认截图活动窗口属于应用；保留原测试和所有门禁。不修改游戏/Android 运行时代码、签名或版本。不自动部署；同一 ANDROID FINAL 复验，截图清晰后才合并。
+
+### ANDROID FINAL · 截图检测夹具复修
+CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过，系统教学已确认；首次截图因 getRootInActiveWindow() 返回 null 而测试失败（AndroidShellTest.java:66），尚未到真实 BACK 验收，不能认定运行时故障。仅修测试：通过 dumpsys window 的 mCurrentFocus 核实实际应用焦点、保留绘制同步及实拍检查，显式启用 accessibility interactive windows 并遍历原生窗口确认退出提示，保留真实 BACK 按键与原门禁，增加窗口状态诊断。未修改任何产品运行时代码、不升级版本、不部署。

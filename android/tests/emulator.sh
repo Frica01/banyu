@@ -29,6 +29,7 @@ for name in android-login android-home android-return-confirm android-native-exi
     adb exec-out run-as com.frica.banyu.android.test cat "files/$name.png" > "android-evidence/$name.png"
   fi
 done
+adb shell dumpsys window > android-evidence/window-state.txt
 adb logcat -d -t 1000 > android-evidence/logcat.txt
 set -e
 test "$instrument" -eq 0
