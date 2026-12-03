@@ -19,6 +19,13 @@ class Yard60Test(unittest.TestCase):
         self.a.update(x=340,y=275);self.assertTrue(self.act('plant',id=1,flower='daisy')[0]);old=copy.deepcopy(yard60.data(self.w)['pieces'][0]['flower']);self.assertTrue(self.act('move',id=1,cell=8)[0]);self.assertEqual(yard60.data(self.w)['pieces'][0]['flower'],old)
     def test_double_seats(self):
         self.a.update(x=705,y=280);self.b.update(x=760,y=280);self.assertTrue(self.act('seat',id=3)[0]);self.assertTrue(self.act('seat',self.b,id=3)[0]);self.assertNotEqual(self.a['x'],self.b['x']);self.assertFalse(self.act('move',id=3,cell=8)[0]);self.assertTrue(self.act('leave_seat')[0]);self.assertTrue(self.act('leave_seat',self.b)[0]);self.assertFalse(yard60.seated(self.a));self.assertTrue(self.act('move',id=3,cell=8)[0])
+    def test_feedback_solo_seat(self):
+        self.w['mode']='solo';self.r['players']={'a':self.a}
+        self.a.update(x=705,y=280)
+        self.assertTrue(self.act('seat',id=3)[0])
+        piece=next(f for f in yard60.data(self.w)['pieces'] if f['id']==3)
+        x,y=yard60.GRID[piece['cell']]
+        self.assertEqual((self.a['x'],self.a['y']),(x,y+29))
     def test_collection_gate(self):
         self.assertFalse(self.act('place',item='shell',cell=8)[0]);collections58.grant(self.w,'shell');self.assertTrue(self.act('place',item='shell',cell=8)[0]);self.assertIn('shell',self.w['collection58']['owned'])
     def test_navigation_and_geometry(self):

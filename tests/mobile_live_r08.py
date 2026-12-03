@@ -160,8 +160,7 @@ def verify_navigation(browser,label,w,h,touch):
     # Separate fresh real sessions for screenshot/stop and modal/manual actions.
     # Do not force a fixed coordinate behind scenery or change simulation speed.
     def open_room(phase):
-        ua={'user_agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'} if touch else {}
-    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce',**ua)
+        page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
         page.goto(URL,wait_until='domcontentloaded')
         page.locator('#soloMode').click();page.locator('#name').fill('导航验收');page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed",timeout=60000)
@@ -273,7 +272,8 @@ def verify_navigation(browser,label,w,h,touch):
 def verify_variant_modes(browser,label,w,h,touch):
     # Real connected solo player, normal handbook selection and start/return.
     # No synthetic snapshots, forced combat state or injected player locations.
-    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
+    ua={'user_agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'} if touch else {}
+    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce',**ua)
     try:
         page.goto(URL,wait_until='domcontentloaded')
         page.locator('#soloMode').click();page.locator('#name').fill('秘境验收');page.locator('#join').click()
@@ -738,6 +738,14 @@ def run(browser,label,w,h,touch):
             assert page.locator('#lobby').is_hidden() and page.evaluate("banyuDiagnostics().player.scene==='home'&&banyuDiagnostics().connection.connected"),(label,'returned to login instead of home')
             assert not page.locator('#joystick').is_visible(),(label,'joystick did not hide after expedition')
             print('PASS mobile scroll probes, handbook, real expedition joystick:',label,scroll_probes,flush=True)
+            # The original common flower bed uses action, not garden44's menu.
+            tap_world(page,'garden','action')
+            page.wait_for_function("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&Math.hypot(p.x-360,p.y-420)<=110&&document.querySelector('#tapStop').hidden}",timeout=30000)
+            page.screenshot(path=str(OUT/f'feedback-common-garden-{label}.png'))
+            # Scenic seat uses the actual solo world mode and server anchor.
+            tap_world(page,'scenic','atmosphere')
+            page.wait_for_function("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&Math.hypot(p.x-460,p.y-310)<2&&document.querySelector('#tapStop').hidden}",timeout=30000)
+            page.screenshot(path=str(OUT/f'feedback-solo-seat-{label}.png'))
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
             assert page.evaluate("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&[[570,200],[530,270],[570,270],[610,270]].some(([x,y])=>Math.hypot(p.x-x,p.y-y)<=60)}"),(label,'object tap moved away from garden')
