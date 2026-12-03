@@ -27,7 +27,9 @@ const touchControls = matchMedia('(any-pointer: coarse), (pointer: coarse), (max
 const landscapeTouch = matchMedia('(orientation: landscape)');
 const wechatAndroid=/Android/i.test(navigator.userAgent)&&/MicroMessenger/i.test(navigator.userAgent);
 document.documentElement.classList.toggle('wechat-android',wechatAndroid);
-const hybridControls=()=>touchControls.matches||(navigator.maxTouchPoints>0&&Math.min(innerWidth,innerHeight)<=600);
+// UA is a layout hint only; it grants no authentication or native permissions.
+const androidShell=/\bBanyuAndroid\/\d+\b/.test(navigator.userAgent);
+const hybridControls=()=>androidShell||touchControls.matches||(navigator.maxTouchPoints>0&&Math.min(innerWidth,innerHeight)<=600);
 let entryMode='duo',roomMode='duo';
 const soloPlay=()=>state?.world?.mode==='solo';
 const soloKey='banyu-solo-room-v1';
@@ -35,7 +37,7 @@ const randomHex=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.t
 // A soft keyboard can change the viewport aspect ratio without rotating the phone.
 let editingLandscape=null,editingHeight=0,keyboardRaised=false;
 function textEditor(el){return el instanceof HTMLElement&&!el.matches('[disabled],[readonly]')&&el.matches('textarea,[contenteditable=true],input:not([type]),input[type=text],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],input[type=number]');}
-function virtualLandscape(){return hybridControls()&&(editingLandscape??!landscapeTouch.matches);}
+function virtualLandscape(){return !androidShell&&hybridControls()&&(editingLandscape??!landscapeTouch.matches);}
 function logicalPoint(e,rect){return virtualLandscape()?[(e.clientY-rect.top)/rect.height,1-(e.clientX-rect.left)/rect.width]:[(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height];}
 function logicalDelta(dx,dy){return virtualLandscape()?[dy,-dx]:[dx,dy];}
 function syncVirtualLandscape(){
@@ -1029,7 +1031,8 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])padZone.add
 addEventListener('blur', resetInput);
 addEventListener('pagehide', resetInput);
 document.addEventListener('focusin',e=>{if(e.target.closest?.('dialog'))resetForDialog();else if(e.target.matches?.('input,select,textarea'))resetInput();});
-document.addEventListener('visibilitychange', () => { if (document.hidden) {resetInput();return;}if(connected){lastPacket=performance.now();send({type:'ping'});}else if(room&&!joining&&!connectionPanel().hidden&&navigator.onLine!==false){clearTimeout(retry);connect(true);} });
+function resumeGameConnection(){if(document.hidden)return;if(connected){lastPacket=performance.now();send({type:'ping'});}else if(room&&!joining&&!connectionPanel().hidden&&navigator.onLine!==false){clearTimeout(retry);connect(true);}}
+document.addEventListener('visibilitychange', () => {if(document.hidden){resetInput();return;}resumeGameConnection();});
 addEventListener('keydown', event => {
   if(event.key==='Escape'&&view476&&!all('dialog[open]').length){setView476(false);return;}
   if(connected && event.key.toLowerCase()==='m'&&!event.repeat&&!event.target.matches('input,select,textarea')){event.preventDefault();if(all('dialog[open]').some(d=>d.id!=='mapDialog'))return;if($('#mapDialog').open)$('#mapDialog').close();else openMap();return;}
@@ -2083,20 +2086,21 @@ function fullscreenActive(){return !!(document.fullscreenElement||document.webki
 function standaloneActive(){return !!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches);}
 function canFullscreen(){return !!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)&&(document.fullscreenEnabled!==false||!!document.webkitFullscreenEnabled);}
 let immersiveLock='not-requested',fullscreenAttempt='not-requested',orientationAttempt=false;
-function immersiveMode(){return fullscreenActive()?'native-fullscreen':standaloneActive()?'standalone':'web-viewport';}
+function immersiveMode(){return androidShell?'android-shell':fullscreenActive()?'native-fullscreen':standaloneActive()?'standalone':'web-viewport';}
 function syncOrientationGate(){
  syncVirtualLandscape();orientationBlocked=false;const b=$('#fullscreen'),mode=immersiveMode();
- b.hidden=standaloneActive();b.textContent=fullscreenActive()?'退出全屏':'全屏';b.setAttribute('aria-pressed',String(fullscreenActive()));
+ b.hidden=androidShell||standaloneActive();b.textContent=fullscreenActive()?'退出全屏':'全屏';b.setAttribute('aria-pressed',String(fullscreenActive()));
  b.title=mode==='native-fullscreen'?'系统全屏 · '+(virtualLandscape()?'网页旋转':'横屏'):mode==='standalone'?'独立应用窗口':'尝试系统全屏（微信可能限制）';
 }
 async function lockNativeLandscape(){
- if(!hybridControls()||orientationAttempt||immersiveLock==='locked'||(!fullscreenActive()&&!standaloneActive()))return;
+ if(androidShell||!hybridControls()||orientationAttempt||immersiveLock==='locked'||(!fullscreenActive()&&!standaloneActive()))return;
  if(typeof screen.orientation?.lock!=='function'){immersiveLock='unsupported';return;}
  orientationAttempt=true;immersiveLock='pending';
  try{await screen.orientation.lock('landscape');immersiveLock='locked';}
  catch{immersiveLock='denied';}finally{orientationAttempt=false;syncOrientationGate();syncViewportR08();}
 }
 async function requestImmersiveR09(){
+ if(androidShell)return;
  if(immersivePending)return;
  if(fullscreenActive()||standaloneActive()){await lockNativeLandscape();return;}
  if(!canFullscreen()){immersiveFallback=true;fullscreenAttempt='unsupported';syncOrientationGate();return;}
@@ -2124,7 +2128,7 @@ for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEve
 const backKey='banyuMobileBackV1';
 let mobileBackCount=0,mobileBackLast='',backBusy=false;
 function armMobileBack(){
- if(!hybridControls()||history.state?.[backKey]==='guard')return;
+ if(androidShell||!hybridControls()||history.state?.[backKey]==='guard')return;
  try{
   history.replaceState({...history.state,[backKey]:'base'},'',location.href);
   history.pushState({...history.state,[backKey]:'guard'},'',location.href);
@@ -2167,7 +2171,7 @@ function backLayer(){
  confirmGame('返回登录界面？家园存档会保留。',returnToLobby);return 'lobby-confirm';
 }
 addEventListener('popstate',event=>{
- if(event.state?.[backKey]!=='base'||!hybridControls()||backBusy)return;
+ if(androidShell||event.state?.[backKey]!=='base'||!hybridControls()||backBusy)return;
  mobileBackCount++;
  const active=$('#lobby').hidden||joining||textEditor(document.activeElement);
  if(!active){mobileBackLast='exit';history.back();return;}
@@ -2186,6 +2190,18 @@ screen.orientation?.addEventListener?.('change',()=>{
  if(editingLandscape!==null)editingLandscape=!landscapeTouch.matches;
  syncOrientationGate();syncViewportR08();
 });
+// Native host calls the same authoritative return layers; no synthetic browser history.
+if(androidShell){
+ window.banyuAndroidBack=()=>{
+  if(backBusy)return true;
+  mobileBackCount++;
+  if(!$('#lobby').hidden&&!joining&&!textEditor(document.activeElement)&&!all('dialog[open]').length){mobileBackLast='exit';return false;}
+  backBusy=true;
+  try{mobileBackLast=backLayer();return true;}finally{backBusy=false;}
+ };
+ window.banyuAndroidPause=()=>resetInput();
+ window.banyuAndroidResume=()=>{syncTouchLayout();resumeGameConnection();};
+}
 window.banyuImmersiveDiagnostics=()=>({mode:immersiveMode(),fullscreen:fullscreenActive(),standalone:standaloneActive(),fullscreenAttempt,orientationLock:immersiveLock,rotated:virtualLandscape(),keyboardRaised,editing:textEditor(document.activeElement),guard:history.state?.[backKey]||null,backCount:mobileBackCount,lastBack:mobileBackLast});
 
 

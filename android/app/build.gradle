@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+def shellCode = (project.findProperty('androidVersionCode') ?: '1').toString().toInteger()
+android {
+    namespace 'com.frica.banyu'
+    compileSdk 35
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId 'com.frica.banyu.android'
+        minSdk 26
+        targetSdk 34
+        versionCode = shellCode
+        versionName = "1.0-android-shell.${shellCode}"
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.test' }
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies { androidTestImplementation 'androidx.test:runner:1.6.2'; androidTestImplementation 'androidx.test.ext:junit:1.2.1'; androidTestImplementation 'androidx.test:core:1.6.1' }
+
+dependencies { implementation 'androidx.core:core:1.15.0' }

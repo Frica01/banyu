@@ -95,3 +95,11 @@ curl --fail http://127.0.0.1:18000/healthz
 - 本节替代历史每次完整 CI 才能合并、main 再全量、反复验收规则；不解除既有冻结、独立实验或正式发布约束。报告已执行、失败和未执行项，不为例行排队要求用户反复点击。
 
 SMART 分组：backend、client、visual、mobile、journey、immersive、docker。规则 .github/ci/policy.json，命令 smart.sh。FULL 包含同期 IMMERSIVE FINAL 新增 immersive 作业，所有原 jobs 原样保留。首次无成功 SMART 基线保守回退 FULL。本轮仅工程配置、规范及测试工具，运行时/版本/玩法不变，不触发生产发布。生产门禁示例：`node .github/ci/release-gate.cjs -- python3 deploy.py`（须手动批准及遵循原部署约束）。首次 CI 待验收。
+
+
+## ANDROID FINAL · 随身伴屿（2026-12-03）
+- 本轮为用户授权的单版本 Android 原生外壳交付，基线 main 34d85921415003e2a4288bbe8b9556c63228adfd，原 IMMERSIVE 完整 CI 47085304853 及 SMART/FULL 47086656109 通过。参考 Frica01/road-fury-xi 6cff43be87b44b9bb03450212769afbbadc5c22b 的 Android 工程、更新器、签名与导入机制，包名独立 com.frica.banyu.android，Android shell versionCode=1，游戏版本不变。
+- 原生横屏、系统栏沉浸、刘海/手势安全边距、键盘缩小视口与禁止全屏提取编辑请求，网页复用原 backLayer、远征退出、双人邀请、权威寻路和连接恢复；APK 不请求浏览器全屏、不创建 history guard。首次输入 HTTPS 根地址，未知公网地址不猜测；浏览器存档身份与 APK WebView 隔离，服务器数据不迁移/删除，旧令牌不会凭空导入。生产 URL 及实体设备未验。
+- 新增原生品牌图标、加载/网络错误/配置界面、同源导航限制、无特权 JS 桥、证书失败拒绝；固定 GitHub HTTPS 更新源，校验包名、递增版本、大小、SHA256 和当前 APK 签名，用户确认系统安装。保留原服务器、网页端和玩法/协议，禁止自动部署。
+- 滚动开发：所有文件集中一次提交，PR SMART 走 FULL fallback（六门禁，新增 android）；浏览器真实单双人 APK 布局与返回、模拟器真实 WebView/HTTP/WS、横屏双方向、输入、返回、前后台、替换安装和实际截图。未运行的项目不报通过。Android debug 测试包独立、不得冒充稳定版，签名密钥仍须所有者在本机复用摩托的 Frica key，通过 setup-signing.ps1 安全配置仓库 Secrets/证书指纹。稳定工作流只在 main 手动执行，下载验签导入后统一交付 downloads 三件套；不能读取密钥或伪造正式签名。本次尚待 CI、签名和实体机验收，不提前冻结。
+- 接力：复查本轮 PR 完整六门禁及实际 Android 产物，确认浏览器/模拟器回归通过后按 Skill 合并；仅处理已确认失败项；正式签名 APK、SHA256、更新清单完成后再收官。无后续玩法阶段。
