@@ -28,7 +28,8 @@ import region_journey
 import wildjourney
 import prosperity
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 ROOT=Path(__file__).parent
@@ -705,5 +706,23 @@ class CachedArtFiles(StaticFiles):
             # The entry document must not pin a previous asset query string.
             response.headers['Cache-Control']='no-cache, must-revalidate'
         return response
+
+# Only the stable public download bundle may be served; never mount a key or build directory.
+_ANDROID_DOWNLOADS={
+    'BANYU.apk':'application/vnd.android.package-archive',
+    'BANYU-SHA256.txt':'text/plain',
+    'android-update.json':'application/json',
+}
+@app.api_route('/downloads/{filename}',methods=['GET','HEAD'],include_in_schema=False)
+def android_download(filename:str):
+    if filename not in _ANDROID_DOWNLOADS:
+        raise HTTPException(status_code=404)
+    headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
+    directory=ROOT/'downloads'
+    # If an older/non-bundled installation has no complete release, use the fixed official HTTPS source.
+    if not all((directory/name).is_file() for name in _ANDROID_DOWNLOADS):
+        return RedirectResponse('https://raw.githubusercontent.com/Frica01/banyu/main/downloads/'+filename,status_code=307,headers=headers)
+    return FileResponse(directory/filename,media_type=_ANDROID_DOWNLOADS[filename],
+                        filename=filename if filename!='android-update.json' else None,headers=headers)
 
 app.mount('/',CachedArtFiles(directory=ROOT/'static',html=True),name='static')
