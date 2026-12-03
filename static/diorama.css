@@ -1187,3 +1187,10 @@ html.immersive-keyboard body.hybrid-layout :is(input,textarea,[contenteditable=t
    Center on logical body axes; do not use the physical top-layer viewport offsets. */
 html.virtual-landscape body.hybrid-layout #inviteDialog[open]:not(:modal){position:absolute;inset:auto;left:50%;top:50%;margin:0;transform:translate(-50%,-50%);box-sizing:border-box;max-width:calc(var(--r08-lw) - 24px);max-height:calc(var(--r08-lh) - 18px);z-index:12}
 html.virtual-landscape body.hybrid-layout.battle-mobile #inviteDialog[open]:not(:modal){width:min(380px,calc(var(--r08-lw)*.68));max-height:calc(var(--r08-lh)*.75)}
+
+/* Android APK: one click from the web login, separate from the primary island entry. */
+#lobby #androidDownload{display:inline-flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;min-height:44px;max-width:100%;padding:7px 13px;margin:5px 0 0;border:1px solid #b7d5ae85;border-radius:9px;background:#203d34ed;color:#e0f2d4;font-weight:700;font-size:13px;line-height:1.25;text-decoration:none;text-shadow:none;white-space:nowrap;touch-action:manipulation;pointer-events:auto}
+#lobby #androidDownload:hover,#lobby #androidDownload:focus-visible{background:#365947;outline:2px solid #d4e8b7;outline-offset:2px}
+#lobby #androidDownload:active{background:#bcd4a5;color:#22362b}
+#lobby #androidDownload svg{flex:none;width:19px;height:19px}
+body.hybrid-layout #lobby #androidDownload{min-height:44px;padding:5px 9px;gap:5px;font-size:12px;margin:3px 0 0}

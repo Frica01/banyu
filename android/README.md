@@ -17,7 +17,9 @@
 ```powershell
 powershell -ExecutionPolicy Bypass -File android/tools/setup-signing.ps1 -Repository Frica01/banyu
 ```
-已有签名不使用 -Initialize；如果确实没有任何旧 key，由所有者初始化并备份一次。Secrets: FRICA_ANDROID_KEYSTORE、FRICA_ANDROID_KEY_PASSWORD；变量 FRICA_ANDROID_CERT_SHA256。仓库连接器无法检查或读取这些秘密。正式签名只在 main 手动 Android Stable Signed APK 工作流，使用验收版本号。下载产物，校验后运行：
+已有签名不使用 -Initialize；如果确实没有任何旧 key，由所有者初始化并备份一次。Secrets: FRICA_ANDROID_KEYSTORE、FRICA_ANDROID_KEY_PASSWORD；变量 FRICA_ANDROID_CERT_SHA256。仓库连接器无法检查或读取这些秘密。正式签名只在 main 手动 [Android Stable Signed APK](https://github.com/Frica01/banyu/actions/workflows/android-stable.yml) 工作流，填写大于已发布 versionCode 的版本号（首版已交付，下一次需要构建时使用 2）。工作流从精确验收 SHA 构建、Frica 签名、验证、调用原导入脚本并将三件套一次性提交 main，无需下载后手工上传或额外导入工作流。保留 Actions artifact 供审计；任何校验失败或 main 已移动都阻止发布，禁止强推。仅正式 APK 发布，不触发生产部署。
+
+下方命令保留为离线人工应急工具，日常发布无需执行：
 ```bash
 python android/tools/import-signed-apk.py signed --apksigner /path/to/apksigner --aapt /path/to/aapt --signer-sha256 <owner-certificate-sha256>
 ```

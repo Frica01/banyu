@@ -38,6 +38,13 @@ jobs:
         run: |
           docker compose up -d --wait
           curl --fail http://127.0.0.1:8000/healthz
+          mkdir -p /tmp/banyu-container-apk
+          for f in BANYU.apk BANYU-SHA256.txt android-update.json; do
+            curl --fail --silent --show-error "http://127.0.0.1:8000/downloads/$f" -o "/tmp/banyu-container-apk/$f"
+          done
+          (cd /tmp/banyu-container-apk && sha256sum -c BANYU-SHA256.txt)
+          cmp downloads/BANYU.apk /tmp/banyu-container-apk/BANYU.apk
+          cmp downloads/android-update.json /tmp/banyu-container-apk/android-update.json
       - name: Isolated preview smoke test
         run: |
           docker compose -f compose.preview.yaml config --quiet

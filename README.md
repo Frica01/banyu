@@ -266,3 +266,6 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 - 开发正式冻结，仅处理用户确认的实际阻塞；不再开启阶段。首次需要真实 HTTPS 游戏根地址及部署含新 WebView hook 的服务器；APK 与浏览器身份隔离，不能自动继承旧令牌。实体手机输入法、手势、发热、公网及生产发布门禁仍须用户真实验收，不宣称已部署或已完成真机验收。
 
 - 一次性导入作业： https://github.com/Frica01/banyu/actions/runs/47147408779
+
+## Android 安装包下载
+网页登录首页点击「下载安卓 APK」直接取得服务器随部署携带的正式签名包；缺少本地完整包时使用固定 GitHub 下载源。[最新 GitHub 正式包](https://github.com/Frica01/banyu/raw/refs/heads/main/downloads/BANYU.apk)。Android 8.0+，iPhone 继续使用网页版。首次填写实际 HTTPS 游戏根地址，不会自动迁移浏览器身份。以后在 main 运行 Android Stable Signed APK 即可构建、验签并自动提交 downloads 三件套；不自动部署游戏。当前 v1 正式包未改变，网页入口需部署本补丁后生效。

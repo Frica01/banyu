@@ -29,6 +29,9 @@ const wechatAndroid=/Android/i.test(navigator.userAgent)&&/MicroMessenger/i.test
 document.documentElement.classList.toggle('wechat-android',wechatAndroid);
 // UA is a layout hint only; it grants no authentication or native permissions.
 const androidShell=/\bBanyuAndroid\/\d+\b/.test(navigator.userAgent);
+// The native shell already has its own verified updater; only the browser offers a download.
+const apkDownload=$('#androidDownload');
+if(apkDownload)apkDownload.hidden=androidShell;
 const hybridControls=()=>androidShell||touchControls.matches||(navigator.maxTouchPoints>0&&Math.min(innerWidth,innerHeight)<=600);
 let entryMode='duo',roomMode='duo';
 const soloPlay=()=>state?.world?.mode==='solo';

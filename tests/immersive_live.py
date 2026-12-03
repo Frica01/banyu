@@ -1,7 +1,7 @@
 """Real HTTP/WS, native browser history traversal, touch viewports and capability fallback.
 UA/viewport/permission simulation is not a real WeChat WebView or native IME test.
 """
-import os,sys,time,tempfile,subprocess,urllib.request,json
+import os,sys,time,tempfile,subprocess,urllib.request,json,hashlib
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
@@ -74,6 +74,22 @@ def solo(browser,label,w,h,deny,native=False):
         p.wait_for_function("typeof banyuImmersiveDiagnostics==='function'")
         if native:assert p.evaluate("typeof window.banyuAndroidBack==='function'")
         else:assert p.evaluate("document.documentElement.classList.contains('wechat-android')")
+        # Actual local APK download (no simulated server response); verify against its published manifest.
+        apk=p.locator('#androidDownload')
+        if native:assert not apk.is_visible()
+        else:
+            assert apk.is_visible() and apk.get_attribute('href')=='/downloads/BANYU.apk'
+            p.wait_for_function("""()=>{const e=document.querySelector('#androidDownload'),r=e.getBoundingClientRect(),j=document.querySelector('#join').getBoundingClientRect();return r.width>=44&&r.height>=44&&r.x>=-1&&r.y>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&(r.right<=j.left||j.right<=r.left||r.bottom<=j.top||j.bottom<=r.top)}""",timeout=15000)
+            snap(p,label+'-apk-login')
+            with p.expect_download(timeout=15000) as d:apk.click()
+            download=d.value
+            assert download.suggested_filename=='BANYU.apk'
+            m=json.loads(urllib.request.urlopen(URL+'/downloads/android-update.json',timeout=5).read())
+            data=Path(download.path()).read_bytes()
+            assert len(data)==m['size'] and hashlib.sha256(data).hexdigest()==m['sha256']
+            assert p.locator('#lobby').is_visible() and not p.evaluate('banyuDiagnostics().connection.connected')
+            assert not p.evaluate('banyuImmersiveDiagnostics().fullscreen')
+            print('PASS actual local APK download, viewport hit target, unchanged login',label,flush=True)
         p.locator('#name').click();p.locator('#name').fill('沉浸验收')
         p.wait_for_function("banyuImmersiveDiagnostics().editing&&banyuImmersiveDiagnostics().guard===null" if native else "banyuImmersiveDiagnostics().editing&&banyuImmersiveDiagnostics().guard==='guard'")
         # Shrinking the emulated viewport is an IME geometry proxy, not a native IME.

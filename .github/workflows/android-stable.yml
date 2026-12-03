@@ -5,7 +5,7 @@ on:
       version_code:
         description: 'Android shell versionCode (strictly increases; does not change game version)'
         required: true
-        default: '1'
+        default: '2'
         type: string
 permissions:
   contents: read
@@ -15,15 +15,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   signed:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.repository == 'Frica01/banyu'
+    permissions:
+      contents: write
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: Require successful exact-main full build and emulator evidence
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           python - <<'PY'
           import json,os,subprocess
           repo=os.environ['GITHUB_REPOSITORY']; sha=os.environ['GITHUB_SHA']
@@ -63,7 +70,8 @@ jobs:
           assert re.fullmatch(r'[1-9][0-9]{0,9}',v) and 1<=int(v)<=2100000000
           assert re.fullmatch(r'[0-9a-f]{64}',cert), 'Configure the Frica signing certificate first'
           root=pathlib.Path('downloads'); old=root/'android-update.json'; apk=root/'BANYU.apk'
-          assert old.exists()==apk.exists(), 'Incomplete previous release'
+          checksum=root/'BANYU-SHA256.txt'
+          assert old.exists()==apk.exists()==checksum.exists(), 'Incomplete previous release'
           if old.exists():
               m=json.loads(old.read_text())
               out=subprocess.check_output([str(pathlib.Path(os.environ['ANDROID_HOME'])/'build-tools/35.0.0/apksigner'),'verify','--print-certs',str(apk)],text=True)
@@ -71,6 +79,7 @@ jobs:
               assert len(signers)==1 and signers[0].lower()==cert==m['signerSha256']
               assert m['packageName']=='com.frica.banyu.android' and int(v)>m['versionCode']
               assert hashlib.sha256(apk.read_bytes()).hexdigest()==m['sha256'] and apk.stat().st_size==m['size']
+              assert checksum.read_text().split()==[m['sha256'],'BANYU.apk']
           PY
       - name: Build unsigned release APK
         env:
@@ -121,3 +130,21 @@ jobs:
           name: BANYU-Android-Stable
           path: signed/
           if-no-files-found: error
+      - name: Publish the verified signed APK directly to main
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          FRICA_CERT: ${{ vars.FRICA_ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          python android/tools/import-signed-apk.py signed --apksigner "$tools/apksigner" --aapt "$tools/aapt" --signer-sha256 "$FRICA_CERT"
+          git add -- downloads/BANYU.apk downloads/BANYU-SHA256.txt downloads/android-update.json
+          git diff --cached --check
+          test "$(git diff --cached --name-only | sort | tr '\n' ' ')" = 'downloads/BANYU-SHA256.txt downloads/BANYU.apk downloads/android-update.json '
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "release(android): publish signed BANYU versionCode $VERSION_CODE"
+          git push origin HEAD:refs/heads/main
+          echo "Published verified APK to main: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
