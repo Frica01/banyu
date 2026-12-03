@@ -1,7 +1,7 @@
 """Real HTTP/WS, native browser history traversal, touch viewports and capability fallback.
 UA/viewport/permission simulation is not a real WeChat WebView or native IME test.
 """
-import os,sys,time,tempfile,subprocess,urllib.request
+import os,sys,time,tempfile,subprocess,urllib.request,json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
@@ -49,8 +49,24 @@ def confirm(p):
     p.locator('#actionDialog').wait_for(state='visible')
     p.locator('#actionConfirm').click()
 
+def observe_leaves(p):
+    sent=[]
+    def on_frame(payload):
+        try:m=json.loads(payload)
+        except (ValueError,TypeError):return
+        if m.get('type')=='combat_leave':sent.append(m['type'])
+    p.on('websocket',lambda ws:ws.on('framesent',on_frame))
+    return sent
+
+def wait_leave(p,sent,n):
+    deadline=time.monotonic()+5
+    while len(sent)<n and time.monotonic()<deadline:p.wait_for_timeout(50)
+    assert len(sent)==n,('combat_leave outbound count',n,len(sent),p.evaluate('banyuImmersiveDiagnostics()'))
+    print('PASS exactly one real combat_leave frame per confirmation:',n,flush=True)
+
 def solo(browser,label,w,h,deny):
     c=context(browser,w,h,deny);p=c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+    sent=observe_leaves(p)
     try:
         p.goto(URL+'/healthz');p.goto(URL,wait_until='domcontentloaded')
         p.wait_for_function("typeof banyuImmersiveDiagnostics==='function'")
@@ -85,7 +101,9 @@ def solo(browser,label,w,h,deny):
         back(p,'expedition');snap(p,label+'-battle-confirm')
         back(p,'dialog');assert not p.locator('#actionDialog').is_visible()
         fighting(p)
+        assert len(sent)==0,('cancel sent combat_leave',sent)
         back(p,'expedition');confirm(p)
+        wait_leave(p,sent,1)
         p.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=45000)
         back(p,'lobby-confirm');snap(p,label+'-logout-confirm')
         confirm(p)
@@ -102,6 +120,7 @@ def solo(browser,label,w,h,deny):
         assert not errors,errors
         print('PASS native history keyboard, dialog, menu, forest route, solo combat, logout/rejoin and login exit',label,d,flush=True)
     except Exception:
+        print('FAIL solo state',label,p.evaluate('({immersive:banyuImmersiveDiagnostics(),game:banyuDiagnostics(),battle:document.querySelector(\"#battle\").dataset.phase,notice:document.querySelector(\"#notice\").textContent})'), 'combat_leave sent',len(sent),flush=True)
         snap(p,label+'-failure');raise
     finally:c.close()
 

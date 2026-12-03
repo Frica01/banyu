@@ -1106,10 +1106,15 @@ function confirmGame(message,callback){openActionDialog('请确认',message,call
 $('#actionConfirm').onclick=async()=>{
  const d=$('#actionDialog'),link=$('#actionLink');
  if(!link.hidden){try{await navigator.clipboard.writeText(link.value);d.close();notice('邀请链接已复制。');}catch{link.focus();link.select();}return;}
+ // Consume this opening's callback synchronously. A queued close event from
+ // an earlier cancel must not consume the callback of a newly opened dialog.
+ if(!d.open)return;
+ const pending=actionPending;actionPending=null;
  d.close('confirm');
+ if(pending?.room===room&&connected)pending.callback?.();
 };
-$('#actionCancel').onclick=()=>$('#actionDialog').close();
-$('#actionDialog').addEventListener('close',()=>{const pending=actionPending;actionPending=null;if($('#actionDialog').returnValue==='confirm'&&pending?.room===room&&connected)pending.callback?.();});
+$('#actionCancel').onclick=()=>{actionPending=null;$('#actionDialog').close('cancel');};
+$('#actionDialog').addEventListener('close',()=>{if(!$('#actionDialog').open)actionPending=null;});
 let layoutKeyR10=null;
  // Keep one stable row on mobile. Move secondary life actions into the existing
  // More menu without cloning buttons or losing event handlers; restore desktop order.
