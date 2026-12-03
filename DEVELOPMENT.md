@@ -1018,3 +1018,5 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 同树复用以 FAST 上传的实际 checkout tree 收据 `ci-plan-<attempt>` 为准，不直接信任 Actions 的 PR source head SHA；核验同仓库/run/attempt/tree 与所需作业，旧收据缺失或不匹配则正常执行。共享 index/CSS 及 immersive 上下文改动额外触发 APK 专项，避免漏测依赖。
 
 - CI 47169720400 首轮：独立 APK 作业 132 秒（18:05:19–18:07:31 UTC），实际 Docker HEAD/GET/hash/cmp、两视口及模拟异常、原生 UA 入口隐藏通过；下载检查本身约 7 秒；首次 pip/Chromium 缓存成功保存，命中提速待验证。截图产物 15758071806 目视三张关键截图，无操作阻塞（原重复标题未改）。FAST 13 秒，收据 15758376178 实际 checkout bc117440cdb9173dc2abce82d51b59111332ee9a、tree b97bbe757e620919ae803c12555f40a3eea15dbb，API commit tree 对应，full=true。Journey/Android/test 通过；Visual 离线拼接器剥离 import 但未装载 APK 模块，导致初始化未完成、game undefined；仅补真实模块源码到离线拼接器，不修改游戏或原断言。PR #36 47167118588 首轮 mobile 已成功（15 分钟），完整失败仍保留，已请求原样重跑失败作业。后续完整验收待新 HEAD，不宣称已合并。
+
+- CI 47167118588 attempt 2（同原 HEAD）Journey 再现收竿 locator 稳定性等待 1800ms 超时，日志在 serverNow≈bite+0.04 时已经有正确收竿标签，无 pageerror。仅调整 Journey 自动化：原咬钩服务端时间/标签/启用条件保留，实时几何与 document.elementFromPoint 验证实际按钮命中后用 Playwright 原生 mouse.click（不 force、不 DOM click、不注入游戏状态）；仍须实际鲜鱼入账、完整主线与原时间门禁。未修改运行时或延长咬钩时间。待新 HEAD 验证。
