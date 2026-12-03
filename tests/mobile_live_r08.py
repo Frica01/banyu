@@ -673,7 +673,7 @@ def run(browser,label,w,h,touch):
             assert page.locator('[data-act=attack]').evaluate("el=>{const a=el.getBoundingClientRect();return [...document.querySelectorAll('#controls [data-act]:not([hidden])')].filter(b=>b!==el&&b.getClientRects().length).every(b=>{const r=b.getBoundingClientRect();return a.width>r.width&&a.height>r.height})}"),(label,'attack must be largest')
             assert page.locator('#battle').evaluate('el=>el.offsetTop<=8&&el.offsetWidth>el.offsetHeight*2'),(label,'battle HUD not a top ribbon')
             page.screenshot(path=str(OUT/f'mobile-four-keys-{label}.png'),scale='css')
-            assert page.locator('.battle-heading').evaluate("el=>{const h=el.querySelector('h2'),b=el.querySelector('button');return b.offsetTop>=0&&b.offsetTop+b.offsetHeight<=el.clientHeight+1&&h.offsetTop+h.offsetHeight<=el.clientHeight+1}"),(label,'battle heading row overflow')
+            assert page.locator('.battle-heading').evaluate("el=>{const a=el.getBoundingClientRect();return [...el.querySelectorAll('h2,button:not([hidden])')].every(c=>{const b=c.getBoundingClientRect();return b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1})}"),(label,'battle heading row overflow')
             assert page.locator('#partyBars .member-hp').first.inner_text(),(label,'HP not visible')
             assert page.locator('#battle').evaluate("el=>!el.querySelector('.member-hp').matches('[hidden]')"),(label,'HP hidden')
             pad=page.locator('#joystick');zone=page.locator('#joystickZone');z=zone.bounding_box();r=pad.bounding_box()

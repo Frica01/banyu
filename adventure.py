@@ -49,6 +49,8 @@ def begin(g,difficulty,route,t):
         # avoids immortal rooms and a capped payout avoids runaway economy.
         a.update(index=0,name='无尽守护',kind='fight',gateOpen=False,ready=[],gate=dict(GATE),cleared=0)
         g.update(end=t+720,wave=0,obstacles=[],enemies=[],shots=[],fx=[],next=t,base=100)
+        for i,actor in enumerate(g['actors'].values()):
+            actor.update(x=440+i*120,y=440)
         spawn_endless(g,t)
     else:
         if mode=='trial':g['end']=t+(660 if difficulty=='casual' else 540)

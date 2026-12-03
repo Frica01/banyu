@@ -136,3 +136,41 @@ class Adventure(unittest.TestCase):
             main.notify=lambda r,text:None;main.advance_invite(self.r,108)
         finally:main.notify=old
         self.assertEqual(self.r['combat']['adventure']['routeMode'],'trial')
+
+    def test_trial_style_actual_telegraphs(self):
+        # Narrow fixture isolates attack choice, not a claim of live clear.
+        for index,style,stage,cycle,expected,radius in ((0,'iron',1,0,'circle',120),(2,'storm',1,0,'volley',0),(4,'star',3,1,'circle',145)):
+            with self.subTest(style=style):
+                self.r['combat']=None;combat.start(self.r,'dungeon',100,difficulty='normal',route='trial')
+                g=self.r['combat'];adventure.enter(g,index,100)
+                boss=next(e for e in g['enemies'] if e['boss']);self.assertEqual(boss['trialStyle'],style)
+                g['enemies']=[boss];g['obstacles']=[]
+                boss.update(x=500,y=240,cycle=cycle,next=100,sigilsDone=True,summoned=True,hp=boss['max'] if stage==1 else round(boss['max']*.2))
+                for a in g['actors'].values():a.update(x=500,y=360)
+                combat.step(self.r,100.1)
+                self.assertEqual(boss['cast']['kind'],expected)
+                self.assertEqual(boss['cast']['radius'],radius)
+                self.assertGreaterEqual(boss['cast']['until']-100.1,.8)
+    def test_endless_wave_curve_and_economy_all_difficulties(self):
+        for difficulty in adventure.DIFFICULTIES:
+            for solo in (True,False):
+                r={'players':{i:{'id':i} for i in range(1 if solo else 2)},'world':migrate({'coins':0,**({'mode':'solo'} if solo else {})})}
+                self.assertTrue(combat.start(r,'dungeon',100,difficulty=difficulty,route='endless'))
+                g=r['combat'];a=g['adventure'];previous=0
+                for wave in range(1,51):
+                    self.assertEqual(g['wave'],wave)
+                    mobs=[e for e in g['enemies'] if not e['boss']]
+                    self.assertGreaterEqual(mobs[0]['max'],previous)
+                    previous=mobs[0]['max']
+                    self.assertLessEqual(len(g['enemies']),7)
+                    self.assertEqual(sum(e['boss'] for e in g['enemies']),int(wave%5==0))
+                    self.assertTrue(all(combat.clear_point(g,e['x'],e['y'],combat.body_radius(e)) for e in g['enemies']))
+                    g['enemies']=[];adventure.update_endless(g,100+wave*4)
+                    self.assertEqual(a['cleared'],wave);self.assertEqual(r['world']['coins'],0)
+                    adventure.update_endless(g,103.1+wave*4)
+                self.assertTrue(adventure.settle_endless(r,305,'retreated'))
+                _,coins,materials=adventure.DIFFICULTIES[difficulty]
+                self.assertEqual(r['world']['coins'],3*(coins//3))
+                self.assertEqual(r['world']['materials'],3*max(1,materials//3))
+                self.assertFalse(adventure.settle_endless(r,306,'retreated'))
+                self.assertEqual(r['world']['expeditionRecords']['endless'][difficulty+('Solo' if solo else 'Duo')],50)
