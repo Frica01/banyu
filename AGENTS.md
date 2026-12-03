@@ -11,10 +11,16 @@
 
 # 伴屿开发接力
 
-每次游戏开发先读取 [Game Development Workflow](.agents/skills/game-development-workflow/SKILL.md)、[DEVELOPMENT.md](DEVELOPMENT.md) 和实际源码、CI；采用2026-12-03滚动开发与延迟验收规则。用户已授权的下一阶段直接开发，不等待上一轮CI。仅最新HEAD完整CI、约定实际截图和专项验收均通过才合并main；依赖PR依次合并，检查main CI。不自动部署、不强推、不升级版本（除非用户明确授权），保持存档与双人协议兼容。最终冻结不擅自扩展阶段。共享Skill来自 Frica01/road-fury-xi main 3ef9c25 的已确认规则，本仓库留存可审计副本。
+每次游戏开发先读取 [Game Development Workflow](.agents/skills/game-development-workflow/SKILL.md)、[DEVELOPMENT.md](DEVELOPMENT.md) 和实际源码、CI；采用2026-12-03滚动开发与延迟验收规则。用户已授权的下一阶段直接开发，不等待上一轮CI。仅最新HEAD完整CI、约定实际截图和专项验收均通过才合并main；依赖PR依次合并，检查main CI。不自动部署、不强推、不升级版本（除非用户明确授权），保持存档与双人协议兼容。最终冻结不擅自扩展阶段。共享 Skill 3.0 固定来源 https://github.com/Frica01/road-fury-xi/blob/c1452c689ed5b1998688aa87f44c6f63a16e0c47/.agents/skills/game-development-workflow/SKILL.md（完整 SHA c1452c689ed5b1998688aa87f44c6f63a16e0c47，2026-12-04），本地完整副本见项目 Skill references。
 
 ## CI REVOLUTION II · 精准打击（2026-12-04）
 
 - 将稳定独立功能的逻辑及专项测试从大文件抽离；以明确模块、依赖路径和实际测试覆盖分类，不凭提交标题、人工标签或未验证的行级猜测跳过核心测试。共享入口、横屏/引擎、依赖及 CI 改动仍按保守门禁，未知路径 FULL；混合改动取并集。伴屿 APK 专项仅覆盖独立下载模块与专属测试，包含真实 Docker HEAD/GET、SHA256、两手机视口、错误/重试和原生入口隐藏，不跑游戏旅程、GPU 或 Android 安装。正式签名包/原生外壳变更仍 FULL。各游戏落地模块必须独立验证。
 - PR 与 main 均纳入最近成功 main SMART 可证明祖先以来的累计 diff，失败/取消不得被后续文档或新 PR 掩盖。main 仅在完整源码树相同且成功 PR 具备 FAST 和当前全部所需专项作业（或全部 FULL 作业）时复用；失败、跳过所需门禁、缺证据、不同树或 API 不可读一律按计划重跑。复用只用于开发验收，不是生产发布凭证。
 - 缓存依赖下载及浏览器二进制（OS/架构/依赖键），仍安装依赖、执行检查，不缓存成功标志或产物充当新测试。首次 CI 规则/共享模块迁移需 FULL 验收；保持原所有 FULL 任务并按新增专项更新发布门禁。历史明确失败优先原样重跑，不能通过新分类注销旧失败；实际耗时以作业日志为准。
+
+
+## CI REVOLUTION III · 恰到好处
+- 接手先读固定通用 Skill、项目 Skill、[真实 CI 矩阵](docs/CI-REVOLUTION-III.md)。按累计 diff、真实依赖、实际入口选 FAST + 必要 SMART；核心/依赖/未知/迁移 FULL，正式独立 FULL 不变。
+- 已授权阶段滚动开发，不等待日常远端 CI；下一轮复查前序证据，仅修确认失败项，高风险及依赖合并门禁不绕过；同树证据不代替正式发布。
+- 每轮明确实际成果、玩家体验、实际 CI 与选择原因、已通过/未测/失败、main/版本/APK/部署/冻结。非 FINAL 且有规划下一阶段：2–4 项具体预告、体验/验收/边界，可行时轻量预演并明确结果及限制；一键继续携带证据，不提前实现。适用时 1–3 张原创动漫演示并明确非实机，纯 CI/文档可省略。冻结即收官。

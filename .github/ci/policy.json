@@ -11,6 +11,36 @@
   ],
   "rules": [
     [
+      "^tests/audio_rc7\\.test\\.mjs$",
+      [
+        "audio"
+      ]
+    ],
+    [
+      "^tests/player_live_r15\\.py$",
+      [
+        "journey"
+      ]
+    ],
+    [
+      "^(?:Dockerfile|\\.dockerignore|compose[^/]*\\.yaml)$",
+      [
+        "apk"
+      ]
+    ],
+    [
+      "^tests/test_deploy_rc9\\.py$",
+      [
+        "docker"
+      ]
+    ],
+    [
+      "^(?:tests/network60a8\\.py|tests/network60b4\\.py|tests/network6411\\.py|tests/network6412\\.py|tests/network6413\\.py|tests/network64bike\\.py|tests/network64sky\\.py|tests/network64home\\.py|tests/networkR13\\.py|tests/network_gate_feedback\\.py|tests/network_expedition_variants\\.py)$",
+      [
+        "backend"
+      ]
+    ],
+    [
       "^static/(?:index\\.html|diorama\\.css)$",
       [
         "apk"
@@ -60,19 +90,19 @@
       ]
     ],
     [
-      "^tests/(?:test_(?!android_download\\.py$)[^/]+\\.py|network[^/]+\\.py)$",
+      "^tests/test_(?!(?:android_download|deploy_rc9)\\.py$)[^/]+\\.py$",
       [
         "backend"
       ]
     ],
     [
-      "^tests/[^/]+\\.test\\.mjs$",
+      "^(?:tests/renderer40\\.test\\.mjs|tests/preload60a8\\.test\\.mjs|tests/motion60b3\\.test\\.mjs|tests/person471\\.test\\.mjs|tests/pair472\\.test\\.mjs|tests/home473\\.test\\.mjs|tests/landscape474\\.test\\.mjs|tests/light475\\.test\\.mjs|tests/poem476\\.test\\.mjs|tests/playerR02\\.test\\.mjs|tests/visualR03\\.test\\.mjs|tests/livingR04\\.test\\.mjs|tests/performanceR05\\.test\\.mjs|tests/mobileR07\\.test\\.mjs|tests/operationR12\\.test\\.mjs|tests/memoryR14\\.test\\.mjs)$",
       [
         "client"
       ]
     ],
     [
-      "^tests/(?:render[^/]+|player_live_r15)\\.py$",
+      "^tests/(?:render64rebirth|player_live_r15)\\.py$",
       [
         "visual"
       ]
@@ -129,6 +159,7 @@
     [
       "compose.yaml",
       [
+        "apk",
         "docker"
       ]
     ],
@@ -177,6 +208,68 @@
         "apk",
         "immersive"
       ]
+    ],
+    [
+      "Dockerfile",
+      [
+        "apk",
+        "docker"
+      ]
+    ],
+    [
+      "tests/test_deploy_rc9.py",
+      [
+        "docker"
+      ]
+    ],
+    [
+      "tests/audio_rc7.test.mjs",
+      [
+        "audio"
+      ]
+    ],
+    [
+      "tests/player_live_r15.py",
+      [
+        "journey",
+        "visual"
+      ]
+    ],
+    [
+      "tests/render64rebirth.py",
+      [
+        "visual"
+      ]
+    ],
+    [
+      "tests/preload_rc8.test.mjs",
+      [
+        "full"
+      ]
+    ],
+    [
+      "tests/network26.py",
+      [
+        "full"
+      ]
+    ],
+    [
+      "tests/render26.py",
+      [
+        "full"
+      ]
+    ],
+    [
+      "static/engine.js",
+      [
+        "full"
+      ]
+    ],
+    [
+      "android/app/build.gradle",
+      [
+        "full"
+      ]
     ]
   ],
   "groups": [
@@ -187,6 +280,65 @@
     "journey",
     "immersive",
     "docker",
-    "apk"
-  ]
+    "apk",
+    "audio"
+  ],
+  "entrypoints": {
+    "backend": [
+      "tests/network60a8.py",
+      "tests/network60b4.py",
+      "tests/network6411.py",
+      "tests/network6412.py",
+      "tests/network6413.py",
+      "tests/network64bike.py",
+      "tests/network64sky.py",
+      "tests/network64home.py",
+      "tests/networkR13.py",
+      "tests/network_gate_feedback.py",
+      "tests/network_expedition_variants.py"
+    ],
+    "client": [
+      "tests/audio_rc7.test.mjs",
+      "tests/renderer40.test.mjs",
+      "tests/preload60a8.test.mjs",
+      "tests/motion60b3.test.mjs",
+      "tests/person471.test.mjs",
+      "tests/pair472.test.mjs",
+      "tests/home473.test.mjs",
+      "tests/landscape474.test.mjs",
+      "tests/light475.test.mjs",
+      "tests/poem476.test.mjs",
+      "tests/playerR02.test.mjs",
+      "tests/visualR03.test.mjs",
+      "tests/livingR04.test.mjs",
+      "tests/performanceR05.test.mjs",
+      "tests/mobileR07.test.mjs",
+      "tests/operationR12.test.mjs",
+      "tests/memoryR14.test.mjs"
+    ],
+    "visual": [
+      "tests/render64rebirth.py",
+      "tests/player_live_r15.py"
+    ],
+    "mobile": [
+      "tests/mobile_live_r08.py"
+    ],
+    "journey": [
+      "tests/journey_final.py"
+    ],
+    "immersive": [
+      "tests/immersive_live.py"
+    ],
+    "docker": [
+      "tests/test_deploy_rc9.py"
+    ],
+    "apk": [
+      "tests/test_android_download.py",
+      "tests/apk_download_live.py",
+      "static/apk-download.js"
+    ],
+    "audio": [
+      "tests/audio_rc7.test.mjs"
+    ]
+  }
 }

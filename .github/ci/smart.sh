@@ -7,6 +7,9 @@ case "${1:-}" in
     python -m unittest discover -s tests -p 'test_*.py'
     for test in network60a8 network60b4 network6411 network6412 network6413 network64bike network64sky network64home networkR13 network_gate_feedback network_expedition_variants; do python "tests/$test.py"; done
     ;;
+  audio)
+    node --test tests/audio_rc7.test.mjs
+    ;;
   client)
     node --check static/diorama.js
     node --check static/engine.js
