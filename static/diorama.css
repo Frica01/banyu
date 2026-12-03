@@ -1036,7 +1036,15 @@ body.hybrid-layout:not(.battle-mobile) :is(#homeStatus,#interiorStatus,#townStat
 #controls .skills #tapStop{position:static;transform:none;min-width:88px;min-height:42px;white-space:nowrap}
 body.hybrid-layout:not(.battle-mobile) #controls .skills:has(#tapStop:not([hidden])){width:176px;max-width:176px;gap:4px}
 body.hybrid-layout:not(.battle-mobile) #controls .skills #tapStop{flex:0 0 100%;min-height:42px}
-body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) #navigationStrip[data-active="true"]{box-sizing:border-box;max-width:min(43%,calc(100% - 400px));overflow-wrap:anywhere}
+/* Keep the navigation action row stable even when the distance changes or the route is paused. */
+body.navigation-active-r03 #navigationStrip:not([hidden]){box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4px;width:min(420px,calc(100% - 250px));max-width:none}
+body.navigation-active-r03 #navLocation{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.navigation-active-r03 #navDirection{grid-column:1/-1;line-height:1.4;block-size:2.8em;overflow:auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;pointer-events:auto;scrollbar-width:thin}
+body.navigation-active-r03 :is(#navWalk,#navCancel){box-sizing:border-box;width:100%;max-width:96px;min-width:0;min-height:34px;margin:3px 0 0;padding:4px 2px;white-space:nowrap}
+body.navigation-active-r03 #navWalk{grid-column:1;justify-self:end}
+body.navigation-active-r03 #navCancel{grid-column:2;justify-self:start}
+body.hybrid-layout.navigation-active-r03:not(.battle-mobile) #navigationStrip:not([hidden]){width:min(43%,max(140px,calc(100% - 400px)));max-width:none}
+body.hybrid-layout.navigation-active-r03 #navDirection{block-size:4.2em}
 body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) :is(#homeStatus,#interiorStatus,#townStatus,#parkStatus,#regionStatus,#annex60Status,#yard60Status,#farmStatus){box-sizing:border-box;max-height:max(0px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 187px));overflow-y:auto}
 body.hybrid-layout:not(.battle-mobile):has(#tapStop:not([hidden])) #moreActions{max-height:max(44px,calc(var(--r08-lh,100dvh) - var(--mobile-top-edge,55px) - 118px))}
 body:has(dialog[open]) #tapStop{visibility:hidden;pointer-events:none}

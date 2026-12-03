@@ -169,40 +169,47 @@ def verify_navigation(browser,label,w,h,touch):
         return page
     active="banyuDiagnostics().navigationRunning&&!banyuDiagnostics().navigationHeld&&!document.querySelector('#tapStop').hidden"
     paused="!banyuDiagnostics().navigationRunning&&banyuDiagnostics().navigationTarget==='town'&&document.querySelector('#tapStop').hidden"
-    for phase in ('stop','modal','scene'):
+    for phase in ('capture','stop','cancel','modal','scene'):
         page=open_room();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         stop=page.locator('#tapStop')
         try:
-            if phase=='stop':
-                # Use Chromium screencast, which captures actual composited frames asynchronously.
-                import base64
-                cdp=page.context.new_cdp_session(page);shots=[]
-                def frame(event):
-                    shots.append(event['data'])
-                    if len(shots)>10:shots.pop(0)
-                    cdp.send('Page.screencastFrameAck',{'sessionId':event['sessionId']})
-                cdp.on('Page.screencastFrame',frame)
-                cdp.send('Page.startScreencast',{'format':'png','everyNthFrame':1})
+            if phase=='capture':
+                # Capture the current physical viewport, not queued screencast frames
+                # from the map dialog. Screenshot and later control clicks use separate rooms.
                 page.locator('#navWalk').click()
                 page.wait_for_function(active,timeout=5000)
                 assert ' 米 · ' in page.locator('#navDirection').inner_text(),(label,'distance unit')
                 overlap=stop.evaluate("""el=>{const a=el.getBoundingClientRect();return [...document.querySelectorAll('#navigationStrip,#zoomControlsR08,#interact,#companionToggle,#storyTracker,#notice,#guide,#companionPanel,.hud-panel')].filter(e=>e!==el&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible').filter(e=>{const b=e.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1}).map(e=>e.id)}""")
                 assert not overlap,(label,'stop overlaps HUD',overlap)
                 assert page.evaluate("""()=>{const a=document.querySelector('#navigationStrip').getBoundingClientRect(),b=document.querySelector('#zoomControlsR08').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"""),(label,'zoom overlaps route HUD')
-                shots.clear()
-                # Wait only for a real frame while navigation is active.
-                until=time.monotonic()+2
-                while not shots and time.monotonic()<until:page.wait_for_timeout(30)
-                assert shots and page.evaluate(active),(label,'no active navigation frame')
-                (OUT/f'nav-stop-{label}.png').write_bytes(base64.b64decode(shots[-1]))
-                cdp.send('Page.stopScreencast')
+                assert page.evaluate(active),(label,'navigation ended before screenshot')
+                page.screenshot(path=str(OUT/f'nav-stop-{label}.png'),timeout=10000,scale='css')
+                assert page.evaluate(active),(label,'navigation ended during screenshot')
+            elif phase=='stop':
+                page.locator('#navWalk').click()
+                page.wait_for_function(active,timeout=5000)
                 stop.click(timeout=3000)
                 page.wait_for_function(paused,timeout=5000)
                 assert page.locator('#navCancel').is_visible(),(label,'stop lost route')
                 page.locator('#navWalk').click(timeout=3000)
                 page.wait_for_function(active,timeout=5000)
-                page.locator('#navCancel').click(timeout=3000)
+                stop.click(timeout=3000)
+                page.wait_for_function(paused,timeout=5000)
+            elif phase=='cancel':
+                # Fresh long route: test a real click on the moving distance HUD.
+                # Do not force a click or accept natural arrival as cancellation.
+                page.locator('#navWalk').click()
+                page.wait_for_function(active,timeout=5000)
+                cancel=page.locator('#navCancel')
+                before=cancel.bounding_box()
+                distance=page.locator('#navDirection').inner_text()
+                page.wait_for_function("(old)=>banyuDiagnostics().navigationRunning&&document.querySelector('#navDirection').textContent!==old",arg=distance,timeout=2500)
+                after=cancel.bounding_box()
+                assert before and after and all(abs(before[k]-after[k])<=1 for k in ('x','y','width','height')),(label,'navigation button shifted on distance update',before,after)
+                assert page.evaluate("banyuDiagnostics().navigationRunning&&banyuDiagnostics().navigationTarget==='town'&&banyuDiagnostics().player.scene==='home'"),(label,'route ended before cancel')
+                cancel.click(timeout=3000)
                 page.wait_for_function("!banyuDiagnostics().navigationRunning&&banyuDiagnostics().navigationTarget===null&&document.querySelector('#tapStop').hidden",timeout=5000)
+                assert page.evaluate("banyuDiagnostics().player.scene==='home'"),(label,'natural arrival is not cancellation')
             elif phase=='modal':
                 page.locator('#navWalk').click()
                 page.wait_for_function(active,timeout=5000)
