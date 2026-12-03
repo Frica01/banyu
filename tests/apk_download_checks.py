@@ -19,7 +19,6 @@ def check_apk(p,label,native,url,snap):
         dialog=p.locator('#androidDownloadDialog');status=p.locator('#androidDownloadStatus')
         link=p.locator('#androidDownloadLink');backup=p.locator('#androidDownloadBackup')
         retry=p.locator('#androidDownloadRetry');close=p.locator('#androidDownloadClose')
-        assert link.get_attribute('href')=='/downloads/BANYU.apk'
         assert backup.get_attribute('href')==fallback.get_attribute('href')
         assert backup.get_attribute('target')=='_blank' and 'noopener' in backup.get_attribute('rel').split()
         # Mock only the error responses; real HEAD and GET below still use Uvicorn.
@@ -54,13 +53,14 @@ def check_apk(p,label,native,url,snap):
         assert head.value.status==200 and head.value.headers['content-type']=='application/vnd.android.package-archive'
         p.wait_for_function("document.querySelector('#androidDownloadStatus').dataset.state==='ready'")
         assert link.is_visible() and not retry.is_visible() and 'MB' in status.inner_text()
+        assert link.get_attribute('href')==url+'/downloads/BANYU.apk'
         p.wait_for_function("""()=>{const d=document.querySelector('#androidDownloadDialog').getBoundingClientRect();const fits=r=>r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;return fits(d)&&['#androidDownloadLink','#androidDownloadBackup','#androidDownloadClose'].every(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect();return fits(r)&&r.width>=34&&r.height>=34&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})}""")
         snap(p,label+'-apk-ready')
         with p.expect_download(timeout=15000) as d:link.click()
         close.click();dialog.wait_for(state='hidden')
         assert not link.is_visible() and not retry.is_visible()
         download=d.value
-        assert download.suggested_filename=='BANYU.apk'
+        assert download.suggested_filename=='BANYU.apk' and download.url==url+'/downloads/BANYU.apk'
         m=json.loads(urllib.request.urlopen(url+'/downloads/android-update.json',timeout=5).read())
         data=Path(download.path()).read_bytes()
         assert len(data)==m['size']==int(head.value.headers['content-length']) and hashlib.sha256(data).hexdigest()==m['sha256']

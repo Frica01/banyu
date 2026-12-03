@@ -103,3 +103,7 @@ SMART 分组：backend、client、visual、mobile、journey、immersive、docker
 - 新增原生品牌图标、加载/网络错误/配置界面、同源导航限制、无特权 JS 桥、证书失败拒绝；固定 GitHub HTTPS 更新源，校验包名、递增版本、大小、SHA256 和当前 APK 签名，用户确认系统安装。保留原服务器、网页端和玩法/协议，禁止自动部署。
 - 滚动开发：所有文件集中一次提交，PR SMART 走 FULL fallback（六门禁，新增 android）；浏览器真实单双人 APK 布局与返回、模拟器真实 WebView/HTTP/WS、横屏双方向、输入、返回、前后台、替换安装和实际截图。未运行的项目不报通过。Android debug 测试包独立、不得冒充稳定版，签名密钥仍须所有者在本机复用摩托的 Frica key，通过 setup-signing.ps1 安全配置仓库 Secrets/证书指纹。稳定工作流只在 main 手动执行，下载验签导入后统一交付 downloads 三件套；不能读取密钥或伪造正式签名。本次尚待 CI、签名和实体机验收，不提前冻结。
 - 接力：复查本轮 PR 完整六门禁及实际 Android 产物，确认浏览器/模拟器回归通过后按 Skill 合并；仅处理已确认失败项；正式签名 APK、SHA256、更新清单完成后再收官。无后续玩法阶段。
+
+
+### APK 下载与子路径反代
+网页入口 `/banyu/`（以及 `/banyu` 或 `/banyu/index.html`）自动预检并下载 `/banyu/downloads/BANYU.apk`；根入口 `/` 仍为 `/downloads/BANYU.apk`。反代须将 `/banyu/downloads/` 转至后端 `/downloads/`，允许 HEAD/GET，保留 APK MIME、Content-Length 和 Content-Disposition；推荐 HTTPS。此补丁仅适配 APK 下载路径，不宣称整个游戏资源/WebSocket 可任意迁移到子路径，保持现有可运行代理规则。安装包三件套由 Docker COPY 随镜像发布，无需重打包。正式发布门禁不变。

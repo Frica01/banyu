@@ -14,7 +14,13 @@ export function setupApkDownload(androidShell){
     status.textContent='正在检查安装包…';status.dataset.state='checking';
     const timer=setTimeout(()=>controller.abort(),8000);
     try{
-     const url=new URL(link.getAttribute('href'),location.href);
+     // Resolve from the public game entry, not the origin root or JS asset URL.
+     // Nginx may serve /banyu, /banyu/ or /banyu/index.html.
+     const base=new URL(location.href);
+     base.search='';base.hash='';
+     base.pathname=base.pathname.replace(/\/index\.html$/,'/');
+     if(!base.pathname.endsWith('/'))base.pathname+='/';
+     const url=new URL('downloads/BANYU.apk',base);
      if(url.origin!==location.origin)throw Error('下载地址异常');
      // Explicit HEAD is observable in DevTools; redirects are not treated as a local APK.
      const response=await fetch(url,{method:'HEAD',cache:'no-store',redirect:'manual',credentials:'omit',signal:controller.signal});
@@ -27,6 +33,8 @@ export function setupApkDownload(androidShell){
      if(type!=='application/vnd.android.package-archive')throw Error('返回的不是 APK 文件（Content-Type 异常）');
      if(!/^\d+$/.test(rawSize)||!Number.isSafeInteger(size)||size<=0)throw Error('安装包大小异常（Content-Length）');
      status.textContent='安装包已就绪 · '+(size/1048576).toFixed(2)+' MB';
+     // HEAD and browser download must use exactly the same URL.
+     link.href=url.href;
      status.dataset.state='ready';link.hidden=false;
     }catch(error){
      if(ticket!==generation||!dialog.open)return;

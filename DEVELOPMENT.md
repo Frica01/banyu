@@ -1026,3 +1026,8 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 固定通用源 https://github.com/Frica01/road-fury-xi/blob/c1452c689ed5b1998688aa87f44c6f63a16e0c47/.agents/skills/game-development-workflow/SKILL.md（c1452c689ed5b1998688aa87f44c6f63a16e0c47）；完整原文 .agents/skills/game-development-workflow/references/UPSTREAM-3.0.md，项目 Skill、AGENTS、docs/CI-REVOLUTION-III.md 已同步。滚动开发、每轮成果与 CI 选择原因、下一阶段 2–4 项轻量预演、适用时 1–3 张明确非实机的原创动漫演示、一键继续与冻结；本轮纯工程无视觉变化，省略动漫图，无授权下一玩法阶段。
 - 前序 #36 CI 47171708346、#37 CI 47171736010 完整成功。#36 已合并 9470341c5481f27256aff252582de715c1b645d7。#37 因两分支 DEVELOPMENT.md 末尾追加冲突，核对 #36 增量仅相同 journey 测试修复与候选完整包含的记录；双亲协调提交 b2fd26201538134c5be1a24ebd2f506e3ffb2e21 与实际 checkout tree 869e3642ac7c904fab9dd99604b813cda25b4df5 字节一致，按同树证据合并 39f763c773e55e75c0a7dfcf85c819c68a6ba571。main CI 47177203827 待核查。独立 APK 132→79 秒，pip/Chromium 实际缓存命中，旧失败由真实新 CI 清除。
 - 本轮 CI：新增 audio 独立测试文件路由，运行已有 VM/PCM 断言、无 GPU；FULL 原 test 调用同一音频检查，原七作业及 release-gate 不变。生产音频仍耦合 diorama.js，改核心 FULL。活跃 Node/网络/视觉测试精确路径，未接入历史脚本保守 FULL；player_live_r15.py 为 journey 的真实 import，追加 journey；Docker 镜像/compose 追加 apk，部署单测独立 docker。FAST 自测审计真实 SMART case、入口文件、原 FULL 作业与混合/未知/取消/不同树；迁移首次 FULL。不新增玩法、不升级、不重打正式 APK、不部署。分类自测不等于实际远端专项。
+
+
+## APK HOTFIX · 路径适配（2026-12-04）
+- 用户反馈生产入口使用 /banyu，实际下载应为 /banyu/downloads/BANYU.apk；旧登录下载模块从域名根路径 HEAD，缺少部署前缀。仅在独立 static/apk-download.js 中按当前页面路径计算同源下载 URL，兼容 /、/index.html、/banyu、/banyu/、/banyu/index.html（忽略查询参数及片段），HEAD 成功后真实下载锚点采用完全相同 URL。保留 MIME/长度/超时/错误重试、固定 GitHub 备用及原生隐藏，不改共享 HTML、游戏运行逻辑或正式包。
+- APK 专项保留原根路径和错误检查，增加真实本地 HTTP 前缀反代（转发至实际 Docker 服务，根 /downloads/ 故意返回 404），检查三种 /banyu 入口真实 HEAD/GET/哈希，原 immersive 保留共享断言。只选 FAST + apk（不新增 GPU/游戏旅程或模拟器），按用户授权低风险改动直接提交 main。生产反代实际配置及公网下载未独立验；CI 以本次 main 日志为准。不升级、不重打正式 APK、不自动部署、不解除玩法冻结。
