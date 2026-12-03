@@ -90,6 +90,16 @@ class TeamCombat(unittest.TestCase):
                 self.assertEqual(rooms,{0,1,2,3})
                 self.assertGreater(g['stats']['0']['damage'],0)
                 self.assertGreater(g['stats']['1']['damage']+g['stats']['1']['healing'],0)
+    def test_duo_leave_requires_consent_and_returns_to_home(self):
+        r={'players':{0:{'id':0,'name':'甲','scene':'home'},1:{'id':1,'name':'乙','scene':'home'}},'world':migrate({'coins':100})}
+        self.assertTrue(combat.start(r,'dungeon',100,difficulty='casual'))
+        a,b=r['players'].values()
+        main.invite_action(r,a,{'type':'combat_leave'},101)
+        invitation=r['invite'];self.assertEqual(invitation['kind'],'leave');self.assertIsNotNone(r['combat'])
+        main.invite_action(r,b,{'type':'invite_reject','id':invitation['id']},102);self.assertIsNotNone(r['combat'])
+        main.invite_action(r,a,{'type':'combat_leave'},103);invitation=r['invite']
+        main.invite_action(r,b,{'type':'invite_accept','id':invitation['id']},104)
+        self.assertIsNone(r['combat']);self.assertIsNone(r['invite']);self.assertEqual([a['scene'],b['scene']],['home','home'])
     def test_alternate_and_cooldown(self):
         e=self.e;g=self.g
         combat.hit(g,e,20,100,0);combat.hit(g,e,20,101,0);self.assertEqual(g['combos'],0)

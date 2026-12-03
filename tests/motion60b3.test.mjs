@@ -83,3 +83,5 @@ test('diagonal facing retains hysteresis on movement and stop',()=>{
   assert.equal(directionFor(0,0,'side'),'side');
   assert.equal(directionFor(12,-10,'back'),'side');
 });
+
+test('combat turn debounce and pose facing lock',async()=>{const {battleFacingR16}=await import('../static/engine.js');let v=battleFacingR16(null,{direction:'side',flip:false},null,.016);v=battleFacingR16(v,{direction:'side',flip:true},null,.016);assert.equal(v.flip,false);v=battleFacingR16(v,{direction:'front',flip:false},null,.016);assert.equal(v.direction,'side');for(let i=0;i<5;i++)v=battleFacingR16(v,{direction:'side',flip:true},null,.016);assert.equal(v.flip,true);v=battleFacingR16(v,{direction:'back',flip:false},'attack:1',.016);assert.equal(v.direction,'back');v=battleFacingR16(v,{direction:'side',flip:true},'attack:1',.1);assert.equal(v.direction,'back');});

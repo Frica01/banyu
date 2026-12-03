@@ -68,9 +68,8 @@ def settle_camera(page):
     page.wait_for_function("""()=>new Promise(resolve=>{const a=banyuDiagnostics().cameraCenter;requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=banyuDiagnostics().cameraCenter;resolve(a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<.35)}));})""",timeout=8000)
 
 def find_world_hit(page,key=None,kind=None,ground=False):
-    settle_camera(page)
     page.wait_for_function("!banyuDiagnostics().arrivalPending&&document.querySelector('#arrivalBanner').hidden",timeout=12000)
-    settle_camera(page)
+    wait_camera_stable(page)
     # Real canvas point with clearance from visible HUD, not just a hitbox edge.
     return page.evaluate("""({key,kind,ground})=>{
       const matches=h=>h&&(ground?!h.target&&h.walkable&&h.distance>65&&h.distance<160:h.target?.key===key&&(!kind||h.target.type===kind));
@@ -139,8 +138,12 @@ def wait_camera_stable(page):
 def tap_world(page,key=None,kind=None,ground=False):
     wait_camera_stable(page)
     if not ground:expose_world_target(page,key,kind)
-    wait_camera_stable(page)
     hit=find_world_hit(page,key,kind,ground)
+    if not hit and not ground:
+        # Re-expose after a moving resident or a late camera settle, rather than
+        # accepting a hit from an earlier screen. Keep all native hit checks.
+        expose_world_target(page,key,kind)
+        hit=find_world_hit(page,key,kind,ground)
     assert hit,('no visible world target',key,kind,ground,page.evaluate('banyuDiagnostics().player'))
     assert page.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('#world')",hit[:2]),('HUD changed before touch',hit)
     print('WORLD TOUCH',key,kind,ground,hit,flush=True)
@@ -267,7 +270,8 @@ def verify_navigation(browser,label,w,h,touch):
         finally:page.close()
 
 def run(browser,label,w,h,touch):
-    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
+    ua={'user_agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'} if label=='landscape-small' else {}
+    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce',**ua)
     errors=[];frames=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('websocket',lambda ws:ws.on('framesent',lambda payload:frames.append(payload)))
     try:
@@ -333,9 +337,38 @@ def run(browser,label,w,h,touch):
             assert page.locator('#moreActions #dateOpen').count()==1
             assert page.locator('#worldMap').is_visible()
             assert page.locator('.topbar').evaluate("el=>getComputedStyle(el).flexWrap==='nowrap'")
+            assert page.locator('.topbar').evaluate('el=>el.offsetTop<=Math.max(2,parseFloat(getComputedStyle(el).top)+1)'),(label,'topbar not at safe top')
+            if label=='landscape-small':assert page.evaluate("document.documentElement.classList.contains('wechat-android')")
+            page.screenshot(path=str(OUT/f'home-top-ux2-{label}.png'),scale='css')
         page.locator('#worldMap').click()
         assert page.locator('#worldChart g[data-fog=true]').count()>0
-        page.screenshot(path=str(OUT/f'rebirth-iv-fog-{label}.png'))
+        assert page.locator('#mapScrollR09').is_hidden(),(label,'atlas opens with details already shown')
+        assert page.locator('#worldChart').evaluate("el=>{const b=el.getBoundingClientRect(),d=document.querySelector('#mapDialog').getBoundingClientRect();return b.width*b.height>=d.width*d.height*.55}"),(label,'atlas does not occupy main area')
+        assert page.locator('#worldChart').evaluate("el=>{const a=el.getBoundingClientRect(),b=document.querySelector('#mapZoomTools').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"),(label,'map zoom controls cover map')
+        assert page.locator('#worldChart [aria-label="海岸牧场"]').evaluate("el=>{const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}"),(label,'farm node not tappable')
+        page.screenshot(path=str(OUT/f'rebirth-iv-fog-{label}.png'),scale='css')
+        page.locator('#atlasZoomIn').click();assert page.locator('#worldChart').evaluate("el=>el.viewBox.baseVal.width<440")
+        chart=page.locator('#worldChart');b=chart.bounding_box();cx=b['x']+b['width']/2;cy=b['y']+b['height']/2
+        before=chart.get_attribute('viewBox')
+        if touch:
+            cdp=page.context.new_cdp_session(page)
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':cx-20,'y':cy,'id':71},{'x':cx+20,'y':cy,'id':72}]})
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':cx-36,'y':cy,'id':71},{'x':cx+36,'y':cy,'id':72}]})
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});cdp.detach()
+        else:
+            page.mouse.move(cx,cy);page.mouse.wheel(0,-150)
+        page.wait_for_function('(before)=>document.querySelector("#worldChart").getAttribute("viewBox")!==before',arg=before)
+        assert page.locator('#mapScrollR09').is_hidden(),(label,'map gesture selected a node')
+        before=chart.get_attribute('viewBox')
+        if touch:
+            cdp=page.context.new_cdp_session(page);cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':cx,'y':cy,'id':73}]});cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':cx+24,'y':cy+20,'id':73}]});cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});cdp.detach()
+        else:
+            page.mouse.move(cx,cy);page.mouse.down();page.mouse.move(cx+24,cy+20,steps=4);page.mouse.up()
+        page.wait_for_function('(before)=>document.querySelector("#worldChart").getAttribute("viewBox")!==before',arg=before)
+        page.locator('#atlasZoomReset').click();assert chart.get_attribute('viewBox')=='0 0 440 244'
+        page.locator('#worldChart [aria-label="海滨小镇"]').click();assert page.locator('#mapPreview h3').inner_text()=='海滨小镇'
+        page.screenshot(path=str(OUT/f'atlas-detail-ux2-{label}.png'),scale='css')
+        page.locator('#mapListToggle').click()
         assert page.locator('#mapCloseR09').is_visible()
         close=page.locator('#mapCloseR09').bounding_box()
         assert close['x']>=0 and close['y']>=0 and close['x']+close['width']<=page.viewport_size['width']+1 and close['y']+close['height']<=page.viewport_size['height']+1,(label,close)
@@ -595,14 +628,17 @@ def run(browser,label,w,h,touch):
             for key in ['#worldMap','#todayR02','#dateOpen','#collectionOpen','#expeditions','#ambientStatus']:
                 assert not page.locator(key).is_visible(),(label,'combat HUD life control visible',key)
             assert page.locator('#battleDetails').is_visible()
+            assert page.locator('#battleHome').is_visible() and page.locator('#battleHome').evaluate('el=>!el.disabled'),(label,'return home hidden in combat')
             assert page.locator('#lifeMiniMap').is_hidden()
             assert page.locator('#controls .skills [data-act]:visible').count()==4,(label,'mobile expedition does not have four combat buttons')
             for ability in ('attack','skill','ultimate','dash'):
                 key=page.locator('[data-act='+ability+']');assert key.is_visible() and key.evaluate("el=>getComputedStyle(el).borderTopLeftRadius==='50%'"),(label,ability,'not circular')
             assert page.locator('#battle').evaluate("el=>{const a=el.getBoundingClientRect(),b=document.querySelector('#battleMap').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"),(label,'radar overlaps battle HUD')
             assert page.locator('#battle').evaluate("el=>{const a=el.getBoundingClientRect(),e=document.querySelector('#notice'),b=e.getBoundingClientRect();return !e.getClientRects().length||Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"),(label,'notice overlaps battle HUD')
-            page.screenshot(path=str(OUT/f'mobile-four-keys-{label}.png'))
-            assert page.locator('.battle-heading').evaluate("el=>{const h=el.querySelector('h2'),b=el.querySelector('button');return b.offsetTop>=0&&b.offsetTop+b.offsetHeight<=el.clientHeight+1&&h.offsetTop+h.offsetHeight<=el.clientHeight+1}"),(label,'battle heading row overflow')
+            assert page.locator('[data-act=attack]').evaluate("el=>{const a=el.getBoundingClientRect();return [...document.querySelectorAll('#controls [data-act]:not([hidden])')].filter(b=>b!==el&&b.getClientRects().length).every(b=>{const r=b.getBoundingClientRect();return a.width>r.width&&a.height>r.height})}"),(label,'attack must be largest')
+            assert page.locator('#battle').evaluate('el=>el.offsetTop<=8&&el.offsetWidth>el.offsetHeight*2'),(label,'battle HUD not a top ribbon')
+            page.screenshot(path=str(OUT/f'mobile-four-keys-{label}.png'),scale='css')
+            assert page.locator('.battle-heading').evaluate("el=>{const a=el.getBoundingClientRect();return [...el.querySelectorAll('h2,button:not([hidden])')].every(c=>{const b=c.getBoundingClientRect();return b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1})}"),(label,'battle heading row overflow')
             assert page.locator('#partyBars .member-hp').first.inner_text(),(label,'HP not visible')
             assert page.locator('#battle').evaluate("el=>!el.querySelector('.member-hp').matches('[hidden]')"),(label,'HP hidden')
             pad=page.locator('#joystick');zone=page.locator('#joystickZone');z=zone.bounding_box();r=pad.bounding_box()
@@ -649,10 +685,10 @@ def run(browser,label,w,h,touch):
             cdp.send('Input.dispatchTouchEvent',{'type':'touchCancel','touchPoints':[]});cdp.detach()
             page.wait_for_function("getComputedStyle(document.querySelector('#stick')).transform==='none'")
             page.screenshot(path=str(OUT/f'mobile-combat-{label}.png'))
-            page.locator('#battleDetails').click() if not page.locator('#leave').is_visible() else None
-            page.locator('#leave').click()
+            page.locator('#battleHome').click()
             page.wait_for_function("!document.body.classList.contains('battle-mobile')&&banyuDiagnostics().zoomAllowed",timeout=30000)
             assert page.locator('#worldMap').is_visible(),(label,'life HUD not restored')
+            assert page.locator('#lobby').is_hidden() and page.evaluate("banyuDiagnostics().player.scene==='home'&&banyuDiagnostics().connection.connected"),(label,'returned to login instead of home')
             assert not page.locator('#joystick').is_visible(),(label,'joystick did not hide after expedition')
             print('PASS mobile scroll probes, handbook, real expedition joystick:',label,scroll_probes,flush=True)
             tap_world(page,'garden44','life')
@@ -702,6 +738,7 @@ def run(browser,label,w,h,touch):
             page.locator('#navCancel').click()
             assert page.locator('#navCancel').is_hidden(),(label,'cancel did not clear route')
             page.locator('#worldMap').click()
+            page.locator('#mapListToggle').click()
             page.locator('#mapDestinations .map-destination').filter(has_text='海岸家园').get_by_role('button',name='快旅').click()
             page.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=30000)
             page.wait_for_function("!banyuDiagnostics().arrivalPending&&document.querySelector('#arrivalBanner').hidden",timeout=12000)
