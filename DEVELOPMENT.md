@@ -944,3 +944,13 @@ PR32 c824db7d PR CI 47079303257 immersive 成功；真实浏览器日志确认�
 
 ### IMMERSIVE FINAL · 同一验收阶段复查
 b18e6fd5 PR CI 47080196606 immersive 成功，Push 47080185260 immersive 在虚拟横屏单人确认退出后等待回家45秒超时；下载并CRC核验15705881828（8张）和15705931733（7张）。PR实际双人非模态邀请完整显示且边界、文字、按钮命中断言通过；Push失败图为战败结算。其余原门禁仍在执行。旧日志未记录实际出站帧，不能断言确切失败根因；源码确认取消/立刻重开确认框时异步close事件可能误清新回调。仅修正确认动作同步取走并执行本次回调，取消不发送，过期close不清理已重开窗口；新增真实WS combat_leave帧计数（取消0、确认恰好1）和超时状态诊断，原等待/实拍/双人协议不放宽。新HEAD需完整CI和实际截图复验后合并，不升级运行版本、不自动部署。
+
+## CI REVOLUTION · 极速交付（2026-12-03，当前有效）
+
+- FAST 检查语法/分类自测，SMART 根据 Git Diff 选择专项组；仅监听 main push 与目标 main 的 PR，同 ref 过时 SMART 自动取消。main 从最近成功 SMART 的可证明祖先累计 diff，覆盖失败/取消轮次；无可靠基线、未知路径、核心/依赖/CI 改动保守回退 FULL。纯文档且无累计待验代码只做工程自测。仅可证明同一完整树、全部原 FULL 作业通过时复用 PR 证据，不算新 SHA 正式发布凭证。
+- 低风险且已授权的文档/UI/局部表现改动，先执行可执行的 FAST 基础与必要专项检查、审查 diff 后直接提交/合并 main，不等待远端 CI；下一轮只查询一次前序证据并精准修复失败。未执行不报通过，不绕过已知失败。高风险存档/经济/联机/核心/部署/CI 改动保留必要专项或 FULL 门禁，待合并 HEAD 与证据对应才合并。明确冻结、独立实验、禁止合并优先，不擅自新增阶段。禁止强推与自动部署。
+- FULL 保留原全部作业/步骤/测试/产物；手动 Actions → FULL CI → Run workflow（候选分支/tag）或 v*/release-*/candidate-* 候选 tag 触发；不自动发布。正式生产固定干净 SHA，必须该 SHA 独立手动/标签 FULL 成功、原真机/授权/回滚门禁满足且用户批准。SMART 或旧 SHA 不代替发布凭证。
+- 生产前登录 gh CLI，在固定干净提交工作树运行 node .github/ci/release-gate.cjs，检查精确 SHA 和 FULL 全部作业；可在 -- 后接明确部署命令，通过才执行。原 deploy 脚本保留供本地/CI，不自动部署，生产不绕过门禁。远端不可读、失败/未完成或不干净一律阻止。保留数据卷、配置、备份及回滚。
+- 本节替代历史每次完整 CI 才能合并、main 再全量、反复验收规则；不解除既有冻结、独立实验或正式发布约束。报告已执行、失败和未执行项，不为例行排队要求用户反复点击。
+
+SMART 分组：backend、client、visual、mobile、journey、immersive、docker。规则 .github/ci/policy.json，命令 smart.sh。FULL 包含同期 IMMERSIVE FINAL 新增 immersive 作业，所有原 jobs 原样保留。首次无成功 SMART 基线保守回退 FULL。本轮仅工程配置、规范及测试工具，运行时/版本/玩法不变，不触发生产发布。生产门禁示例：`node .github/ci/release-gate.cjs -- python3 deploy.py`（须手动批准及遵循原部署约束）。首次 CI 待验收。

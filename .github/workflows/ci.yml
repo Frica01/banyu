@@ -1,7 +1,9 @@
-name: CI
+name: FULL CI
 on:
+  workflow_dispatch:
+  workflow_call:
   push:
-  pull_request:
+    tags: ['v*', 'release-*', 'candidate-*']
 permissions:
   contents: read
 jobs:
