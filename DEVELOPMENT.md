@@ -1008,3 +1008,5 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 ## APK DOWNLOAD II · 一键直达（2026-12-04）
 - 基线 main 0983114a92179f229cf0ebff05f3b84d0b6d0e4a，PR #35 已合并，CI 47165229481 复查时 FAST、immersive、visual 成功，mobile 尚运行。参考摩托 `src/ui.js` 的 HEAD 预检：网页首页按钮打开既有横屏 dialog，显式同源 HEAD（no-store、omit credentials、8 秒超时），要求 2xx、APK MIME 和正安全整数 Content-Length；拒绝跳转，分别显示 404/其他 HTTP/MIME/长度/超时/网络异常。成功才开放真实附件链接，失败可重试或手动使用固定官方 GitHub 备用地址；关闭取消请求并废弃旧回调，不在异步回调自动触发下载。原生 APK 不显示入口，微信提示保留。缓存键 apkdownload3，运行时/正式 APK/签名/数值/存档/部署不变。
 - 扩展原 immersive 门禁：两手机视口真实 HEAD、真实下载及 SHA256、下载面板真实可见及命中、原生隐藏、微信提示；另用浏览器拦截模拟 404、503、HTML、零大小、跳转、网络失败与重试，模拟不替代实际下载。核心 JS 改动按现有 policy 回退 FULL（包括 Docker 正式包实际 GET/hash/cmp；Android 测试构建不发布或替换正式包）。候选 CI 未完成前不合并；未提供生产 URL，线上根因及实际微信仍未验证。
+
+- CI 47167118588 attempt 2（同原 HEAD）Journey 再现收竿 locator 稳定性等待 1800ms 超时，日志在 serverNow≈bite+0.04 时已经有正确收竿标签，无 pageerror。仅调整 Journey 自动化：原咬钩服务端时间/标签/启用条件保留，实时几何与 document.elementFromPoint 验证实际按钮命中后用 Playwright 原生 mouse.click（不 force、不 DOM click、不注入游戏状态）；仍须实际鲜鱼入账、完整主线与原时间门禁。未修改运行时或延长咬钩时间。待新 HEAD 验证。

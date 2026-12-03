@@ -60,7 +60,13 @@ def run(browser):
         tracker('收竿！',3)
         assert state()['now']<bite+2.5,('bite expired before click',state()['now'],bite)
         print('FISH HOOK',json.dumps({'serverNow':state()['now'],'bite':bite,'actor':{k:fish_actor().get(k) for k in ('x','y','scene','fishUntil')},'before':before},ensure_ascii=False),flush=True)
-        page.locator('#storyTrackAction').click(timeout=1800)
+        # The bite is time-critical. Playwright locator auto-wait for stable animation
+        # frames timed out twice on CI even with an enabled, correct visible label.
+        # Use a real mouse event on the current hit-tested button, not JS click/force.
+        point=page.evaluate("""()=>{const e=document.querySelector('#storyTrackAction'),r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return !e.disabled&&e.textContent==='收竿！'&&r.width>0&&r.height>0&&x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&e.contains(document.elementFromPoint(x,y))?{x,y}:null}""")
+        assert point is not None,'bite button not visible, enabled and hit-testable'
+        assert state()['now']<bite+2.5,('bite expired before native mouse click',state()['now'],bite)
+        page.mouse.click(point['x'],point['y'])
         wait(page,lambda:fish_count()==before+1,'hook did not credit actual fish',seconds=8)
         claim(1,2)
         talk(False);claim(1,3)
