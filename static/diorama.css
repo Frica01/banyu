@@ -1194,3 +1194,10 @@ html.virtual-landscape body.hybrid-layout.battle-mobile #inviteDialog[open]:not(
 #lobby #androidDownload:active{background:#bcd4a5;color:#22362b}
 #lobby #androidDownload svg{flex:none;width:19px;height:19px}
 body.hybrid-layout #lobby #androidDownload{min-height:44px;padding:5px 9px;gap:5px;font-size:12px;margin:3px 0 0}
+
+/* APK HOTFIX: manual independent download path; no WebView bridge or automatic redirects. */
+#lobby #androidDownloadFallback{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:44px;min-height:44px;padding:5px 8px;margin:3px 0 0;color:#e0f2d4;font-size:12px;font-weight:600;line-height:1.25;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;touch-action:manipulation;pointer-events:auto;vertical-align:middle}
+#lobby #androidDownloadFallback:focus-visible{outline:2px solid #d4e8b7;outline-offset:2px;border-radius:6px}
+#lobby #androidDownloadHint{display:none;margin:3px 0 0;color:#f5e8cb;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+html.wechat-android #lobby #androidDownloadHint{display:block}
+#lobby #androidDownload[hidden]~#androidDownloadFallback,#lobby #androidDownload[hidden]~#androidDownloadHint{display:none!important}

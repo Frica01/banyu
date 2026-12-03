@@ -997,3 +997,9 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 实际变更：正式签名 workflow_dispatch 仍仅 main 且精确 SHA FULL 验收门禁；保持 Frica Secrets、证书、V2、包名、版本递增、大小及 SHA256 验证；同一作业调用原 import-signed-apk.py，限定只暂存 APK/SHA256/清单，核对远端 main 未变，非强制 fast-forward 原子提交三件套。未来每次正式构建无需手工下载、二次上传或独立导入 workflow；仍保留 artifact 作为审计副本，失败不覆盖旧正式包。下一次实际需要重打包时 versionCode 至少为 2，默认值不是本次升级。
 - 玩家可感知：网页登录封面新增绿色「下载安卓 APK」图标链接，保留登岛表单；手机 44px 触达区，APK 原生 WebView 不重复显示下载入口，仍用原生更新器。参考摩托同源下载：FastAPI 只暴露固定三个正式文件 GET/HEAD，APK 附件、JSON 清单、禁止缓存和 nosniff，缺少完整本地包时只向固定 GitHub HTTPS 地址跳转。Docker 携带 downloads；部署的下载包跟随该部署源码快照，未重新部署时不会自动同步容器内容。GitHub main 及原生更新器始终指向最新已发布文件。
 - 验收新增：真实 Chromium 手机横屏和虚拟横屏点击下载并核对实际文件大小/SHA、命中区、登岛状态及 native UA 隐藏；HTTP GET/HEAD、非法文件名、缺包 fallback；Docker 下载校验三件套。全部实际 CI、截图及工作流发布路径尚待验证；不以本次改动冒充已上线，保留原门禁，不自动部署，不升级版本，不启动新签名构建。仅本次补丁通过后合并并恢复冻结。
+
+
+## APK HOTFIX · 畅通无阻（2026-12-04）
+- 基线 main 3d6cf7820bfd04de7856eb007cffd5532de449d3，PR #34 已合并；main SMART 47155087803 实际仅 FAST 成功、复用前序证据，不冒充独立 FULL。读取 PR #34 CI 47148817059 最新作业日志：402 Python 测试通过；两手机视口真实 Chromium 下载正式包、SHA256、登录状态与命中成功；Docker 实际 GET 200、sha256sum 与 cmp 通过。重新读取 main 的实际 APK 二进制，计算 1680143 bytes、SHA256 627dd1aa62509d7a27646198b6e0b8d71b570e48334aa5cfa0bc25febd8889e9，与清单一致，ZIP 文件头正常。
+- 已确认首页只有同源下载按钮，服务端仅在本地三件套缺失时跳转；用户没有主动备用入口，微信内也没有下载失败操作提示。仅在原按钮旁增加固定 GitHub 正式包备用链接（新标签页、noopener noreferrer），安卓微信 UA 显示系统浏览器操作提示，原生 APK 隐藏两入口和提示。保留原同源直下、服务端白名单、签名、版本、存档、Docker 及所有发布门禁；仅 CSS 缓存键 apkdownload2 更新，不重新构建正式包、不自动部署。无 UA 特权、无微信私有桥、无后台下载或自动外跳。
+- 扩展原 immersive 实际浏览器专项：两手机视口验证备用地址/安全属性、提示、真实命中区且不与原下载/登岛重叠，native UA 隐藏；保留实际本地下载及哈希检查。新增断言尚待远端 SMART 执行；不宣称实际微信或公网备用下载通过。当前环境无公网 DNS，生产 HTTPS 地址/反向代理返回尚未提供，不能确认线上失败根因。生产排查可先对比容器 localhost:8000/downloads/BANYU.apk 与公网同一路径的 HTTP 状态、Content-Type、Content-Length、SHA256；若公网异常但容器通过，优先查部署快照和反代。只完成已授权补丁，验收后恢复冻结。
