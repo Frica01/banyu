@@ -1,5 +1,8 @@
 # 伴屿 · 当前测试报告
 
+## APK DOWNLOAD II（候选）
+- 新增 immersive 浏览器真实 HEAD/GET/SHA256、面板命中、原生隐藏及模拟异常/重试断言；待候选 FULL CI（含 Docker）实际运行，不声明通过。真实微信和生产服务器未测。
+
 ## STABLE 01 · 最终稳定性复核（2026-12-02）
 
 - 功能冻结，运行时 build 仍为 `bugfix15`，不新增玩法、不修改协议、存档 schema 或部署脚本。
