@@ -853,6 +853,20 @@ export function createGame(readState, options = {}) {
       if(!label.visible)label.setVisible(true);if(label.x!==x||label.y!==y)label.setPosition(x,y);
     }
 
+    ambientBubble(id,lines,x,y,now,offset=0){
+      if(this.viewR03||this.quiet64||!this.viewer||Math.hypot(this.viewer.x-x,this.viewer.y-y)>220)return;
+      const cycle=Math.floor((now+offset)/37),phase=(now+offset)%37;
+      if(phase>3.7||this.ambientBubbleShown)return;
+      this.ambientBubbleShown=true;
+      const key='ambient-speech-'+id;
+      this.label(key,lines[((cycle%lines.length)+lines.length)%lines.length],x,y*pitch-100,'#3d5045',12);
+      const bubble=this.labels.get(key);if(bubble){
+        if(!bubble.getData('speech-style')){bubble.setData('speech-style',true);bubble.setStroke('#f9f0d9',0);bubble.setBackgroundColor('#f9f0d9');bubble.setPadding(8,5,8,5);}
+        bubble.setDepth(1100);
+        const b=bubble.getBounds(),g=this.effects;g.fillStyle(0xf9f0d9,1).fillTriangle(x-5,b.bottom-1,x+5,b.bottom-1,x,b.bottom+7);
+      }
+    }
+
     landmark(id, name, x, y, kind, opts = {}) {
       const {size=47, dx=0, dy=0, lift=0, muted=false, sign=false, badge=false, focus=true, labelLift=0}=opts;
       const distance=this.viewer?Math.hypot(this.viewer.x-x,this.viewer.y-y):Infinity;
@@ -984,7 +998,7 @@ export function createGame(readState, options = {}) {
       this.markerLabels.clear();
       this.atmosphereLayer.clear();
       for(const item of this.entities.values())if(item.visible)item.setVisible(false);
-      for(const item of this.labels.values())if(item.visible)item.setVisible(false);
+      for(const item of this.labels.values())if(item.visible)item.setVisible(false);this.ambientBubbleShown=false;
       if(indoor60(mode)&&!this.land.texture.key.startsWith('room67-'))this.drawFinishes60(state,mode);
       const actors = battle ? Object.values(battle.actors) : (state?.players || []).filter(p=>(p.scene||'home')===mode);
       const me = actors.find(actor => actor.id === id);
@@ -1184,6 +1198,10 @@ export function createGame(readState, options = {}) {
       if(mode==='home'){
         // Blend four short grass verges and sandy walking paths into the old
         // painted coast. Existing land/pond/buildings remain at their original positions.
+        // Extended coast, unchanged legacy anchors.
+        g.lineStyle(48,0xb6aa7c,1).strokeEllipse(600,338*pitch,1112,585*pitch);
+        g.lineStyle(31,0x829b70,1).strokeEllipse(600,338*pitch,1090,565*pitch);
+        g.lineStyle(11,0xd0c398,.9).strokeEllipse(600,338*pitch,1070,548*pitch);
         const verges=[[149,338,104,136],[1051,338,104,136],[600,136,230,54],[600,552,210,65]];
         for(const [x,y,w,h] of verges){
           g.fillStyle(0x819b6d,.92).fillEllipse(x,y*pitch,w,h*pitch);
@@ -1319,7 +1337,7 @@ export function createGame(readState, options = {}) {
       const eco=a.ecology;
       for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
       for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen)this.landmark('eco-wild-'+v.id,v.name,x,y,'observe',{size:25,dx:15,lift:31,badge:true});}
-      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,n.routine!=='rest'&&n.moving&&v.moving&&!reduce?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:n.moving&&v.moving&&!reduce?walkFrame(v.direction,v.stride):directionFrame(v.direction,false,0)});const story=state.region_journey?.residents?.find(q=>q.id===n.id),quest=a.ecology?.quests?.find(q=>q.id===n.id),available=quest?.status==='new'||story&&(!story.heard||story.status==='new'||story.status==='active'&&story.ready);this.landmark('npc-'+n.id,(available?'! ':'')+n.name,n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});}
+      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,n.routine!=='rest'&&n.moving&&v.moving&&!reduce?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:n.moving&&v.moving&&!reduce?walkFrame(v.direction,v.stride):directionFrame(v.direction,false,0)});const story=state.region_journey?.residents?.find(q=>q.id===n.id),quest=a.ecology?.quests?.find(q=>q.id===n.id),available=quest?.status==='new'||story&&(!story.heard||story.status==='new'||story.status==='active'&&story.ready);this.landmark('npc-'+n.id,(available?'! ':'')+n.name,n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});this.ambientBubble(n.id,['今天的风很舒服。','慢慢走，看看风景。',a.weather==='rain'?'听，雨落下来了。':'又是平静的一天。'],v.x,v.y,state.now||0,n.id.charCodeAt(0)%23);}
       const pet=a.pet;if(pet?.scene===mode){const v=this.smoothed('ambient-pet',pet,dt);const growth=state.world.life?.pet_affection||0,scale=growth>=30?1.12:growth>=10?1:growth>=3?.92:.84;this.shadow(v.x,v.y,27);this.sprite('ambient-pet',this.petAsset58(state,pet.mode==='rest'),v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,0,reduce)});if(pet.mode==='play'){const tx=v.x+26,ty=v.y*pitch-3;this.effects.fillStyle(0x608d7b,.25).fillEllipse(tx,ty+3,12,5);this.effects.fillStyle(0xc7a789,1).fillCircle(tx,ty,5);this.effects.lineStyle(1,0xf8ead3,1).lineBetween(tx-4,ty-2,tx+4,ty+2);}this.label('ambient-pet',`${state.world.life?.pet_name||'小橘'} · ${ {rest:'休息',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       for(const pet of a.pets60||[]){if(pet.scene!==mode)continue;const key='pet60-'+pet.id,v=this.smoothed(key,pet,dt),scale=pet.affection>=30?1.1:pet.affection>=10?1:pet.affection>=3?.92:.85,sleep=pet.mode==='rest'||pet.mode==='sun',suffix=sleep?'-sleep':'',asset='v58-pet-'+pet.accessory+'-'+pet.species+suffix;this.shadow(v.x,v.y,26);if(sleep)this.sprite(key+'-nest','v54-nest-'+pet.nest,v.x,v.y+3,22,{width:48,depth:v.y-3});this.sprite(key,this.textures.exists(asset)?asset:'v54-pet-'+pet.species+suffix,v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,Number(pet.id)||0,reduce)});if(pet.mode==='play')this.sprite(key+'-toy','v58-toy',v.x+24,v.y+4,17,{width:17});this.label(key,`${pet.gift?'♡ ':''}${pet.name} · ${{rest:'休息',sun:'晒太阳',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接',social:'一起玩'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       const spot=a.scenic?.[mode];if(spot){const {x,y,name}=spot;if(mode==='forest'){this.sprite('scenic-fire','campfire39',x,y+5,44,{width:50,depth:y-4});const glow=reduce ? .58 : .58+.09*Math.sin(t*3);this.warmPool(x,y,57,glow+night*.35);if(!reduce)for(let j=0;j<5;j++){const a=(t*.7+j*.21)%1;layer.fillStyle(0xffd697,(1-a)*.75).fillCircle(x+Math.sin(t*2+j)*7,y*pitch-22-a*22,1.2);}}else{this.sprite('scenic-bench','bench',x,y,32,{width:76,depth:y-5});}if(!state.dates57?.active||state.dates57.active.scene!==mode||Math.hypot(state.dates57.active.point[0]-x,state.dates57.active.point[1]-y)>80)this.landmark('scenic',name,x,y,'seat',{size:41,dx:31,sign:true});}
@@ -1798,7 +1816,7 @@ export function createGame(readState, options = {}) {
       this.shadow(850, 225, 108);
       this.sprite('cottage', 'cottage', 360, 230, 171 + (world?.decor || 0) * 4);
       this.sprite('lodge', 'lodge', 850, 225, 140);
-      this.sprite('merchant',dailyOutfit('warden-alt'),780,260,70);this.landmark('home-merchant','海滨商人',780,260,'market',{size:48,dx:-34,sign:true});
+      this.sprite('merchant',dailyOutfit('warden-alt'),780,260,70);this.landmark('home-merchant','海滨商人',780,260,'market',{size:48,dx:-34,sign:true});this.ambientBubble('home-merchant',['今天的海风真舒服。','花圃是不是又开花了？','慢慢生活，也挺好。'],780,260,now,13);
       const [gx, gy] = spots.garden;
       if (guideGarden) this.landmark('garden-guide','共育花圃',gx,gy,'flag',{size:38,dx:-53,sign:true,focus:false});
       for (let index = 0; index < 6; index++) {
@@ -1831,6 +1849,15 @@ export function createGame(readState, options = {}) {
       this.sprite('home-verge-east','grove',1040,390,77,{width:73});
       this.sprite('home-verge-north','grove',685,122,57,{width:59});
       this.sprite('home-verge-south','grove',535,555,65,{width:65});
+       this.sprite('feedback-coast-west','grove',82,330,66,{width:62});
+       this.sprite('feedback-coast-east','grove',1113,334,68,{width:66});
+       this.sprite('feedback-coast-north','grove',600,70,54,{width:54});
+       this.sprite('feedback-coast-south','grove',660,599,58,{width:58});
+       if(this.viewer&&!this.quiet64){
+         for(const [key,label,x,y] of [['walk','海岸散步道',95,338],['garden','花圃与小屋',360,463],['rest','长椅休憩区',460,346],['fish','垂钓海岸',850,525],['east','海滨生活区',1040,333]]){
+           if(Math.hypot(this.viewer.x-x,this.viewer.y-y)<155)this.label('home-zone-'+key,label,x,y*pitch+18,'#e9e4c3',11);
+         }
+       }
       for (const [key, [x, y, label]] of Object.entries(regions)) {
         if (!world?.unlocked?.includes(key)||key==='forest'&&state?.navigation) continue;
         this.landmark('region-'+key,label,x,y,key==='coast'?'flag':'trail',{size:42,sign:true});

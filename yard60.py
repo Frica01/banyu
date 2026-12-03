@@ -48,7 +48,7 @@ def handle(r,p,m,t):
         if not life.close(p,(x,y),85):return False,'请先走近座位'
         if seated(p):return False,'请先起身'
         people=[q for q in r['players'].values() if q is not p and life.scene(q)==SCENE]
-        seats=[(x-23,y+29),(x+23,y+29)]
+        seats=[(x,y+29)] if life.solo(r) else [(x-23,y+29),(x+23,y+29)]
         for sx,sy in sorted(seats,key=lambda q:math.dist(q,(p['x'],p['y']))):
             if any(math.dist((sx,sy),(q['x'],q['y']))<26 for q in people):continue
             if not all(walkable(w,p['x']+(sx-p['x'])*i/20,p['y']+(sy-p['y'])*i/20) for i in range(21)):continue

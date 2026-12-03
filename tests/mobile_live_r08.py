@@ -160,7 +160,8 @@ def verify_navigation(browser,label,w,h,touch):
     # Separate fresh real sessions for screenshot/stop and modal/manual actions.
     # Do not force a fixed coordinate behind scenery or change simulation speed.
     def open_room(phase):
-        page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
+        ua={'user_agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'} if touch else {}
+    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce',**ua)
         page.goto(URL,wait_until='domcontentloaded')
         page.locator('#soloMode').click();page.locator('#name').fill('导航验收');page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed",timeout=60000)
@@ -298,7 +299,13 @@ def verify_variant_modes(browser,label,w,h,touch):
             status=page.locator('#expeditionModeStatus');status.wait_for(state='visible')
             if first:assert first in page.locator('#battleTitle').inner_text()
             assert ('水晶' if mode=='endless' else '首领试炼' if mode=='trial' else '宝匣') in status.inner_text()
-            if touch:assert page.locator('#controls .skills [data-act]:visible').count()==4
+            if touch:
+                assert page.locator('#controls .skills [data-act]:visible').count()==4
+                assert page.locator('#controls .skills').evaluate("""el=>{
+                  const buttons=[...el.querySelectorAll('[data-act]')].filter(b=>b.getClientRects().length&&getComputedStyle(b).display!=='none');
+                  const rects=buttons.map(b=>b.getBoundingClientRect());
+                  return rects.every((r,i)=>r.width>=44&&r.height>=44&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&buttons[i].contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&rects.every((s,j)=>i===j||Math.min(r.right,s.right)-Math.max(r.left,s.left)<=1||Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)<=1));
+                }"""),(label,'combat buttons overlap or are not reachable')
             assert page.locator('#lobby').is_hidden()
             page.screenshot(path=str(OUT/f'expedition-{mode}-battle-{label}.png'),scale='css')
             page.locator('[data-act="attack"]').click()
@@ -733,6 +740,7 @@ def run(browser,label,w,h,touch):
             print('PASS mobile scroll probes, handbook, real expedition joystick:',label,scroll_probes,flush=True)
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
+            assert page.evaluate("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&[[570,200],[530,270],[570,270],[610,270]].some(([x,y])=>Math.hypot(p.x-x,p.y-y)<=60)}"),(label,'object tap moved away from garden')
             assert page.locator('#lifeDialog .dialog-title-r11').inner_text()==page.locator('#lifeTitle').inner_text(),(label,'stale life title')
             page.screenshot(path=str(OUT/f'mobile-object-{label}.png'))
             page.locator('#lifeDialog .dialog-close-r10 button').click()
@@ -791,6 +799,7 @@ def run(browser,label,w,h,touch):
             page.wait_for_function("document.querySelector('#tapStop').hidden",timeout=30000)
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
+            assert page.evaluate("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&[[570,200],[530,270],[570,270],[610,270]].some(([x,y])=>Math.hypot(p.x-x,p.y-y)<=60)}"),(label,'object tap moved away from garden')
             page.screenshot(path=str(OUT/f'mobile-life-roundtrip-{label}.png'))
             page.locator('#lifeDialog .dialog-close-r10 button').click()
             page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
