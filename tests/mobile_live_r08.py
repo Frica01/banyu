@@ -623,7 +623,7 @@ def run(browser,label,w,h,touch):
             for key in ['#worldMap','#todayR02','#dateOpen','#collectionOpen','#expeditions','#ambientStatus']:
                 assert not page.locator(key).is_visible(),(label,'combat HUD life control visible',key)
             assert page.locator('#battleDetails').is_visible()
-            assert page.locator('#battleHome').is_visible() and page.locator('#battleHome').is_enabled(),(label,'return home hidden in combat')
+            assert page.locator('#battleHome').is_visible() and page.locator('#battleHome').evaluate('el=>!el.disabled'),(label,'return home hidden in combat')
             assert page.locator('#lifeMiniMap').is_hidden()
             assert page.locator('#controls .skills [data-act]:visible').count()==4,(label,'mobile expedition does not have four combat buttons')
             for ability in ('attack','skill','ultimate','dash'):
