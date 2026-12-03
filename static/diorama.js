@@ -1771,7 +1771,7 @@ function atlasMove(e){const old=atlasTouches.get(e.pointerId);if(!old)return;con
  else{const a=atlasPoint(old.x,old.y),b=atlasPoint(next.x,next.y);if(a&&b)applyAtlasView(atlasView.x+a.x-b.x,atlasView.y+a.y-b.y,atlasView.w);}
  atlasTouches.set(e.pointerId,next);
 }
-function atlasUp(e){atlasTouches.delete(e.pointerId);if(atlasGesture)atlasClickUntil=performance.now()+450;if(!atlasTouches.size)atlasGesture=null;}
+function atlasUp(e){if(e.type==='lostpointercapture'&&e.target!==atlasSvg)return;atlasTouches.delete(e.pointerId);if(atlasGesture)atlasClickUntil=performance.now()+450;if(!atlasTouches.size)atlasGesture=null;}
 atlasSvg.addEventListener('pointerdown',atlasDown);atlasSvg.addEventListener('pointermove',atlasMove,{passive:false});for(const type of ['pointerup','pointercancel','lostpointercapture'])atlasSvg.addEventListener(type,atlasUp);
 atlasSvg.addEventListener('click',e=>{if(e.detail!==0&&performance.now()<atlasClickUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
 $('#mapDialog').addEventListener('close',resetAtlasView);
