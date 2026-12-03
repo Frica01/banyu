@@ -169,6 +169,15 @@ def verify_navigation(browser,label,w,h,touch):
         return page
     active="banyuDiagnostics().navigationRunning&&!banyuDiagnostics().navigationHeld&&!document.querySelector('#tapStop').hidden"
     paused="!banyuDiagnostics().navigationRunning&&banyuDiagnostics().navigationTarget==='town'&&document.querySelector('#tapStop').hidden"
+    def click_stop(page,stop):
+        # Native input and postcondition: Playwright locator.click can time out
+        # after the actual event has already stopped the walk and hidden its button.
+        b=stop.bounding_box();assert b,(label,'stop is not visible')
+        x,y=b['x']+b['width']/2,b['y']+b['height']/2
+        assert stop.evaluate('(el,p)=>el.contains(document.elementFromPoint(...p))',[x,y]),(label,'stop is covered')
+        if touch:page.touchscreen.tap(x,y)
+        else:page.mouse.click(x,y)
+        page.wait_for_function(paused,timeout=5000)
     for phase in ('capture','stop','cancel','modal','scene'):
         page=open_room(phase);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         stop=page.locator('#tapStop')
@@ -184,23 +193,19 @@ def verify_navigation(browser,label,w,h,touch):
                 assert not overlap,(label,'stop overlaps HUD',overlap)
                 assert page.evaluate("""()=>{const a=document.querySelector('#navigationStrip').getBoundingClientRect(),b=document.querySelector('#zoomControlsR08').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"""),(label,'zoom overlaps route HUD')
                 assert page.evaluate(active),(label,'navigation ended before screenshot')
-                # Use the long multi-gate route for a screenshot, not the short town leg.
-                # Chromium viewport capture is independent of Playwright waiting for animation stability.
-                import base64
-                cdp=page.context.new_cdp_session(page)
-                capture=cdp.send('Page.captureScreenshot',{'format':'png','fromSurface':True,'captureBeyondViewport':False})
-                (OUT/f'nav-stop-{label}.png').write_bytes(base64.b64decode(capture['data']));cdp.detach()
+                # The long multi-gate route avoids the old short town leg race.
+                # Playwright's CSS-scale viewport capture removes the unused CDP
+                # device-scale framebuffer margins seen in the actual mobile PNGs.
+                page.screenshot(path=str(OUT/f'nav-stop-{label}.png'),timeout=10000,scale='css')
                 assert page.evaluate('banyuDiagnostics().navigationRunning'),(label,'navigation ended during screenshot')
             elif phase=='stop':
                 page.locator('#navWalk').click()
                 page.wait_for_function(active,timeout=5000)
-                stop.click(timeout=3000)
-                page.wait_for_function(paused,timeout=5000)
+                click_stop(page,stop)
                 assert page.locator('#navCancel').is_visible(),(label,'stop lost route')
                 page.locator('#navWalk').click(timeout=3000)
                 page.wait_for_function(active,timeout=5000)
-                stop.click(timeout=3000)
-                page.wait_for_function(paused,timeout=5000)
+                click_stop(page,stop)
             elif phase=='cancel':
                 # Fresh long route: test a real click on the moving distance HUD.
                 # Do not force a click or accept natural arrival as cancellation.
@@ -265,6 +270,7 @@ def run(browser,label,w,h,touch):
         page.wait_for_function("banyuDiagnostics().musicPlaying&&banyuDiagnostics().musicDuration>40",timeout=10000)
         mini=page.locator('#lifeMiniMap');mini.wait_for(state='visible',timeout=10000)
         assert page.locator('#lifeMapCanvas').evaluate("c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return a.some((v,i)=>i%4===3&&v>0)}"),(label,'blank local map')
+        assert mini.evaluate("el=>{const a=el.getBoundingClientRect();return ['#storyTracker','.topbar'].every(s=>{const e=document.querySelector(s),b=e.getBoundingClientRect();return !e.getClientRects().length||Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1})}"),(label,'local map overlaps task/topbar')
         page.screenshot(path=str(OUT/f'life-minimap-{label}.png'))
         mini.click();assert page.locator('#mapDialog').is_visible();page.locator('#mapCloseR09').click()
         if not page.locator('#bgmToggle').is_visible():page.locator('#moreToggle').click()
@@ -582,6 +588,7 @@ def run(browser,label,w,h,touch):
             for ability in ('attack','skill','ultimate','dash'):
                 key=page.locator('[data-act='+ability+']');assert key.is_visible() and key.evaluate("el=>getComputedStyle(el).borderTopLeftRadius==='50%'"),(label,ability,'not circular')
             assert page.locator('#battle').evaluate("el=>{const a=el.getBoundingClientRect(),b=document.querySelector('#battleMap').getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"),(label,'radar overlaps battle HUD')
+            assert page.locator('#battle').evaluate("el=>{const a=el.getBoundingClientRect(),e=document.querySelector('#notice'),b=e.getBoundingClientRect();return !e.getClientRects().length||Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1}"),(label,'notice overlaps battle HUD')
             page.screenshot(path=str(OUT/f'mobile-four-keys-{label}.png'))
             assert page.locator('.battle-heading').evaluate("el=>{const h=el.querySelector('h2'),b=el.querySelector('button');return b.offsetTop>=0&&b.offsetTop+b.offsetHeight<=el.clientHeight+1&&h.offsetTop+h.offsetHeight<=el.clientHeight+1}"),(label,'battle heading row overflow')
             assert page.locator('#partyBars .member-hp').first.inner_text(),(label,'HP not visible')
