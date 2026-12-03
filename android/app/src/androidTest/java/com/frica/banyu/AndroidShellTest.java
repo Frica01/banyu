@@ -2,6 +2,7 @@ package com.frica.banyu;
 
 import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.os.Build;
 import android.view.*;
 import android.webkit.WebView;
@@ -11,6 +12,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.lifecycle.Lifecycle;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import android.os.ParcelFileDescriptor;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -39,12 +42,29 @@ public class AndroidShellTest {
         }while(android.os.SystemClock.elapsedRealtime()<deadline);
         fail("Waiting for actual WebView state: "+expression);
     }
+    // Deliver a real Android input event instead of invoking the Activity handler.
+    private void systemBack() throws Exception {
+        try(ParcelFileDescriptor p=InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("input keyevent 4");
+            FileInputStream in=new FileInputStream(p.getFileDescriptor())){
+            byte[] b=new byte[1024];while(in.read(b)!=-1){}
+        }
+    }
     private void back(ActivityScenario<MainActivity> sc,String layer) throws Exception {
         String before=js(sc,"banyuImmersiveDiagnostics().backCount");
-        sc.onActivity(MainActivity::gameBack);
+        systemBack();
         await(sc,"banyuImmersiveDiagnostics().backCount>"+before+"&&banyuImmersiveDiagnostics().lastBack==='"+layer+"'",15);
     }
     private void snapshot(ActivityScenario<MainActivity> sc,String name)throws Exception{
+        // DOM state changes precede the WebView surface being composited.
+        CountDownLatch drawn=new CountDownLatch(1);
+        sc.onActivity(a->web(a).postVisualStateCallback(1,new WebView.VisualStateCallback(){
+            @Override public void onComplete(long id){drawn.countDown();}
+        }));
+        assertTrue("WebView visual state was not committed",drawn.await(10,TimeUnit.SECONDS));
+        Thread.sleep(750);
+        AccessibilityNodeInfo active=InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
+        assertNotNull("No active window for screenshot",active);
+        assertEquals("System overlay obscures app evidence",InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName(),String.valueOf(active.getPackageName()));
         Bitmap image=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
         assertNotNull(image);
         try(FileOutputStream out=InstrumentationRegistry.getInstrumentation().getTargetContext().openFileOutput(name+".png",0)){
@@ -108,12 +128,21 @@ public class AndroidShellTest {
             assertEquals(token,js(sc,"localStorage.getItem('banyu-solo-room-v1')"));
             verifyLandscape(sc);
             back(sc,"lobby-confirm");
+            await(sc,"document.querySelector('#actionDialog').open",10);
             snapshot(sc,"android-return-confirm");
             js(sc,"document.querySelector('#actionConfirm').click()");
             await(sc,"!document.querySelector('#lobby').hidden&&!banyuDiagnostics().connection.connected",30);
             assertEquals(token,js(sc,"localStorage.getItem('banyu-solo-room-v1')"));
             back(sc,"exit");
-            Thread.sleep(500);
+            // Assert the actual native dialog is displayed, not a stale game frame.
+            long deadline=android.os.SystemClock.elapsedRealtime()+10000;
+            boolean shown=false;
+            do {
+                AccessibilityNodeInfo active=InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
+                if(active!=null&&!active.findAccessibilityNodeInfosByText("退出伴屿？").isEmpty()){shown=true;break;}
+                Thread.sleep(200);
+            }while(android.os.SystemClock.elapsedRealtime()<deadline);
+            assertTrue("Native exit confirmation missing",shown);
             snapshot(sc,"android-native-exit");
         }
     }

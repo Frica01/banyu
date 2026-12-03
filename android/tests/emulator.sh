@@ -10,6 +10,10 @@ curl -fsS http://127.0.0.1:8771/healthz
 adb shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
 adb shell settings put secure show_ime_with_hard_keyboard 1
+# A fresh emulator displays the OS one-time immersive education bubble over the app.
+# Acknowledge it in the test fixture only, equivalent to tapping Got it once.
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings get secure immersive_mode_confirmations | grep -Fx confirmed
 adb install android-evidence/previous.apk
 adb shell run-as com.frica.banyu.android.test mkdir -p files
 adb shell "run-as com.frica.banyu.android.test sh -c 'echo preserved > files/update-marker'"
