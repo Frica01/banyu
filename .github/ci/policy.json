@@ -11,6 +11,12 @@
   ],
   "rules": [
     [
+      "^static/(?:index\\.html|diorama\\.css)$",
+      [
+        "apk"
+      ]
+    ],
+    [
       "^(?:static/apk-download\\.js|tests/(?:apk_download_(?:checks|live)|test_android_download)\\.py)$",
       [
         "apk"
@@ -86,7 +92,8 @@
     [
       "^tests/immersive_live\\.py$",
       [
-        "immersive"
+        "immersive",
+        "apk"
       ]
     ],
     [
@@ -100,6 +107,7 @@
     [
       "static/diorama.css",
       [
+        "apk",
         "immersive",
         "mobile",
         "visual"
@@ -151,6 +159,7 @@
     [
       "static/index.html",
       [
+        "apk",
         "immersive",
         "mobile",
         "visual"
@@ -160,6 +169,13 @@
       "downloads/BANYU.apk",
       [
         "full"
+      ]
+    ],
+    [
+      "tests/immersive_live.py",
+      [
+        "apk",
+        "immersive"
       ]
     ]
   ],

@@ -32,6 +32,11 @@ jobs:
         run: |
           node .github/ci/release-gate.cjs --self-test
           node .github/ci/plan.cjs --plan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-plan-${{ github.run_attempt }}
+          path: ci-plan.json
+          if-no-files-found: error
   smart:
     name: SMART ${{ matrix.group }}
     needs: fast

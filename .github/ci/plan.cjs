@@ -21,6 +21,23 @@ function reusable(jobs,groups){
  const full=cfg.fullJobs.every(n=>ok('FULL fallback / '+n));
  return full||(!groups.includes('full')&&groups.length>0&&groups.every(g=>ok('SMART '+g)));
 }
+// The Actions API head_sha may be the PR source rather than the checked-out merge tree.
+function receiptMatches(receipt,run,tree,repo,groups){
+ if(!receipt||receipt.schema!==1||receipt.repository!==repo||receipt.runId!==run.id||receipt.attempt!==run.run_attempt||receipt.tree!==tree)return false;
+ return receipt.full===true||(!groups.includes('full')&&Array.isArray(receipt.groups)&&groups.every(g=>receipt.groups.includes(g)));
+}
+function readReceipt(repo,run){
+ const name='ci-plan-'+run.run_attempt;
+ const artifacts=api('repos/'+repo+'/actions/runs/'+run.id+'/artifacts?per_page=100').artifacts;
+ const a=artifacts.find(a=>a.name===name&&!a.expired&&a.size_in_bytes>0&&a.size_in_bytes<1024*1024);
+ if(!a)return null;
+ const tmp=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'banyu-ci-'));
+ try{
+  const zip=require('node:path').join(tmp,'receipt.zip');
+  fs.writeFileSync(zip,cp.execFileSync('gh',['api','repos/'+repo+'/actions/artifacts/'+a.id+'/zip'],{maxBuffer:1024*1024}));
+  return JSON.parse(cp.execFileSync('unzip',['-p',zip,'ci-plan.json'],{encoding:'utf8',maxBuffer:64*1024}));
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+}
 function selftest(){
  assert.deepEqual(classify(['README.md','docs/DEPLOYMENT.md','.agents/skills/game-development-workflow/SKILL.md'],cfg.rules),[]);
  assert.deepEqual(classify(['unknown/new-core.ts'],cfg.rules),['full']);
@@ -40,6 +57,13 @@ function selftest(){
  assert(!reusable([ok('FAST CI'),{...ok('SMART apk'),conclusion:'skipped'}],['apk']));
  assert(reusable([ok('FAST CI'),...cfg.fullJobs.map(n=>ok('FULL fallback / '+n))],['full']));
  assert(!reusable([ok('FAST CI'),...cfg.fullJobs.slice(1).map(n=>ok('FULL fallback / '+n))],['full']));
+ const run={id:42,run_attempt:1},receipt={schema:1,repository:'repo',runId:42,attempt:1,tree:'tree',full:false,groups:['apk']};
+ assert(receiptMatches(receipt,run,'tree','repo',['apk']));
+ assert(!receiptMatches(receipt,run,'other','repo',['apk']));
+ assert(!receiptMatches(receipt,{...run,run_attempt:2},'tree','repo',['apk']));
+ assert(!receiptMatches(receipt,run,'tree','repo',['full']));
+ assert(!receiptMatches(receipt,run,'tree','repo',['apk','mobile']));
+ assert(receiptMatches({...receipt,full:true},run,'tree','repo',['full']));
  console.log('PASS routing, cumulative mixed scope, unknown fallback, group inventory and exact-tree evidence coverage');
 }
 function checkFiles(paths){
@@ -70,14 +94,19 @@ function plan(){
  // Reuse complete successful PR evidence only on an identical tree; never a release receipt.
  if(groups.length&&process.env.GITHUB_EVENT_NAME==='push'){
   try{const tree=git('rev-parse','HEAD^{tree}'),runs=api('repos/'+repo+'/actions/workflows/smart-ci.yml/runs?event=pull_request&status=success&per_page=30').workflow_runs;
-   for(const r of runs){if(api('repos/'+repo+'/git/commits/'+r.head_sha).tree.sha!==tree)continue;
+   for(const r of runs){
+    let receipt;try{receipt=readReceipt(repo,r)}catch(e){console.warn('Unreadable plan receipt',r.id,e.message);continue;}
+    if(!receiptMatches(receipt,r,tree,repo,groups))continue;
     const jobs=api('repos/'+repo+'/actions/runs/'+r.id+'/jobs?per_page=100').jobs;
     if(reusable(jobs,groups)){groups=[];why+='; reused identical PR tree with all selected checks '+r.id;break;}
    }
   }catch(e){console.warn('No reusable evidence; running planned checks:',e.message)}
  }
  const full=groups.includes('full'),selected=full?[]:groups;
- console.log(JSON.stringify({head,base,why,paths,full,groups:selected},null,2));
+ const tree=git('rev-parse','HEAD^{tree}');
+ const receipt={schema:1,repository:repo,runId:Number(process.env.GITHUB_RUN_ID),attempt:Number(process.env.GITHUB_RUN_ATTEMPT),head,tree,base,why,paths,full,groups:selected};
+ fs.writeFileSync('ci-plan.json',JSON.stringify(receipt,null,2));
+ console.log(JSON.stringify(receipt,null,2));
  fs.appendFileSync(process.env.GITHUB_OUTPUT,'full='+full+'\ngroups='+JSON.stringify(selected)+'\n');
  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## CI plan\n- Base: '+(base||'unproven')+'\n- Head: '+head+'\n- '+why+'\n- '+(full?'FULL fallback':selected.length?'SMART: '+selected.join(', '):'No game tests selected')+'\n');
 }

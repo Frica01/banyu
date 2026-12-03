@@ -1014,3 +1014,5 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 基线 PR #36 ee6493db2c441443eaa45dbd5122bf69eaedb32e；前序 main 47165229481 已成功。PR #36 47167118588：FAST 8s、immersive 2m49s（真实 HEAD/GET/hash 和截图）、test 4m35s（Docker 成功）、visual 5m53s；journey 收竿点击超时、Android Launcher ANR 仍为失败，mobile 尚运行。保留原失败证据，待原 CI 完成重跑，不凭新规则将其视为成功。
 - 抽出 login-only `static/apk-download.js`，仅调用独立初始化，不修改下载行为；原 CSS/HTML 仍属于共享横屏/入口（不将整个共享文件白名单化）。原 immersive 下载断言逐段移动到共享 `tests/apk_download_checks.py`，原调用保留；新增 `tests/apk_download_live.py` 只打开登录页，在真实 Docker 对两种手机视口及原生 UA 验证。专项执行原 HTTP 单测、Docker 实际三件套/hash/cmp、浏览器正常及异常分支，保留 FULL 原六作业并新增独立 apk 作业供计时。policy 精确路径，混合/未知 FULL；缓存 pip 与 Chromium，仍运行安装及全部被选测试。PR 累计 main 未验变更，main 同树成功 PR 复用必须满足本次完整计划；生产 exact-SHA FULL 门禁不放宽。
 - 本轮独立分支以 PR #36 为父，迁移包含 CI/共享 JS 因此必须 FULL；待候选、PR #36 遗留失败和正式包一致性核验。未新增玩法、不升级、不发布正式 APK、不自动部署。专项目标耗时待实际作业日志，不预报成功。
+
+- 同树复用以 FAST 上传的实际 checkout tree 收据 `ci-plan-<attempt>` 为准，不直接信任 Actions 的 PR source head SHA；核验同仓库/run/attempt/tree 与所需作业，旧收据缺失或不匹配则正常执行。共享 index/CSS 及 immersive 上下文改动额外触发 APK 专项，避免漏测依赖。
