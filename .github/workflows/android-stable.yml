@@ -1,0 +1,123 @@
+name: Android Stable Signed APK
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Android shell versionCode (strictly increases; does not change game version)'
+        required: true
+        default: '1'
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: banyu-android-stable
+  cancel-in-progress: false
+jobs:
+  signed:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require successful exact-main full build and emulator evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json,os,subprocess
+          repo=os.environ['GITHUB_REPOSITORY']; sha=os.environ['GITHUB_SHA']
+          def api(path):return json.loads(subprocess.check_output(['gh','api',path]))
+          names=json.load(open('.github/ci/policy.json'))['fullJobs']
+          runs=api(f'repos/{repo}/actions/runs?head_sha={sha}&status=success&per_page=100')['workflow_runs']
+          for r in runs:
+              if r['head_sha']!=sha or r['name'] not in ('FULL CI','SMART CI') or r['conclusion']!='success':continue
+              jobs=api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100")['jobs']
+              expected=names if r['name']=='FULL CI' else ['FULL fallback / '+n for n in names]
+              if all(any(j['name']==n and j['conclusion']=='success' for j in jobs) for n in expected):
+                  print('Accepted exact-main full APK source:',r['html_url']);break
+          else:raise SystemExit('No successful exact-main FULL gate including Android emulator; do not sign.')
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android build tools
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
+      - name: Validate version and signing prerequisites
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          FRICA_CERT: ${{ vars.FRICA_ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          python - <<'PY'
+          import json,os,re,pathlib,subprocess,hashlib
+          v=os.environ['VERSION_CODE']; cert=os.environ['FRICA_CERT']
+          assert re.fullmatch(r'[1-9][0-9]{0,9}',v) and 1<=int(v)<=2100000000
+          assert re.fullmatch(r'[0-9a-f]{64}',cert), 'Configure the Frica signing certificate first'
+          root=pathlib.Path('downloads'); old=root/'android-update.json'; apk=root/'BANYU.apk'
+          assert old.exists()==apk.exists(), 'Incomplete previous release'
+          if old.exists():
+              m=json.loads(old.read_text())
+              out=subprocess.check_output([str(pathlib.Path(os.environ['ANDROID_HOME'])/'build-tools/35.0.0/apksigner'),'verify','--print-certs',str(apk)],text=True)
+              signers=re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})',out)
+              assert len(signers)==1 and signers[0].lower()==cert==m['signerSha256']
+              assert m['packageName']=='com.frica.banyu.android' and int(v)>m['versionCode']
+              assert hashlib.sha256(apk.read_bytes()).hexdigest()==m['sha256'] and apk.stat().st_size==m['size']
+          PY
+      - name: Build unsigned release APK
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: gradle -p android --no-daemon -PandroidVersionCode="$VERSION_CODE" :app:assembleRelease
+      - name: Sign with the Frica Android key
+        env:
+          FRICA_KEYSTORE_BASE64: ${{ secrets.FRICA_ANDROID_KEYSTORE }}
+          FRICA_KEY_PASSWORD: ${{ secrets.FRICA_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${FRICA_KEYSTORE_BASE64:?Configure FRICA_ANDROID_KEYSTORE secret}"
+          : "${FRICA_KEY_PASSWORD:?Configure FRICA_ANDROID_KEY_PASSWORD secret}"
+          umask 077
+          keystore="$(mktemp "$RUNNER_TEMP/frica-android.XXXXXX")"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$FRICA_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          mkdir -p signed
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$keystore" --ks-type PKCS12 \
+            --ks-key-alias frica-android --ks-pass env:FRICA_KEY_PASSWORD --key-pass env:FRICA_KEY_PASSWORD \
+            --out signed/BANYU.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Verify signed release and write download metadata
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          FRICA_CERT: ${{ vars.FRICA_ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs signed/BANYU.apk > "$RUNNER_TEMP/apk-cert.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging signed/BANYU.apk > "$RUNNER_TEMP/apk-badging.txt"
+          python - <<'PY'
+          import pathlib,os,re,json,hashlib
+          p=pathlib.Path('signed/BANYU.apk'); b=p.read_bytes()
+          cert=pathlib.Path(os.environ['RUNNER_TEMP'],'apk-cert.txt').read_text()
+          matches=re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})',cert)
+          assert len(matches)==1 and matches[0].lower()==os.environ['FRICA_CERT']
+          assert 'Verified using v2 scheme (APK Signature Scheme v2): true' in cert
+          badging=pathlib.Path(os.environ['RUNNER_TEMP'],'apk-badging.txt').read_text()
+          v=int(os.environ['VERSION_CODE'])
+          assert f"package: name='com.frica.banyu.android' versionCode='{v}'" in badging
+          assert 'application-debuggable' not in badging
+          sha=hashlib.sha256(b).hexdigest(); assert 0<len(b)<=32*1024*1024
+          p.with_name('BANYU-SHA256.txt').write_text(sha+'  BANYU.apk\n')
+          p.with_name('android-update.json').write_text(json.dumps(dict(packageName='com.frica.banyu.android',versionCode=v,size=len(b),sha256=sha,signerSha256=matches[0].lower()),indent=2)+'\n')
+          print('PASS stable package, v2 signature, pinned certificate, versionCode and checksum')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BANYU-Android-Stable
+          path: signed/
+          if-no-files-found: error

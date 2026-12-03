@@ -1,0 +1,120 @@
+package com.frica.banyu;
+
+import android.content.pm.ActivityInfo;
+import android.graphics.Bitmap;
+import android.os.Build;
+import android.view.*;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.lifecycle.Lifecycle;
+import java.io.FileOutputStream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public class AndroidShellTest {
+    private WebView web(MainActivity a){
+        FrameLayout content=a.findViewById(android.R.id.content);
+        return (WebView)((FrameLayout)content.getChildAt(0)).getChildAt(0);
+    }
+    private String js(ActivityScenario<MainActivity> sc,String expression) throws Exception {
+        CountDownLatch done=new CountDownLatch(1);
+        AtomicReference<String> value=new AtomicReference<>();
+        sc.onActivity(a->web(a).evaluateJavascript(expression,v->{value.set(v);done.countDown();}));
+        assertTrue("Javascript response timed out",done.await(8,TimeUnit.SECONDS));
+        return value.get();
+    }
+    private void await(ActivityScenario<MainActivity> sc,String expression,long seconds) throws Exception {
+        long deadline=android.os.SystemClock.elapsedRealtime()+seconds*1000;
+        do {
+            if("true".equals(js(sc,expression)))return;
+            Thread.sleep(200);
+        }while(android.os.SystemClock.elapsedRealtime()<deadline);
+        fail("Waiting for actual WebView state: "+expression);
+    }
+    private void back(ActivityScenario<MainActivity> sc,String layer) throws Exception {
+        String before=js(sc,"banyuImmersiveDiagnostics().backCount");
+        sc.onActivity(MainActivity::gameBack);
+        await(sc,"banyuImmersiveDiagnostics().backCount>"+before+"&&banyuImmersiveDiagnostics().lastBack==='"+layer+"'",15);
+    }
+    private void snapshot(ActivityScenario<MainActivity> sc,String name)throws Exception{
+        Bitmap image=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+        assertNotNull(image);
+        try(FileOutputStream out=InstrumentationRegistry.getInstrumentation().getTargetContext().openFileOutput(name+".png",0)){
+            assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,out));
+        }finally{image.recycle();}
+    }
+    private void verifyLandscape(ActivityScenario<MainActivity> sc){
+        sc.onActivity(a->{
+            WebView w=web(a);
+            assertTrue(w.getWidth()>w.getHeight());
+            assertTrue(w.getWidth()>0&&w.getHeight()>0);
+            assertTrue(w.getSettings().getUserAgentString().contains("BanyuAndroid/"));
+            assertFalse(w.getSettings().getAllowFileAccess());
+            if(Build.VERSION.SDK_INT>=30){
+                WindowInsets in=a.getWindow().getDecorView().getRootWindowInsets();
+                assertNotNull(in);
+                assertFalse(in.isVisible(WindowInsets.Type.statusBars()));
+                assertFalse(in.isVisible(WindowInsets.Type.navigationBars()));
+            }
+        });
+    }
+    @Test public void strictOriginConfiguration(){
+        assertEquals("https://example.com/",MainActivity.normalizeServer(" HTTPS://Example.COM "));
+        assertEquals("https://example.com:8443/",MainActivity.normalizeServer("https://example.com:8443"));
+        for(String s:new String[]{"http://example.com/","file:///tmp/a","https://example.com/game","https://user@example.com/","https://example.com/?x=1","https://example.com/#x","javascript:alert(1)"})
+            assertNull(s,MainActivity.normalizeServer(s));
+    }
+    @Test public void realWebViewLandscapeBackAndResume() throws Exception{
+        try(ActivityScenario<MainActivity> sc=ActivityScenario.launch(MainActivity.class)){
+            sc.onActivity(a->a.getPreferences(0).edit().putString("gameOrigin","http://10.0.2.2:8771/").commit());
+            sc.recreate();
+            await(sc,"typeof window.banyuAndroidBack==='function'&&typeof banyuDiagnostics==='function'",120);
+            await(sc,"banyuImmersiveDiagnostics().mode==='android-shell'&&!banyuImmersiveDiagnostics().rotated&&document.querySelector('#fullscreen').hidden",30);
+            for(int orientation:new int[]{ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE}){
+                sc.onActivity(a->a.setRequestedOrientation(orientation));
+                Thread.sleep(1800);
+                verifyLandscape(sc);
+                await(sc,"!banyuImmersiveDiagnostics().rotated&&banyuImmersiveDiagnostics().guard===null",15);
+            }
+            snapshot(sc,"android-login");
+            js(sc,"(()=>{document.querySelector('#soloMode').click();const n=document.querySelector('#name');n.value='原生验收';n.dispatchEvent(new Event('input',{bubbles:true}));n.focus();return true;})()");
+            await(sc,"banyuImmersiveDiagnostics().editing",10);
+            // The editor must blur without losing typed text. IME may consume the first OS back.
+            sc.onActivity(MainActivity::gameBack);
+            await(sc,"!banyuImmersiveDiagnostics().editing&&document.querySelector('#name').value==='原生验收'",15);
+            js(sc,"document.querySelector('#join').click()");
+            await(sc,"banyuDiagnostics().ready&&banyuDiagnostics().connection.connected&&banyuDiagnostics().zoomAllowed",120);
+            js(sc,"(()=>{const b=document.querySelector('#guideClose');if(b&&b.getClientRects().length)b.click();return true})()");
+            snapshot(sc,"android-home");
+            js(sc,"document.querySelector('#worldMap').click()");
+            await(sc,"document.querySelector('#mapDialog').open",10);
+            back(sc,"dialog");
+            await(sc,"!document.querySelector('#mapDialog').open",10);
+            // Actual app lifecycle: preserve identity and reconnect through the existing WebSocket path.
+            String token=js(sc,"localStorage.getItem('banyu-solo-room-v1')");
+            assertNotEquals("null",token);
+            sc.moveToState(Lifecycle.State.CREATED);
+            Thread.sleep(1500);
+            sc.moveToState(Lifecycle.State.RESUMED);
+            await(sc,"banyuDiagnostics().connection.connected&&banyuDiagnostics().zoomAllowed",60);
+            assertEquals(token,js(sc,"localStorage.getItem('banyu-solo-room-v1')"));
+            verifyLandscape(sc);
+            back(sc,"lobby-confirm");
+            snapshot(sc,"android-return-confirm");
+            js(sc,"document.querySelector('#actionConfirm').click()");
+            await(sc,"!document.querySelector('#lobby').hidden&&!banyuDiagnostics().connection.connected",30);
+            assertEquals(token,js(sc,"localStorage.getItem('banyu-solo-room-v1')"));
+            back(sc,"exit");
+            Thread.sleep(500);
+            snapshot(sc,"android-native-exit");
+        }
+    }
+}

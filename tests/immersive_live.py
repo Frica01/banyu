@@ -9,8 +9,8 @@ OUT=ROOT/'screenshots'/'v64rebirth';OUT.mkdir(parents=True,exist_ok=True)
 URL='http://127.0.0.1:8771'
 UA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'
 
-def context(browser,w,h,deny=False):
-    c=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=2,is_mobile=True,has_touch=True,user_agent=UA,reduced_motion='reduce')
+def context(browser,w,h,deny=False,native=False):
+    c=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=2,is_mobile=True,has_touch=True,user_agent=UA.replace('MicroMessenger/8.0.60','BanyuAndroid/1') if native else UA,reduced_motion='reduce')
     if deny:
         # Only capability rejection is injected; real app state/history/WS remain untouched.
         c.add_init_script("Object.defineProperty(Document.prototype,'fullscreenEnabled',{configurable:true,get:()=>false});Object.defineProperty(Document.prototype,'webkitFullscreenEnabled',{configurable:true,get:()=>false});")
@@ -25,11 +25,13 @@ def ready(p):
 
 def back(p,expected):
     before=p.evaluate('banyuImmersiveDiagnostics().backCount')
-    p.go_back(wait_until='commit',timeout=15000)
+    native=p.evaluate("banyuImmersiveDiagnostics().mode==='android-shell'")
+    if native:assert p.evaluate("window.banyuAndroidBack()") is True
+    else:p.go_back(wait_until='commit',timeout=15000)
     p.wait_for_function("n=>banyuImmersiveDiagnostics().backCount>n",arg=before,timeout=15000)
     d=p.evaluate('banyuImmersiveDiagnostics()')
     assert d['lastBack']==expected,(expected,d)
-    assert d['guard']=='guard',d
+    assert d['guard']==(None if native else 'guard'),d
 
 def login(p,name,room=None):
     p.locator('#duoMode' if room else '#soloMode').click()
@@ -64,19 +66,20 @@ def wait_leave(p,sent,n):
     assert len(sent)==n,('combat_leave outbound count',n,len(sent),p.evaluate('banyuImmersiveDiagnostics()'))
     print('PASS exactly one real combat_leave frame per confirmation:',n,flush=True)
 
-def solo(browser,label,w,h,deny):
-    c=context(browser,w,h,deny);p=c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+def solo(browser,label,w,h,deny,native=False):
+    c=context(browser,w,h,deny,native);p=c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
     sent=observe_leaves(p)
     try:
         p.goto(URL+'/healthz');p.goto(URL,wait_until='domcontentloaded')
         p.wait_for_function("typeof banyuImmersiveDiagnostics==='function'")
-        assert p.evaluate("document.documentElement.classList.contains('wechat-android')")
+        if native:assert p.evaluate("typeof window.banyuAndroidBack==='function'")
+        else:assert p.evaluate("document.documentElement.classList.contains('wechat-android')")
         p.locator('#name').click();p.locator('#name').fill('沉浸验收')
-        p.wait_for_function("banyuImmersiveDiagnostics().editing&&banyuImmersiveDiagnostics().guard==='guard'")
+        p.wait_for_function("banyuImmersiveDiagnostics().editing&&banyuImmersiveDiagnostics().guard===null" if native else "banyuImmersiveDiagnostics().editing&&banyuImmersiveDiagnostics().guard==='guard'")
         # Shrinking the emulated viewport is an IME geometry proxy, not a native IME.
-        if h>w:
+        if h>w or native:
             p.set_viewport_size({'width':w,'height':h-120})
-            p.wait_for_function("banyuImmersiveDiagnostics().keyboardRaised&&banyuImmersiveDiagnostics().rotated")
+            p.wait_for_function("banyuImmersiveDiagnostics().keyboardRaised&&!banyuImmersiveDiagnostics().rotated" if native else "banyuImmersiveDiagnostics().keyboardRaised&&banyuImmersiveDiagnostics().rotated")
             snap(p,label+'-keyboard-proxy')
         back(p,'keyboard')
         assert p.locator('#name').input_value()=='沉浸验收'
@@ -85,7 +88,8 @@ def solo(browser,label,w,h,deny):
         login(p,'沉浸验收')
         p.wait_for_function("banyuImmersiveDiagnostics().fullscreenAttempt!=='pending'",timeout=15000)
         d=p.evaluate('banyuImmersiveDiagnostics()')
-        if deny:assert d['mode']=='web-viewport' and not d['fullscreen'] and d['fullscreenAttempt']=='unsupported',d
+        if native:assert d['mode']=='android-shell' and not d['rotated'] and d['guard'] is None,d
+        elif deny:assert d['mode']=='web-viewport' and not d['fullscreen'] and d['fullscreenAttempt']=='unsupported',d
         assert d['fullscreen']==(d['mode']=='native-fullscreen'),d
         snap(p,label+'-home')
         p.locator('#worldMap').click()
@@ -115,8 +119,12 @@ def solo(browser,label,w,h,deny):
         p.locator('#join').click();ready(p)
         assert p.evaluate("localStorage.getItem('banyu-solo-room-v1')")==token
         back(p,'lobby-confirm');confirm(p);p.locator('#lobby').wait_for(state='visible')
-        p.go_back(wait_until='commit',timeout=15000)
-        p.wait_for_url('**/healthz',timeout=15000)
+        if native:
+            assert p.evaluate("window.banyuAndroidBack()") is False
+            assert p.evaluate("banyuImmersiveDiagnostics().lastBack==='exit'&&banyuImmersiveDiagnostics().guard===null")
+        else:
+            p.go_back(wait_until='commit',timeout=15000)
+            p.wait_for_url('**/healthz',timeout=15000)
         assert not errors,errors
         print('PASS native history keyboard, dialog, menu, forest route, solo combat, logout/rejoin and login exit',label,d,flush=True)
     except Exception:
@@ -124,12 +132,14 @@ def solo(browser,label,w,h,deny):
         snap(p,label+'-failure');raise
     finally:c.close()
 
-def duo(browser):
-    ca=context(browser,568,300,True);cb=context(browser,320,568,True)
+def duo(browser,native=False):
+    label='android-duo' if native else 'duo'
+    code='ANDROIDD31' if native else 'IMMERSE31'
+    ca=context(browser,568,300,True,native);cb=context(browser,568 if native else 320,300 if native else 568,True,native)
     a,b=ca.new_page(),cb.new_page();errors=[]
     for p in (a,b):p.on('pageerror',lambda e:errors.append(str(e)));p.goto(URL,wait_until='domcontentloaded')
     try:
-        login(a,'沉浸甲','IMMERSE31');login(b,'沉浸乙','IMMERSE31')
+        login(a,'沉浸甲',code);login(b,'沉浸乙',code)
         a.wait_for_function("banyuNameplates().length===2",timeout=30000)
         battle(a)
         b.locator('#inviteAccept').click()
@@ -151,7 +161,7 @@ def duo(browser):
             return fits(r)&&r.left>=v.left-1&&r.top>=v.top-1&&r.right<=v.right+1&&r.bottom<=v.bottom+1&&(!e.matches('button')||e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)));
           });
         }""",timeout=10000)
-        snap(b,'duo-leave-invite')
+        snap(b,label+'-leave-invite')
         b.locator('#inviteAccept').click()
         for p in (a,b):p.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=45000)
         back(a,'lobby-confirm');confirm(a);a.locator('#lobby').wait_for(state='visible')
@@ -161,7 +171,7 @@ def duo(browser):
         assert not errors,errors
         print('PASS duo native back preserves invite reject/accept, partner connection and rejoin',flush=True)
     except Exception:
-        snap(a,'duo-failure-a');snap(b,'duo-failure-b');raise
+        snap(a,label+'-failure-a');snap(b,label+'-failure-b');raise
     finally:ca.close();cb.close()
 
 if __name__=='__main__':
@@ -178,5 +188,7 @@ if __name__=='__main__':
                     solo(browser,'landscape',568,300,False)
                     solo(browser,'virtual',320,568,True)
                     duo(browser)
+                    solo(browser,'android',568,300,True,True)
+                    duo(browser,True)
                 finally:browser.close()
         finally:proc.terminate();proc.wait(timeout=10)
