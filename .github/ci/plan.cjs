@@ -38,7 +38,24 @@ function readReceipt(repo,run){
   return JSON.parse(cp.execFileSync('unzip',['-p',zip,'ci-plan.json'],{encoding:'utf8',maxBuffer:64*1024}));
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
+// Audit active entrypoints against the executable SMART dispatcher and original FULL inventory.
+function auditEntrypoints(){
+ const script=fs.readFileSync('.github/ci/smart.sh','utf8'),full=fs.readFileSync('.github/workflows/ci.yml','utf8');
+ assert.deepEqual(Object.keys(cfg.entrypoints).sort(),[...cfg.groups].sort());
+ for(const group of cfg.groups){
+  const part=script.split('  '+group+')\n')[1]?.split('\n    ;;')[0];
+  assert(part,'missing SMART case '+group);
+  for(const path of cfg.entrypoints[group]){
+   assert(fs.existsSync(path),'missing entrypoint '+path);
+   const name=path.split('/').pop(),stem=name.endsWith('.py')?name.slice(0,-3):name;
+   assert(part.includes(path)||part.includes(name)||(group==='backend'&&part.includes(stem)),'entrypoint not invoked by '+group+': '+path);
+  }
+ }
+ for(const job of cfg.fullJobs)assert(full.split('\n').includes('  '+job+':'),'missing original FULL job '+job);
+ assert(full.includes('bash .github/ci/smart.sh audio'),'FULL must execute existing audio checks');
+}
 function selftest(){
+ auditEntrypoints();
  assert.deepEqual(classify(['README.md','docs/DEPLOYMENT.md','.agents/skills/game-development-workflow/SKILL.md'],cfg.rules),[]);
  assert.deepEqual(classify(['unknown/new-core.ts'],cfg.rules),['full']);
  assert.deepEqual(classify(['.github/workflows/ci.yml'],cfg.rules),['full']);
@@ -64,7 +81,13 @@ function selftest(){
  assert(!receiptMatches(receipt,run,'tree','repo',['full']));
  assert(!receiptMatches(receipt,run,'tree','repo',['apk','mobile']));
  assert(receiptMatches({...receipt,full:true},run,'tree','repo',['full']));
- console.log('PASS routing, cumulative mixed scope, unknown fallback, group inventory and exact-tree evidence coverage');
+ assert.deepEqual(classify(['tests/audio_rc7.test.mjs','README.md'],cfg.rules),['audio']);
+ assert.deepEqual(classify(['tests/audio_rc7.test.mjs','static/diorama.js'],cfg.rules),['full']);
+ assert.deepEqual(classify(['tests/audio_rc7.test.mjs','static/apk-download.js'],cfg.rules),['apk','audio']);
+ assert.deepEqual(classify(['tests/player_live_r15.py','tests/mobile_live_r08.py'],cfg.rules),['journey','mobile','visual']);
+ assert.deepEqual(classify(['Dockerfile','tests/test_deploy_rc9.py'],cfg.rules),['apk','docker']);
+ assert(!reusable([ok('FAST CI'),ok('SMART apk'),{...ok('SMART audio'),conclusion:'cancelled'}],['apk','audio']));
+ console.log('PASS entrypoint inventory, routing, mixed dependencies, cumulative scope, unknown fallback and exact-tree evidence coverage');
 }
 function checkFiles(paths){
  for(const p of paths){if(!fs.existsSync(p)||!fs.statSync(p).isFile())continue;

@@ -271,3 +271,6 @@ docker cp banyu-game:/data/backups/manual-001.db ./manual-001.db
 
 ## Android 安装包下载
 网页登录首页点击「下载安卓 APK」直接取得服务器随部署携带的正式签名包；缺少本地完整包时使用固定 GitHub 下载源。[最新 GitHub 正式包](https://github.com/Frica01/banyu/raw/refs/heads/main/downloads/BANYU.apk)。Android 8.0+，iPhone 继续使用网页版。首次填写实际 HTTPS 游戏根地址，不会自动迁移浏览器身份。以后在 main 运行 Android Stable Signed APK 即可构建、验签并自动提交 downloads 三件套；不自动部署游戏。当前 v1 正式包未改变，网页入口需部署本补丁后生效。
+
+
+工程维护：[CI REVOLUTION III 项目矩阵](docs/CI-REVOLUTION-III.md)（固定通用 Skill 3.0、实际专项入口、保留正式 FULL 发布门禁）。
