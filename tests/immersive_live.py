@@ -121,7 +121,18 @@ def duo(browser):
         back(b,'invite')
         for p in (a,b):p.locator('#inviteDialog').wait_for(state='hidden');fighting(p)
         back(a,'expedition');confirm(a)
-        b.locator('#inviteAccept').wait_for(state='visible');snap(b,'duo-leave-invite')
+        b.locator('#inviteAccept').wait_for(state='visible')
+        # The non-modal invitation must fit the actual physical viewport after CSS rotation.
+        # Check the whole dialog, title, message and both response targets, not just visibility.
+        b.wait_for_function("""()=>{
+          const d=document.querySelector('#inviteDialog'),v=d.getBoundingClientRect();
+          const fits=r=>r.width>0&&r.height>0&&r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;
+          return fits(v)&&['#inviteTitle','#inviteText','#inviteAccept','#inviteReject'].every(s=>{
+            const e=document.querySelector(s),r=e.getBoundingClientRect();
+            return fits(r)&&r.left>=v.left-1&&r.top>=v.top-1&&r.right<=v.right+1&&r.bottom<=v.bottom+1&&(!e.matches('button')||e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)));
+          });
+        }""",timeout=10000)
+        snap(b,'duo-leave-invite')
         b.locator('#inviteAccept').click()
         for p in (a,b):p.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=45000)
         back(a,'lobby-confirm');confirm(a);a.locator('#lobby').wait_for(state='visible')

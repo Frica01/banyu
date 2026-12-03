@@ -1182,3 +1182,8 @@ html.immersive-keyboard body.hybrid-layout #lobby{overflow:auto!important;align-
 html.immersive-keyboard body.hybrid-layout #lobby .entry{align-self:start;overflow:visible}
 html.immersive-keyboard body.hybrid-layout :is(.dialog-scroll-r11,#mapScrollR09,#lobby){overscroll-behavior:contain;scroll-padding:8px}
 html.immersive-keyboard body.hybrid-layout :is(input,textarea,[contenteditable=true]):focus{scroll-margin:10px;outline:2px solid #e3c995}
+
+/* A non-modal leave invite is inside the rotated body, unlike top-layer dialogs.
+   Center on logical body axes; do not use the physical top-layer viewport offsets. */
+html.virtual-landscape body.hybrid-layout #inviteDialog[open]:not(:modal){position:absolute;inset:auto;left:50%;top:50%;margin:0;transform:translate(-50%,-50%);box-sizing:border-box;max-width:calc(var(--r08-lw) - 24px);max-height:calc(var(--r08-lh) - 18px);z-index:12}
+html.virtual-landscape body.hybrid-layout.battle-mobile #inviteDialog[open]:not(:modal){width:min(380px,calc(var(--r08-lw)*.68));max-height:calc(var(--r08-lh)*.75)}
