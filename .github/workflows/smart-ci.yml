@@ -32,6 +32,11 @@ jobs:
         run: |
           node .github/ci/release-gate.cjs --self-test
           node .github/ci/plan.cjs --plan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-plan-${{ github.run_attempt }}
+          path: ci-plan.json
+          if-no-files-found: error
   smart:
     name: SMART ${{ matrix.group }}
     needs: fast
@@ -50,6 +55,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - uses: actions/cache@v4
+        if: ${{ contains(fromJSON('["visual","mobile","journey","immersive","apk"]'), matrix.group) }}
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu24-${{ runner.arch }}-${{ hashFiles('requirements.txt', 'requirements-dev.txt') }}
       - name: Run selected checks
         env:
           CI_GROUP: ${{ matrix.group }}

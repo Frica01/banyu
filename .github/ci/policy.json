@@ -6,9 +6,22 @@
     "mobile",
     "journey",
     "immersive",
-    "android"
+    "android",
+    "apk"
   ],
   "rules": [
+    [
+      "^static/(?:index\\.html|diorama\\.css)$",
+      [
+        "apk"
+      ]
+    ],
+    [
+      "^(?:static/apk-download\\.js|tests/(?:apk_download_(?:checks|live)|test_android_download)\\.py)$",
+      [
+        "apk"
+      ]
+    ],
     [
       "^(?:main\\.py|requirements(?:-dev)?\\.txt|package\\.json|static/(?:diorama|engine|game|world24|world25|reborn)\\.js)$",
       [
@@ -47,7 +60,7 @@
       ]
     ],
     [
-      "^tests/(?:test_[^/]+\\.py|network[^/]+\\.py)$",
+      "^tests/(?:test_(?!android_download\\.py$)[^/]+\\.py|network[^/]+\\.py)$",
       [
         "backend"
       ]
@@ -79,7 +92,8 @@
     [
       "^tests/immersive_live\\.py$",
       [
-        "immersive"
+        "immersive",
+        "apk"
       ]
     ],
     [
@@ -93,6 +107,7 @@
     [
       "static/diorama.css",
       [
+        "apk",
         "immersive",
         "mobile",
         "visual"
@@ -116,6 +131,52 @@
       [
         "docker"
       ]
+    ],
+    [
+      "static/apk-download.js",
+      [
+        "apk"
+      ]
+    ],
+    [
+      "tests/apk_download_checks.py",
+      [
+        "apk"
+      ]
+    ],
+    [
+      "tests/test_android_download.py",
+      [
+        "apk"
+      ]
+    ],
+    [
+      "static/diorama.js",
+      [
+        "full"
+      ]
+    ],
+    [
+      "static/index.html",
+      [
+        "apk",
+        "immersive",
+        "mobile",
+        "visual"
+      ]
+    ],
+    [
+      "downloads/BANYU.apk",
+      [
+        "full"
+      ]
+    ],
+    [
+      "tests/immersive_live.py",
+      [
+        "apk",
+        "immersive"
+      ]
     ]
   ],
   "groups": [
@@ -125,6 +186,7 @@
     "mobile",
     "journey",
     "immersive",
-    "docker"
+    "docker",
+    "apk"
   ]
 }
