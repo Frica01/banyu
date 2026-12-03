@@ -27,15 +27,19 @@ class TeamCombat(unittest.TestCase):
         # No direct damage, teleports, forced room advancement or HP edits.
         import math
         from unittest.mock import patch
-        for role in ('vanguard','ranger','arcanist'):
-            with self.subTest(role=role):
-                r={'players':{0:{'id':0},1:{'id':1}},'world':migrate({'coins':0})}
-                with patch('combat.random.randrange',return_value=0):
-                    self.assertTrue(combat.start(r,'dungeon',100,{'0':role,'1':'support'},'casual'))
-                g=r['combat'];rooms=set()
-                for tick in range(1,5400):
+        cases=[(role,'standard','casual',False,0) for role in ('vanguard','ranger','arcanist')]
+        cases += [('ranger',mode,difficulty,solo,layout) for mode in ('trial','treasure','endless') for difficulty in adventure.DIFFICULTIES for solo in (True,False) for layout in range(3)]
+        for role,mode,difficulty,solo,layout in cases:
+            with self.subTest(role=role,mode=mode,difficulty=difficulty,solo=solo,layout=layout):
+                r={'players':{i:{'id':i} for i in range(1 if solo else 2)},'world':migrate({'coins':0,**({'mode':'solo'} if solo else {})})}
+                with patch('combat.random.randrange',return_value=layout):
+                    self.assertTrue(combat.start(r,'dungeon',100,{'0':role,'1':'support'},difficulty,mode))
+                g=r['combat'];rooms=set();casts=set();max_enemies=0
+                for tick in range(1,7200):
                     t=100+tick*.1
                     rooms.add(g['adventure']['index'])
+                    max_enemies=max(max_enemies,len([e for e in g['enemies'] if e['hp']>0]))
+                    casts.update((e.get('trialStyle','boss'),e['cast'].get('kind','circle')) for e in g['enemies'] if e['boss'] and e.get('cast'))
                     for a in g['actors'].values():
                         if a['hp']<=0:continue
                         p=r['players'][a['id']]
@@ -50,7 +54,7 @@ class TeamCombat(unittest.TestCase):
                             target=ward['pads'][a['id']]
                             move_to=target if combat.distance(a,target)>target['radius']-10 else None
                         elif g['adventure']['gateOpen']:
-                            target=g['adventure']['gate']
+                            cache=g['adventure'].get('cache');target=cache if cache and not cache['taken'] else g['adventure']['gate']
                             move_to=target if combat.distance(a,target)>target['radius']-10 else None
                         else:
                             move_to=None
@@ -84,12 +88,33 @@ class TeamCombat(unittest.TestCase):
                                 act('skill',**extra);act('ultimate',**extra)
                         else:act('aim',hold=False)
                     combat.step(r,t)
+                    if mode=='endless' and g['adventure']['cleared']>=9:break
                     if g['phase']!='playing':break
-                print('FOUR_KEY_EXPEDITION',role,'support',g['phase'],sorted(rooms),'seconds',round(t-100,1),'stats',g['stats'],flush=True)
-                self.assertEqual(g['phase'],'won',(role,g['stats'],sorted(rooms)))
-                self.assertEqual(rooms,{0,1,2,3})
+                # A benchmark is not an assertion that every hard run must win.
+                # Report losses explicitly, while casual must be viable on every layout.
+                a=g['adventure'];waves=a.get('cleared',0)
+                if mode=='endless' and g['phase']=='playing':
+                    self.assertTrue(adventure.settle_endless(r,t,'retreated'))
+                print('EXPEDITION_MATRIX',__import__('json').dumps(dict(mode=mode,difficulty=difficulty,solo=solo,layout=layout,role=role,result=('retreated' if mode=='endless' and g['phase']=='playing' else g['phase']),rooms=sorted(rooms),waves=waves,caches=a.get('cachesFound',0),seconds=round(t-100,1),base=g['base'],hp=[v['hp'] for v in g['actors'].values()],casts=sorted(casts),maxEnemies=max_enemies,coins=r['world']['coins'],materials=r['world']['materials'],stats=g['stats'])),flush=True)
+                if mode=='endless':
+                    self.assertGreaterEqual(waves,3 if difficulty=='casual' else 1,(mode,difficulty,solo,layout,waves))
+                    self.assertLessEqual(max_enemies,9)
+                    self.assertEqual(r['world']['expeditionRecords']['endless'][difficulty+('Solo' if solo else 'Duo')],waves)
+                    self.assertFalse(adventure.settle_endless(r,t+.1,'retreated'))
+                    _,coins,materials=adventure.DIFFICULTIES[difficulty];n=min(3,waves//3)
+                    self.assertEqual((r['world']['coins'],r['world']['materials']),(n*(coins//3),n*max(1,materials//3)))
+                else:
+                    if difficulty=='casual':self.assertEqual(g['phase'],'won',(role,mode,solo,layout,g['stats'],sorted(rooms)))
+                    if g['phase']=='won':
+                        self.assertEqual(rooms,set(range(5 if mode=='trial' else 4)))
+                        if mode=='treasure':
+                            self.assertEqual(a['cachesFound'],3)
+                            _,coins,materials=adventure.DIFFICULTIES[difficulty]
+                            self.assertEqual((r['world']['coins'],r['world']['materials']),(coins+6,materials+3))
+                    else:
+                        self.assertEqual(g['phase'],'lost');self.assertEqual(r['world']['coins'],0)
                 self.assertGreater(g['stats']['0']['damage'],0)
-                self.assertGreater(g['stats']['1']['damage']+g['stats']['1']['healing'],0)
+                if not solo:self.assertGreater(g['stats']['1']['damage']+g['stats']['1']['healing'],0)
     def test_duo_leave_requires_consent_and_returns_to_home(self):
         r={'players':{0:{'id':0,'name':'甲','scene':'home'},1:{'id':1,'name':'乙','scene':'home'}},'world':migrate({'coins':100})}
         self.assertTrue(combat.start(r,'dungeon',100,difficulty='casual'))

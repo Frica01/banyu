@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#142721">
   <title>伴屿 · Together Isle Beta 4.7.6</title>
-  <link rel="stylesheet" href="/diorama.css?v=60.8-rebirth-final&amp;ui=touch2">
+  <link rel="stylesheet" href="/diorama.css?v=60.8-rebirth-final&amp;ui=expedition1">
 </head>
 <body data-scene="home">
   <div id="world" hidden></div>
@@ -39,7 +39,7 @@
       <div id="menuBody" class="hud-panel">
         <h2>远征手册</h2><button id="journeyOpen" aria-haspopup="dialog">旅程指南 · 去哪里玩</button>
         <div id="soloRoleRow" hidden><label for="soloRole">个人远征职业</label><select id="soloRole"><option value="vanguard">守护者</option><option value="ranger">游侠</option><option value="arcanist">法师</option><option value="support">辅助</option></select></div><label for="difficulty">遗迹难度</label><select id="difficulty"><option value="casual">休闲 · 轻松探索</option><option selected value="normal">普通 · 四室探索</option><option value="hard">困难 · 更稀有掉落</option><option value="classic">经典 · 三波挑战</option></select>
-        <label for="expeditionRoute">远征路线</label><select id="expeditionRoute"><option value="standard">经典四室</option><option value="random">随机路线 · 回廊与营地变化</option></select>
+        <label for="expeditionRoute">远征路线</label><select id="expeditionRoute"><option value="standard">经典四室</option><option value="random">随机路线 · 回廊与营地变化</option><option value="endless">无尽守护 · 水晶与怪潮</option><option value="trial">首领试炼 · 连续三位领主</option><option value="treasure">秘境寻宝 · 随机房间与宝匣</option></select>
         <div id="routePreview" aria-label="远征路线缩略图">
           <div id="routeClassic" hidden><img src="/art/v25/v51-thumb-ruins.webp" alt="经典遗迹" loading="lazy"><small>经典三波挑战 · 单场景</small></div>
           <div id="routeRooms" class="route-rooms">
@@ -47,10 +47,10 @@
           <figure><img src="/art/v25/v51-thumb-room-elite.webp" alt="精英回廊" loading="lazy"><figcaption>精英回廊</figcaption></figure>
           <figure><img src="/art/v25/v51-thumb-room-rest.webp" alt="静谧营地" loading="lazy"><figcaption>静谧营地</figcaption></figure>
           <figure><img src="/art/v25/v51-thumb-room-boss.webp" alt="领主圣殿" loading="lazy"><figcaption>领主圣殿</figcaption></figure></div>
-          <p id="routeVariant" hidden>随机路线：可能先到营地，再进入伏击回廊；也可能进入秘法回廊。实际路线由服务端抽取。</p>
+          <div id="routeSpecial" hidden><strong id="routeSpecialTitle"></strong><p id="routeSpecialText"></p><small id="routeSpecialRecord"></small></div><p id="routeVariant" hidden>随机路线：可能先到营地，再进入伏击回廊；也可能进入秘法回廊。实际路线由服务端抽取。</p>
         </div>
         <button class="expedition" data-mode="dungeon" disabled>
-          <img src="/art/v25/v51-thumb-ruins.webp" alt="" width="64" height="40" decoding="async"><span>地下遗迹<small>四室探索 · 装备掉落</small></span>
+          <img src="/art/v25/v51-thumb-ruins.webp" alt="" width="64" height="40" decoding="async"><span><b id="expeditionStartName">地下遗迹</b><small id="expeditionStartHint">四室探索 · 装备掉落</small></span>
         </button>
         <button class="expedition" data-mode="defense" disabled>
           <img src="/art/v25/crystal.webp" alt="" width="64" height="40" decoding="async"><span>守卫水晶<small>布塔抵御三波进攻</small></span>
@@ -83,7 +83,7 @@
     <section id="parkStatus" class="hud-panel" hidden><h2 id="parkTitle">欢乐游乐园</h2><p id="parkInfo"></p><p id="parkRecord"></p><div id="parkChoices"><button data-party-mode="kitchen">双人餐厅</button> <button data-party-mode="race">环岛竞速</button> <button data-party-mode="arena">宝石竞技</button> <button data-party-mode="puzzle">默契遗迹</button> <button data-party-mode="random">随机挑战</button> <button id="parkExit">回海岸</button></div><button id="partyReturn" hidden>返回广场</button><button id="partyCancel" hidden>结束个人挑战</button></section>
     <section id="battle" class="hud-panel" hidden aria-label="战斗状态">
       <header class="battle-heading"><h2 id="battleTitle"></h2><button id="battleDetails" type="button" aria-expanded="false">详情</button><button id="battleHome" type="button" hidden>回家</button></header>
-      <p id="battleRole"></p>
+      <p id="battleRole"></p><p id="expeditionModeStatus" hidden></p>
       <div id="roomRoute" hidden aria-label="远征进度"></div><div id="partyBars"></div><p id="bossBar" hidden></p><progress id="bossHealth" hidden aria-label="首领生命值"></progress><p id="battleStats"></p><p id="linkStatus" hidden></p>
       <p id="battleStatus"></p><p id="adventureLoot" hidden></p><p id="combatScore" hidden></p><button id="roomGate" hidden>确认进入下一房间</button><button id="autoGate" type="button" hidden aria-pressed="false">自动前往</button>
       <button id="leave">返回家园</button>
@@ -196,6 +196,6 @@
   </div>
   <aside id="connectionPanel" hidden aria-label="连接状态"><p id="connectionText" role="status" aria-live="polite"></p><div><button id="connectionRetry">立即重连</button><button id="connectionExit">返回登录</button></div></aside>
   <script src="/vendor/phaser.min.js" defer></script>
-  <script type="module" src="/diorama.js?v=60.8-rebirth-final&amp;ui=touch2"></script>
+  <script type="module" src="/diorama.js?v=60.8-rebirth-final&amp;ui=expedition1"></script>
 </body>
 </html>

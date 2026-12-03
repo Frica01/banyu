@@ -2103,13 +2103,14 @@ export function createGame(readState, options = {}) {
     }
 
     drawBattle(battle, now, t, dt, id) {
-      if(battle.adventure){const a=battle.adventure;const {x,y,radius}=a.gate;if(a.gateOpen){this.sprite('rc1-battle-exit','rc1-cave',x,y,95,{width:95,depth:y-4,alpha:.85});this.floor.fillStyle(0x75dec0,.2).fillEllipse(x,y*pitch,radius*2,radius*2*pitch);this.ring(x,y,radius,0x98f4d0,.85,3);this.ring(x,y,30+Math.sin(t*3)*7,0xc4ffdf,.9,2);this.label('gate',Object.keys(battle.actors).length===1?'走入光圈 · 下一房间':'集合 · '+a.ready.length+'/'+Object.keys(battle.actors).length,x,y*pitch-112,'#d3ffdd',18);}else if(a.kind!=='boss'){this.ring(x,y,35,0xc8ab7a,.55,2);this.label('gate','出口封锁',x,y*pitch-32,'#e2ceaa',16);}} 
+      if(battle.adventure&&battle.adventure.routeMode!=='endless'){const a=battle.adventure;const {x,y,radius}=a.gate;if(a.gateOpen){this.sprite('rc1-battle-exit','rc1-cave',x,y,95,{width:95,depth:y-4,alpha:.85});this.floor.fillStyle(0x75dec0,.2).fillEllipse(x,y*pitch,radius*2,radius*2*pitch);this.ring(x,y,radius,0x98f4d0,.85,3);this.ring(x,y,30+Math.sin(t*3)*7,0xc4ffdf,.9,2);this.label('gate',Object.keys(battle.actors).length===1?'走入光圈 · 下一房间':'集合 · '+a.ready.length+'/'+Object.keys(battle.actors).length,x,y*pitch-112,'#d3ffdd',18);}else if(a.index<(a.route?.length||4)-1){this.ring(x,y,35,0xc8ab7a,.55,2);this.label('gate','出口封锁',x,y*pitch-32,'#e2ceaa',16);}} 
+      const cache=battle.adventure?.cache;if(battle.adventure?.gateOpen&&cache&&!cache.taken){const {x,y,radius}=cache;this.floor.fillStyle(0xf5ce77,.15).fillEllipse(x,y*pitch,radius*2,radius*2*pitch);this.ring(x,y,radius,0xffdc8a,.8,2);this.sprite('treasure-cache','crystal',x,y,46,{width:46});this.label('treasure-cache','宝匣 · '+(battle.solo?'靠近收集':'双方集合'),x,y*pitch-53,'#ffe8a6',15);}
       for(const [i,p] of (battle.sigils?.pads||[]).entries()){const ready=!!battle.sigils.ready?.[i]?.length;this.floor.fillStyle(ready?0x7eefd0:0x58bcbf,.23).fillEllipse(p.x,p.y*pitch,p.radius*2,p.radius*2*pitch);this.ring(p.x,p.y,p.radius,ready?0xbaffd6:0x80d8e6,.95,3);this.label(`sigil-${i}`,ready?'符印已激活':'站入符印',p.x,p.y*pitch+26,'#bdf8e5',15);}
       for(const [i,o] of (battle.obstacles||[]).entries()){
         this.shadow(o.x,o.y,o.radius*2.2);this.ring(o.x,o.y,o.radius,0xbeb6a0,.6,2);
         this.sprite(`pillar-${i}`,'pillar',o.x,o.y,90,{width:72});
       }
-      if (battle.mode === 'defense') {
+      if (battle.mode === 'defense'||battle.adventure?.routeMode==='endless') {
         this.shadow(500, 520, 67);
         this.ring(500, 520, 38 + Math.sin(t*3)*3, 0x69e9df, .85, 3);
         this.sprite('crystal', 'crystal', 500, 520, 77);

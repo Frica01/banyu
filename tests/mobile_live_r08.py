@@ -269,6 +269,46 @@ def verify_navigation(browser,label,w,h,touch):
             raise
         finally:page.close()
 
+def verify_variant_modes(browser,label,w,h,touch):
+    # Real connected solo player, normal handbook selection and start/return.
+    # No synthetic snapshots, forced combat state or injected player locations.
+    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
+    try:
+        page.goto(URL,wait_until='domcontentloaded')
+        page.locator('#soloMode').click();page.locator('#name').fill('秘境验收');page.locator('#join').click()
+        page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed",timeout=60000)
+        if page.locator('#guideClose').is_visible():page.locator('#guideClose').click()
+        def handbook():
+            if not page.locator('#menuBody').is_visible():page.locator('#menu').click()
+        def choose(key,value):
+            source=page.locator('#'+key)
+            if touch:
+                trigger=page.locator('#'+key+'Choice');trigger.click()
+                page.locator('#expeditionChoiceOptions [data-value="'+value+'"]').click()
+            else:source.select_option(value)
+            assert source.input_value()==value,(label,key,value)
+        for mode,title,first in [('endless','无尽守护','无尽守护'),('trial','首领试炼','铁壁领主'),('treasure','秘境寻宝','')]:
+            handbook();choose('difficulty','casual');choose('expeditionRoute',mode)
+            assert page.locator('#routeSpecialTitle').inner_text()==title
+            start=page.locator('[data-mode="dungeon"]');start.scroll_into_view_if_needed()
+            page.screenshot(path=str(OUT/f'expedition-{mode}-menu-{label}.png'),scale='css')
+            start.click()
+            page.wait_for_function("document.querySelector('#battle').dataset.phase==='playing'&&!document.querySelector('#battle').hidden&&document.querySelector('#sceneLoading64').hidden&&banyuDiagnostics().renderRunning",timeout=90000)
+            page.wait_for_function("!document.querySelector('[data-act=attack]').disabled&&document.querySelector('#sceneLoading64').hidden",timeout=30000)
+            status=page.locator('#expeditionModeStatus');status.wait_for(state='visible')
+            if first:assert first in page.locator('#battleTitle').inner_text()
+            assert ('水晶' if mode=='endless' else '首领试炼' if mode=='trial' else '宝匣') in status.inner_text()
+            if touch:assert page.locator('#controls .skills [data-act]:visible').count()==4
+            assert page.locator('#lobby').is_hidden()
+            page.screenshot(path=str(OUT/f'expedition-{mode}-battle-{label}.png'),scale='css')
+            page.locator('[data-act="attack"]').click()
+            leave=page.locator('#battleHome' if touch else '#leave');assert leave.is_visible()
+            leave.click()
+            page.wait_for_function("banyuDiagnostics().zoomAllowed&&banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().connection.connected",timeout=30000)
+            assert page.locator('#lobby').is_hidden()
+            print('PASS actual expedition mode entry, four-key HUD and return:',mode,label,flush=True)
+    finally:page.close()
+
 def run(browser,label,w,h,touch):
     ua={'user_agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'} if label=='landscape-small' else {}
     page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce',**ua)
@@ -845,7 +885,7 @@ if __name__=='__main__':
                 try:
                     failures=[]
                     for label,w,h,touch in [('landscape-small',568,300,True),('portrait-small',320,568,True),('desktop',1280,720,False)]:
-                        for probe in (verify_navigation,run):
+                        for probe in (verify_navigation,run,verify_variant_modes):
                             try:probe(browser,label,w,h,touch)
                             except Exception as exc:
                                 import traceback;traceback.print_exc();failures.append((label,probe.__name__,str(exc)))
