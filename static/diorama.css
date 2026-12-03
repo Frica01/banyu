@@ -1176,3 +1176,9 @@ body.hybrid-layout.battle-mobile[data-scene="dungeon"]:not(.battle-finished) #co
 
 /* Screenshot regression: the automatic gate action occupied the whole battle ribbon. */
 body.hybrid-layout.battle-mobile[data-scene="dungeon"] #autoGate:not([hidden]){width:max-content;max-width:100%;min-width:112px;min-height:40px;margin:3px auto;padding:4px 12px;font-size:12px}
+
+/* IMMERSIVE: when the real visual viewport shrinks, keep the existing text editor reachable. */
+html.immersive-keyboard body.hybrid-layout #lobby{overflow:auto!important;align-items:start}
+html.immersive-keyboard body.hybrid-layout #lobby .entry{align-self:start;overflow:visible}
+html.immersive-keyboard body.hybrid-layout :is(.dialog-scroll-r11,#mapScrollR09,#lobby){overscroll-behavior:contain;scroll-padding:8px}
+html.immersive-keyboard body.hybrid-layout :is(input,textarea,[contenteditable=true]):focus{scroll-margin:10px;outline:2px solid #e3c995}

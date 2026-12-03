@@ -107,3 +107,22 @@ jobs:
           name: rebirth-final-journey
           path: screenshots/v64rebirth/
           if-no-files-found: warn
+
+  immersive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Real browser back history, fullscreen fallback and solo/duo session
+        run: python tests/immersive_live.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: immersive-live-screenshots
+          path: screenshots/v64rebirth/
+          if-no-files-found: warn

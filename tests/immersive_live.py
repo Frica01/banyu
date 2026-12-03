@@ -1,0 +1,152 @@
+"""Real HTTP/WS, native browser history traversal, touch viewports and capability fallback.
+UA/viewport/permission simulation is not a real WeChat WebView or native IME test.
+"""
+import os,sys,time,tempfile,subprocess,urllib.request
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'screenshots'/'v64rebirth';OUT.mkdir(parents=True,exist_ok=True)
+URL='http://127.0.0.1:8771'
+UA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'
+
+def context(browser,w,h,deny=False):
+    c=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=2,is_mobile=True,has_touch=True,user_agent=UA,reduced_motion='reduce')
+    if deny:
+        # Only capability rejection is injected; real app state/history/WS remain untouched.
+        c.add_init_script("Object.defineProperty(Document.prototype,'fullscreenEnabled',{configurable:true,get:()=>false});Object.defineProperty(Document.prototype,'webkitFullscreenEnabled',{configurable:true,get:()=>false});")
+    return c
+
+def snap(p,name):
+    p.screenshot(path=str(OUT/f'immersive-{name}.png'),scale='css')
+
+def ready(p):
+    p.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().connection.connected&&banyuDiagnostics().zoomAllowed",timeout=90000)
+    if p.locator('#guideClose').is_visible():p.locator('#guideClose').click()
+
+def back(p,expected):
+    before=p.evaluate('banyuImmersiveDiagnostics().backCount')
+    p.go_back(wait_until='commit',timeout=15000)
+    p.wait_for_function("n=>banyuImmersiveDiagnostics().backCount>n",arg=before,timeout=15000)
+    d=p.evaluate('banyuImmersiveDiagnostics()')
+    assert d['lastBack']==expected,(expected,d)
+    assert d['guard']=='guard',d
+
+def login(p,name,room=None):
+    p.locator('#duoMode' if room else '#soloMode').click()
+    p.locator('#name').fill(name)
+    if room:p.locator('#room').fill(room)
+    p.locator('#join').click()
+    ready(p)
+
+def battle(p):
+    if not p.locator('#menuBody').is_visible():p.locator('#menu').click()
+    p.locator('[data-mode="dungeon"]').click()
+
+def fighting(p):
+    p.wait_for_function("document.querySelector('#battle').dataset.phase==='playing'&&!document.querySelector('#battle').hidden&&document.querySelector('#sceneLoading64').hidden&&!document.querySelector('[data-act=attack]').disabled",timeout=90000)
+
+def confirm(p):
+    p.locator('#actionDialog').wait_for(state='visible')
+    p.locator('#actionConfirm').click()
+
+def solo(browser,label,w,h,deny):
+    c=context(browser,w,h,deny);p=c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+    try:
+        p.goto(URL+'/healthz');p.goto(URL,wait_until='domcontentloaded')
+        p.wait_for_function("typeof banyuImmersiveDiagnostics==='function'")
+        assert p.evaluate("document.documentElement.classList.contains('wechat-android')")
+        p.locator('#name').click();p.locator('#name').fill('沉浸验收')
+        p.wait_for_function("banyuImmersiveDiagnostics().editing&&banyuImmersiveDiagnostics().guard==='guard'")
+        # Shrinking the emulated viewport is an IME geometry proxy, not a native IME.
+        if h>w:
+            p.set_viewport_size({'width':w,'height':h-120})
+            p.wait_for_function("banyuImmersiveDiagnostics().keyboardRaised&&banyuImmersiveDiagnostics().rotated")
+            snap(p,label+'-keyboard-proxy')
+        back(p,'keyboard')
+        assert p.locator('#name').input_value()=='沉浸验收'
+        assert not p.evaluate('banyuImmersiveDiagnostics().editing')
+        p.set_viewport_size({'width':w,'height':h})
+        login(p,'沉浸验收')
+        p.wait_for_function("banyuImmersiveDiagnostics().fullscreenAttempt!=='pending'",timeout=15000)
+        d=p.evaluate('banyuImmersiveDiagnostics()')
+        if deny:assert d['mode']=='web-viewport' and not d['fullscreen'] and d['fullscreenAttempt']=='unsupported',d
+        assert d['fullscreen']==(d['mode']=='native-fullscreen'),d
+        snap(p,label+'-home')
+        p.locator('#worldMap').click()
+        back(p,'dialog');assert not p.locator('#mapDialog').is_visible()
+        p.locator('#moreToggle').click()
+        back(p,'menu');assert p.locator('#moreToggle').get_attribute('aria-expanded')=='false'
+        p.locator('#worldMap').click()
+        p.locator('#worldChart [aria-label="神秘森林"]').click();p.locator('#atlasAuto').click()
+        p.wait_for_function("banyuDiagnostics().player?.scene==='forest'&&banyuDiagnostics().zoomAllowed",timeout=90000)
+        back(p,'home-route')
+        p.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=90000)
+        battle(p);fighting(p)
+        back(p,'expedition');snap(p,label+'-battle-confirm')
+        back(p,'dialog');assert not p.locator('#actionDialog').is_visible()
+        fighting(p)
+        back(p,'expedition');confirm(p)
+        p.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=45000)
+        back(p,'lobby-confirm');snap(p,label+'-logout-confirm')
+        confirm(p)
+        p.locator('#lobby').wait_for(state='visible')
+        p.wait_for_function("!banyuDiagnostics().connection.connected&&!banyuDiagnostics().renderRunning")
+        # Return to the same solo identity before testing actual exit.
+        token=p.evaluate("localStorage.getItem('banyu-solo-room-v1')")
+        assert token
+        p.locator('#join').click();ready(p)
+        assert p.evaluate("localStorage.getItem('banyu-solo-room-v1')")==token
+        back(p,'lobby-confirm');confirm(p);p.locator('#lobby').wait_for(state='visible')
+        p.go_back(wait_until='commit',timeout=15000)
+        p.wait_for_url('**/healthz',timeout=15000)
+        assert not errors,errors
+        print('PASS native history keyboard, dialog, menu, forest route, solo combat, logout/rejoin and login exit',label,d,flush=True)
+    except Exception:
+        snap(p,label+'-failure');raise
+    finally:c.close()
+
+def duo(browser):
+    ca=context(browser,568,300,True);cb=context(browser,320,568,True)
+    a,b=ca.new_page(),cb.new_page();errors=[]
+    for p in (a,b):p.on('pageerror',lambda e:errors.append(str(e)));p.goto(URL,wait_until='domcontentloaded')
+    try:
+        login(a,'沉浸甲','IMMERSE31');login(b,'沉浸乙','IMMERSE31')
+        a.wait_for_function("banyuNameplates().length===2",timeout=30000)
+        battle(a)
+        b.locator('#inviteAccept').click()
+        a.locator('#inviteReady').click();b.locator('#inviteReady').click()
+        fighting(a);fighting(b)
+        back(a,'expedition');confirm(a)
+        b.locator('#inviteReject').wait_for(state='visible')
+        back(b,'invite')
+        for p in (a,b):p.locator('#inviteDialog').wait_for(state='hidden');fighting(p)
+        back(a,'expedition');confirm(a)
+        b.locator('#inviteAccept').wait_for(state='visible');snap(b,'duo-leave-invite')
+        b.locator('#inviteAccept').click()
+        for p in (a,b):p.wait_for_function("banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().zoomAllowed",timeout=45000)
+        back(a,'lobby-confirm');confirm(a);a.locator('#lobby').wait_for(state='visible')
+        assert b.evaluate("banyuDiagnostics().connection.connected&&banyuDiagnostics().player.scene==='home'")
+        a.locator('#join').click();ready(a)
+        a.wait_for_function("banyuNameplates().length===2",timeout=30000)
+        assert not errors,errors
+        print('PASS duo native back preserves invite reject/accept, partner connection and rejoin',flush=True)
+    except Exception:
+        snap(a,'duo-failure-a');snap(b,'duo-failure-b');raise
+    finally:ca.close();cb.close()
+
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory() as tmp:
+        proc=subprocess.Popen([sys.executable,'-m','uvicorn','main:app','--host','127.0.0.1','--port','8771','--log-level','warning'],cwd=ROOT,env={**os.environ,'GAME_DB':str(Path(tmp)/'world.db'),'GAME_ALLOWED_ORIGINS':''})
+        try:
+            for _ in range(100):
+                try:urllib.request.urlopen(URL+'/healthz',timeout=.3).close();break
+                except Exception:time.sleep(.1)
+            else:raise RuntimeError('server unavailable')
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch(args=['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swshader'])
+                try:
+                    solo(browser,'landscape',568,300,False)
+                    solo(browser,'virtual',320,568,True)
+                    duo(browser)
+                finally:browser.close()
+        finally:proc.terminate();proc.wait(timeout=10)
