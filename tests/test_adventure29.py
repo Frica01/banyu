@@ -73,3 +73,66 @@ class Adventure(unittest.TestCase):
             for i in range(4):
                 adventure.enter(self.g,i,100)
                 for e in [*self.g['actors'].values(),*self.g['enemies']]:self.assertTrue(combat.clear_point(self.g,e['x'],e['y'],combat.body_radius(e)),(layout,i,e))
+
+    def test_trial_three_bosses_require_full_route(self):
+        self.r['combat']=None;self.assertTrue(combat.start(self.r,'dungeon',100,difficulty='casual',route='trial'))
+        self.g=self.r['combat'];self.a=self.g['adventure'];self.assertEqual(len(self.a['route']),5)
+        for i in range(5):
+            self.assertEqual(self.a['index'],i)
+            if i%2==0:
+                self.assertTrue(any(e['boss'] for e in self.g['enemies']))
+                self.clear(101+i*3)
+            if i<4:
+                self.assertEqual(self.g['phase'],'playing');self.assertEqual(self.r['world']['coins'],100);self.gate(102+i*3)
+        self.assertEqual(self.g['phase'],'won');self.assertEqual(self.r['world']['coins'],145);self.assertEqual(self.r['world']['materials'],7)
+        combat.step(self.r,120);self.assertEqual(self.r['world']['coins'],145)
+    def test_treasure_cache_requires_both_and_final_clear(self):
+        self.r['combat']=None
+        self.assertTrue(combat.start(self.r,'dungeon',100,difficulty='casual',route='treasure'))
+        self.g=self.r['combat'];self.a=self.g['adventure']
+        for i in range(3):
+            cache=self.a['cache'];actors=list(self.g['actors'].values());self.assertEqual(self.a['cachesFound'],i)
+            actors[0].update(x=cache['x'],y=cache['y'])
+            self.assertFalse(adventure.collect_cache(self.g))
+            self.clear(101+3*i)
+            actors[1].update(x=cache['x'],y=cache['y'])
+            self.assertTrue(adventure.collect_cache(self.g));self.assertFalse(adventure.collect_cache(self.g))
+            self.assertEqual(self.r['world']['coins'],100);self.gate(102+3*i)
+        self.clear(111);self.assertEqual(self.g['phase'],'won');self.assertEqual(self.r['world']['coins'],150);self.assertEqual(self.r['world']['materials'],8)
+        self.assertEqual(self.a['cachesFound'],3)
+    def test_endless_progress_reward_cap_and_return_consent(self):
+        self.r['combat']=None
+        self.assertTrue(combat.start(self.r,'dungeon',100,difficulty='casual',route='endless'))
+        g=self.r['combat'];a=g['adventure'];self.assertEqual(g['wave'],1);self.assertFalse(a['gateOpen'])
+        self.assertFalse(adventure.confirm(g,0,0,100));self.assertFalse(combat.input_action(self.r,self.p[0],{'type':'combat_build'},100))
+        for wave in range(1,11):
+            self.assertEqual(g['wave'],wave);self.assertLessEqual(len(g['enemies']),7)
+            g['enemies']=[];combat.step(self.r,100+wave*4);self.assertEqual(a['cleared'],wave)
+            self.assertEqual(g['phase'],'playing');self.assertEqual(self.r['world']['coins'],100)
+            combat.step(self.r,103.1+wave*4)
+        main.invite_action(self.r,self.p[0],{'type':'combat_leave'},150);inv=self.r['invite']['id']
+        main.invite_action(self.r,self.p[1],{'type':'invite_reject','id':inv},151);self.assertIsNotNone(self.r['combat'])
+        main.invite_action(self.r,self.p[0],{'type':'combat_leave'},152);inv=self.r['invite']['id']
+        main.invite_action(self.r,self.p[1],{'type':'invite_accept','id':inv},153)
+        self.assertIsNone(self.r['combat']);self.assertEqual(self.r['world']['coins'],133);self.assertEqual(self.r['world']['materials'],3)
+        self.assertEqual(self.r['world']['expeditionRecords']['endless']['casualDuo'],10)
+        self.assertEqual(self.r['world']['lastCombat']['result'],'retreated')
+    def test_endless_failed_wave_not_counted_and_payout_once(self):
+        self.r['combat']=None;combat.start(self.r,'dungeon',100,difficulty='casual',route='endless')
+        g=self.r['combat'];g['base']=0;g['enemies']=[];self.assertTrue(combat.step(self.r,101))
+        self.assertEqual(g['adventure']['cleared'],0);self.assertEqual(g['phase'],'lost')
+        self.assertFalse(adventure.settle_endless(self.r,102,'lost'));self.assertEqual(self.r['world']['coins'],100)
+    def test_variant_route_validation_and_invite_freeze(self):
+        self.r['combat']=None
+        for route in ([],{},'unknown'):
+            self.assertEqual(main.invite_action(self.r,self.p[0],dict(type='combat_start',mode='dungeon',difficulty='normal',route=route),100),'未知远征路线')
+        main.invite_action(self.r,self.p[0],dict(type='combat_start',mode='dungeon',difficulty='casual',route='trial'),101)
+        inv=self.r['invite'];main.invite_action(self.r,self.p[1],dict(type='combat_start',mode='dungeon',difficulty='casual',route='treasure'),102)
+        self.assertEqual(inv['route'],'trial')
+        main.invite_action(self.r,self.p[1],dict(type='invite_accept',id=inv['id']),103)
+        for p in self.p:main.invite_action(self.r,p,dict(type='invite_ready',id=inv['id']),104)
+        old=main.notify
+        try:
+            main.notify=lambda r,text:None;main.advance_invite(self.r,108)
+        finally:main.notify=old
+        self.assertEqual(self.r['combat']['adventure']['routeMode'],'trial')

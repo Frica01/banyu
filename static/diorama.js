@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=touch2';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=expedition1';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -415,7 +415,7 @@ function renderBattleStatus(fight, actor, time) {
     return;
   }
   const seconds = Math.max(0, Math.ceil((fight.returnAt ?? time) - time));
-  const result = fight.phase === 'won' ? `胜利 · ${fight.reward?.coins??35} 金币、${fight.reward?.materials??5} 材料` : '挑战失败';
+  const result = fight.adventure?.routeMode==='endless'?`守护结束 · ${fight.adventure.cleared} 波 · ${fight.reward?.coins||0} 金币、${fight.reward?.materials||0} 材料`:fight.phase === 'won' ? `胜利 · ${fight.reward?.coins??35} 金币、${fight.reward?.materials??5} 材料` : '挑战失败';
   $('#battleStatus').textContent = `${result} · ${seconds} 秒后自动回家`;
 }
 
@@ -426,8 +426,9 @@ function drawRadar(fight, ownId){
  ctx.clearRect(0,0,w,h);ctx.fillStyle='#14292c';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#83998b44';ctx.strokeRect(sx(65),sy(85),sx(870),sy(470));
  function dot(x,y,r,color){ctx.beginPath();ctx.arc(sx(x),sy(y),r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
  for(const o of fight.obstacles||[])dot(o.x,o.y,o.radius*w/1000,'#879492');
- if(fight.mode==='defense'){dot(500,520,5,'#82dbdd');for(const tower of fight.towers||[])dot(tower.x,tower.y,4,'#dec68b');}
+ if(fight.mode==='defense'||fight.adventure?.routeMode==='endless'){dot(500,520,5,'#82dbdd');for(const tower of fight.towers||[])dot(tower.x,tower.y,4,'#dec68b');}
  if(fight.adventure?.gateOpen)dot(fight.adventure.gate.x,fight.adventure.gate.y,5,'#91f1c3');
+ const cache=fight.adventure?.cache;if(fight.adventure?.gateOpen&&cache&&!cache.taken)dot(cache.x,cache.y,5,'#f5c76e');
  for(const p of fight.sigils?.pads||[])dot(p.x,p.y,5,'#92e7db');
  for(const e of fight.enemies||[])if(e.hp>0)dot(e.x,e.y,e.boss?6:3,'#f18c76');
  for(const a of Object.values(fight.actors||{}))dot(a.x,a.y,5,a.hp<=0?'#888b88':a.id===ownId?'#ffe1a2':'#9de6d5');
@@ -516,7 +517,7 @@ function renderStatus() {
   for (const button of modeButtons) button.disabled = !explorers || players.some(p=>(p.scene||'home')!=='home') || !!combat || !!state.activity || !!state.race || !!state.invite;
   $('#soloRoleRow').hidden=!solo;
   $('#expeditionHint').textContent = solo?'个人远征 · 难度已适配，可随时结束':two ? (state.activity || state.race ? '先结束当前挑战' : '') : '等待另一位旅人上线';
-  $('#expeditionHint').hidden = !$('#expeditionHint').textContent;
+  $('#expeditionHint').hidden = !$('#expeditionHint').textContent;renderExpeditionRecord();
   for (const button of all('[data-home]')) button.disabled = !two || !!combat || partner?.scene!==me()?.scene || ((atSea||onIsland)||button.dataset.home==='ride'&&current!=='home');
   const riding=bond?.mode==='ride',bikeArea=['home','town','forest','mountain'].includes(current);
   $('#bikeOpen').hidden=!bikeArea||!!combat;$('#bikeTitle').textContent=solo?'自在骑行':'与你骑行';
@@ -582,9 +583,10 @@ function renderStatus() {
     $('#battle').dataset.expanded=String(battleExpanded);
     $('#battle').dataset.role = actor?.role || '';
     $('.skills').dataset.role = actor?.role || '';
-    const adv=combat.adventure;
-    const route=$('#roomRoute');route.hidden=!adv;const routeKey=adv?JSON.stringify([adv.index,adv.route]):'';if(route.dataset.key!==routeKey){route.dataset.key=routeKey;route.replaceChildren();if(adv)for(const [i,name] of (adv.route||['入口','回廊','营地','圣殿']).entries()){const step=document.createElement('span');step.textContent=name;step.className=i===adv.index?'active':i<adv.index?'done':'';if(i===adv.index)step.setAttribute('aria-current','step');route.append(step);}}
-    $('#battleTitle').textContent = adv?`${adv.name} · ${adv.index+1}/4 · ${({casual:'休闲',normal:'普通',hard:'困难'}[adv.difficulty]||'普通')}`:`${defense ? '守卫水晶' : '地下遗迹'} · ${combat.wave}/3 波`;
+    const adv=combat.adventure,routeMode=adv?.routeMode||'standard',endless=routeMode==='endless';
+    const route=$('#roomRoute');route.hidden=!adv||endless;const routeKey=adv?JSON.stringify([adv.index,adv.route]):'';if(route.dataset.key!==routeKey){route.dataset.key=routeKey;route.replaceChildren();if(adv&&!endless)for(const [i,name] of (adv.route||['入口','回廊','营地','圣殿']).entries()){const step=document.createElement('span');step.textContent=name;step.className=i===adv.index?'active':i<adv.index?'done':'';if(i===adv.index)step.setAttribute('aria-current','step');route.append(step);}}
+    $('#battleTitle').textContent = endless?`无尽守护 · 第${combat.wave}波`:adv?`${adv.name} · ${adv.index+1}/${adv.route?.length||4} · ${({casual:'休闲',normal:'普通',hard:'困难'}[adv.difficulty]||'普通')}`:`${defense ? '守卫水晶' : '地下遗迹'} · ${combat.wave}/3 波`;
+    const modeStatus=$('#expeditionModeStatus');modeStatus.hidden=!['endless','trial','treasure'].includes(routeMode);modeStatus.textContent=endless?`水晶 ${combat.base}% · 已守 ${adv.cleared} 波${adv.betweenWaves?' · 下一波即将到来':''}`:routeMode==='treasure'?`宝匣 ${adv.cachesFound||0}/${(adv.route?.length||4)-1}${adv.gateOpen&&adv.cache&&!adv.cache.taken?' · '+(solo?'靠近宝匣':'共同靠近宝匣'):''}`:routeMode==='trial'?`首领试炼 · ${Math.min(3,Math.floor(adv.index/2)+1)}/3` : '';
     const gate=$('#roomGate');gate.hidden=true;gate.disabled=true; // Passage is now authoritative on arrival, not a second tap.
     const loot=combat.reward?.loot?.[String(id)];$('#adventureLoot').hidden=!loot;const lootBox=$('#adventureLoot');const lootKey=loot?.id||'';if(lootBox.dataset.key!==lootKey){lootBox.dataset.key=lootKey;lootBox.replaceChildren();if(loot){lootBox.className='reward-loot '+loot.rarity;const icon=document.createElement('img');icon.src=`/art/v25/item-${loot.slot}.webp`;icon.alt='';const label=document.createElement('span');label.textContent=`个人掉落：${itemText(loot)}${loot.overflow?' · 背包已满，转为3材料':''}`;lootBox.append(icon,label);}}
     $('#battleRole').textContent = role?.name || '';
@@ -596,9 +598,9 @@ function renderStatus() {
       const bar=box.querySelector('progress');bar.max=member.max;bar.value=member.hp;
       const buffs=box.querySelector('small');buffs.textContent=Object.entries(member.buffs||{}).filter(([,until])=>until>t).map(([key,until])=>`${buffNames[key]||key} ${Math.ceil(until-t)}s`).join(' · ');
     }
-    const boss=combat.enemies.find(e=>e.boss&&e.hp>0);$('#bossBar').hidden=!boss;$('#bossBar').textContent=boss?`遗迹领主 · ${['','苏醒','守卫','狂暴'][boss.stage||1]} · ${boss.hp}/${boss.max}${combat.sigils?.boss===boss.id?' · 符印护盾':combat.enemies.some(e=>e.summonedBy===boss.id&&e.hp>0)?' · 护卫减伤':''}`:'';
+    const boss=combat.enemies.find(e=>e.boss&&e.hp>0);$('#bossBar').hidden=!boss;$('#bossBar').textContent=boss?`${routeMode==='trial'?adv.name:routeMode==='treasure'?'宝库守卫':'遗迹领主'} · ${['','苏醒','守卫','狂暴'][boss.stage||1]} · ${boss.hp}/${boss.max}${combat.sigils?.boss===boss.id?' · 符印护盾':combat.enemies.some(e=>e.summonedBy===boss.id&&e.hp>0)?' · 护卫减伤':''}`:'';
     const bossHealth=$('#bossHealth');bossHealth.hidden=!boss;if(boss){bossHealth.max=boss.max;bossHealth.value=boss.hp;}
-    $('#battleStats').textContent = defense ? `水晶 ${combat.base} · 物资 ${combat.supply}` : adv?.gateOpen?(solo?'出口已开放 · 走入光圈自动前往下一房间':`出口已开放 · 两人集合 ${adv.ready.length}/2 后自动前往`):adv?(adv.kind==='boss'?'击败领主与护卫':'清除敌人，解锁下一房间'):'石柱可阻挡移动及弹道';
+    $('#battleStats').textContent = endless?'保护水晶 · 每3波达成奖励里程碑，可回家结算':defense ? `水晶 ${combat.base} · 物资 ${combat.supply}` : adv?.gateOpen?(solo?'出口已开放 · 走入光圈自动前往下一房间':`出口已开放 · 两人集合 ${adv.ready.length}/2 后自动前往`):adv?(adv.kind==='boss'?'击败领主与护卫':'清除敌人，解锁下一房间'):'石柱可阻挡移动及弹道';
     $('#battleStats').classList.toggle('gate-open',!!adv?.gateOpen);
     const link=$('#linkStatus');link.hidden=!adv;const ward=combat.sigils;link.textContent=solo?(ward?'站入青色符印即可破阵':`成功破阵 ${combat.wardsBroken||0} 次`):ward?`双人破阵 · 分别站入青色符印 ${ward.ready?.filter(v=>v.length).length||0}/2 · ${Math.max(0,Math.ceil(ward.until-t))}秒 · ${wardHint(ward,actor,t)}`:combat.phase==='playing'?`连携 ${combat.combos||0}次 · 3秒内交替命中同一敌人`:`连携 ${combat.combos||0}次 · 成功破阵 ${combat.wardsBroken||0}次`;link.classList.toggle('ward-active',!!ward);
     const score=$('#combatScore');score.hidden=combat.phase==='playing'||!combat.stats;score.textContent=Object.entries(combat.stats||{}).map(([slot,s])=>`${players.find(p=>String(p.id)===slot)?.name||'旅人'+slot}：${statText(s)}`).join('\n');
@@ -624,7 +626,7 @@ function renderStatus() {
   if ($('#modal').open) {
     const level = world.gear?.[String(id)] || 0;
     const coins = 15 * (level + 1), materials = 2 * (level + 1);
-    $('#lastCombat').textContent=world.lastCombat?`上次远征 · ${world.lastCombat.result==='won'?'胜利':'失败'} · ${world.lastCombat.seconds}秒${world.lastCombat.combos!=null?' · 连携 '+world.lastCombat.combos+'次 · 破阵 '+world.lastCombat.wardsBroken+'次':''}\n${Object.entries(world.lastCombat.stats).map(([slot,s])=>`${players.find(p=>String(p.id)===slot)?.name||'旅人'+slot}：${statText(s)}`).join('\n')}`:'暂无远征战报';
+    $('#lastCombat').textContent=world.lastCombat?`上次远征 · ${world.lastCombat.routeMode==='endless'?`无尽守护 ${world.lastCombat.waves||0} 波`:world.lastCombat.result==='won'?'胜利':'失败'} · ${world.lastCombat.seconds}秒${world.lastCombat.combos!=null?' · 连携 '+world.lastCombat.combos+'次 · 破阵 '+world.lastCombat.wardsBroken+'次':''}\n${Object.entries(world.lastCombat.stats).map(([slot,s])=>`${players.find(p=>String(p.id)===slot)?.name||'旅人'+slot}：${statText(s)}`).join('\n')}`:'暂无远征战报';
     $('#inventory').textContent = `金币 ${world.coins} · 材料 ${world.materials || 0}\n收藏 ${world.discoveries?.join('、') || '暂无'}`;
     $('#gear').textContent = level >= 5 ? '装备 +5 · 已满级' : `装备 +${level}/5 · 强化需 ${coins} 金币、${materials} 材料`;
     $('#upgradeGear').disabled = !connected || !!combat || level >= 5 || world.coins < coins || world.materials < materials;
@@ -1255,13 +1257,15 @@ document.addEventListener('invalid',e=>{
 },true);
 document.addEventListener('change',e=>{if(expeditionTriggers.has(e.target))syncExpeditionChoices();});
 syncExpeditionChoices();
-function renderRoutePreview(){const classic=$('#difficulty').value==='classic',random=$('#expeditionRoute').value==='random';$('#expeditionRoute').disabled=classic;$('#routeClassic').hidden=!classic;$('#routeRooms').hidden=classic;$('#routeVariant').hidden=classic||!random;syncExpeditionChoices();}
+const expeditionModes={standard:['地下遗迹','四室探索 · 装备掉落'],random:['随机远征','随机四室 · 装备掉落'],endless:['无尽守护','保护水晶 · 无尽怪潮 · 每3波结算奖励，上限9波奖励，单局最多12分钟，可随时回家结算。'],trial:['首领试炼','铁壁、风暴、星陨三位领主 · 两处休整营地 · 终局结算装备。'],treasure:['秘境寻宝','随机四室 · 清场后共同靠近宝匣收集 · 击败最终守卫后结算额外奖励。']};
+function renderRoutePreview(){const classic=$('#difficulty').value==='classic',mode=$('#expeditionRoute').value,random=mode==='random',special=!classic&&['endless','trial','treasure'].includes(mode);$('#expeditionRoute').disabled=classic;$('#routeClassic').hidden=!classic;$('#routeRooms').hidden=classic||special;$('#routeVariant').hidden=classic||!random;$('#routeSpecial').hidden=!special;$('#routeSpecialTitle').textContent=expeditionModes[mode]?.[0]||'';$('#routeSpecialText').textContent=expeditionModes[mode]?.[1]||'';$('#expeditionStartName').textContent=classic?'经典地下遗迹':expeditionModes[mode]?.[0]||'地下遗迹';$('#expeditionStartHint').textContent=classic?'三波挑战':special?'开始挑战':expeditionModes[mode]?.[1]||'';renderExpeditionRecord();syncExpeditionChoices();}
+function renderExpeditionRecord(){const mode=$('#expeditionRoute').value,key=$('#difficulty').value+(soloPlay()?'Solo':'Duo');$('#routeSpecialRecord').textContent=mode==='endless'?'历史最高：'+(state?.world?.expeditionRecords?.endless?.[key]||0)+' 波':'';}
 $('#difficulty').addEventListener('change',renderRoutePreview);$('#expeditionRoute').addEventListener('change',renderRoutePreview);renderRoutePreview();
 for (const button of modeButtons) button.onclick = () => {if(hybridControls()){$('#expeditions').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}const difficulty=$('#difficulty').value;send({type:'combat_start', mode:button.dataset.mode,...(soloPlay()?{role:$('#soloRole').value}:{}),...(button.dataset.mode==='dungeon'&&difficulty!=='classic'?{difficulty,route:$('#expeditionRoute').value}:{})});};
 $('#roomGate').onclick=()=>{if(state?.combat?.adventure)send({type:'combat_gate',room:state.combat.adventure.index});};
 function autoGateAvailable(){
  const f=state?.combat,a=f?.adventure,own=f?.actors?.[String(id)];
- return !!(connected&&hybridControls()&&f?.phase==='playing'&&!f.pausedAt&&a?.gateOpen&&a.gate&&a.index<3&&own?.hp>0&&!(f.enemies||[]).some(e=>e.hp>0));
+ return !!(connected&&hybridControls()&&f?.phase==='playing'&&!f.pausedAt&&a?.gateOpen&&a.gate&&a.index<(a.route?.length||4)-1&&own?.hp>0&&!(f.enemies||[]).some(e=>e.hp>0));
 }
 function syncAutoGate(){
  const b=$('#autoGate'),available=autoGateAvailable(),active=!!tapGoal?.autoGate;
@@ -1290,8 +1294,8 @@ function renderInvite(){
   $('#inviteTitle').textContent=countdown?`远征即将开始 · ${seconds}`:ready?'远征准备':inviteNames[inv.kind]||'双人邀请';
   $('#inviteText').textContent=pending?(own?`等待伙伴确认 · ${seconds} 秒`:`${inv.name} 邀请你${inviteNames[inv.kind]} · ${seconds} 秒`):ready?`选择职业，双方准备后开始 · ${seconds} 秒`:'双方已准备，准备出发！';
   if(inv.destination)$('#inviteText').textContent+=' · 目的地 '+placeName(inv.destination);
-  if(inv.route==='random')$('#inviteText').textContent+=' · 随机路线';
-  if(inv.difficulty)$('#inviteText').textContent+=` · 四室探索 / ${({casual:'休闲',normal:'普通',hard:'困难'}[inv.difficulty]||'普通')}`;
+  if(inv.route&&inv.route!=='standard')$('#inviteText').textContent+=' · '+(expeditionModes[inv.route]?.[0]||'远征');
+  if(inv.difficulty)$('#inviteText').textContent+=` · ${inv.route==='trial'?'三首领':inv.route==='endless'?'持续怪潮':'四室探索'} / ${({casual:'休闲',normal:'普通',hard:'困难'}[inv.difficulty]||'普通')}`;
   $('#inviteProgress i').style.width=`${Math.max(0,Math.min(100,seconds/(pending?15:ready?60:3)*100))}%`;
   $('#roleSelect').hidden=!ready; if(document.activeElement!==$('#roleChoice'))$('#roleChoice').value=inv.roles[String(id)];
   $('#readyStatus').hidden=!ready;$('#readyStatus').textContent=Object.entries(inv.ready).map(([slot,ok])=>`${Number(slot)===id?'你':'伙伴'} · ${roles[inv.roles[slot]]?.name} · ${ok?'已准备':'未准备'}`).join('　');

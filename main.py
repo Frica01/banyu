@@ -213,7 +213,7 @@ def invite_action(r,p,m,t):
         difficulty=m.get('difficulty')
         if difficulty is not None and (not isinstance(difficulty,str) or difficulty not in adventure.DIFFICULTIES or mode!='dungeon'):return '未知难度'
         route=m.get('route')
-        if route is not None and (route not in ('standard','random') or not difficulty or mode!='dungeon'):return '未知远征路线'
+        if route is not None and (not isinstance(route,str) or route not in adventure.ROUTE_MODES or not difficulty or mode!='dungeon'):return '未知远征路线'
         if life.solo(r):
             role=m.get('role','vanguard')
             if not isinstance(role,str) or role not in combat.ROLES:return '未知职业'
@@ -224,7 +224,8 @@ def invite_action(r,p,m,t):
             r['invite']['difficulty']=difficulty;r['invite']['route']=route or 'standard'
         return msg
     if k=='combat_leave':
-        if life.solo(r) and r.get('combat'):r['combat']=None;return '已返回个人小岛'
+        if life.solo(r) and r.get('combat'):
+            adventure.settle_endless(r,t,'retreated');r['combat']=None;return '已返回个人小岛'
         if r.get('combat') and r['combat']['phase']!='playing':r['combat']=None;return '已返回家园'
         return new_invite(r,p,'leave',t)
     if k=='interaction':
@@ -250,7 +251,7 @@ def invite_action(r,p,m,t):
         if inv['kind'] in ('dungeon','defense'):
             if r.get('combat') or r.get('activity') or r.get('race'):r['invite']=None;return '已有挑战，邀请失效'
             inv['phase']='ready';inv['until']=t+60;return '请选择职业并准备'
-        if inv['kind']=='leave':r['combat']=None
+        if inv['kind']=='leave':adventure.settle_endless(r,t,'retreated');r['combat']=None
         elif inv['kind'].startswith('party_'):
             if not party.start(r,inv['kind'][6:],t):r['invite']=None;return '请两人重新到广场集合'
         elif inv['kind']=='sail':

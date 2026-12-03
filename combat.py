@@ -93,6 +93,7 @@ def buff(a,name,t,duration): a['buffs'][name]=t+duration
 def active(a,name,t): return a.get('buffs',{}).get(name,0)>t
 
 def start(r,mode,t,roles=None,difficulty=None,route=None):
+    if route is not None and (not isinstance(route,str) or route not in adventure.ROUTE_MODES or mode!='dungeon' or not isinstance(difficulty,str) or difficulty not in adventure.DIFFICULTIES):return False
     if mode not in ('dungeon','defense') or any(p.get('scene','home')!='home' for p in r['players'].values()) or len(r['players'])!=life.required_players(r) or r.get('combat') or r.get('activity') or r.get('race'): return False
     solo=life.solo(r)
     actors={}
@@ -112,7 +113,7 @@ def start(r,mode,t,roles=None,difficulty=None,route=None):
     r['combat']['solo']=solo
     if solo:r['combat']['end']+=60;r['combat']['supply']=8
     if mode=='dungeon' and isinstance(difficulty,str) and difficulty in adventure.DIFFICULTIES:
-        g=r['combat'];variant=random.randrange(len(adventure.ROUTES)) if route=='random' else 0;g['adventure']={'difficulty':difficulty,'layout':random.randrange(3),'variant':variant,'route':[name for name,_ in adventure.ROUTES[variant]]};g['end']=t+(540 if difficulty=='casual' else 420);g['combos']=0;adventure.enter(g,0,t)
+        adventure.begin(r['combat'],difficulty,route,t)
     return True
 
 def hit(g,e,damage,t,source=None):
@@ -378,8 +379,11 @@ def step(r,t):
         if t>=g['returnAt']:r['combat']=None
         return False
     if g.get('pausedAt'):
-        if t-g['pausedAt']>=30:g['phase']='lost';g['returnAt']=t+RETURN_DELAY
+        if t-g['pausedAt']>=30:
+            g['phase']='lost';g['returnAt']=t+RETURN_DELAY
+            if adventure.settle_endless(r,t,'lost'):return True
         return False
+    endless=(g.get('adventure') or {}).get('routeMode')=='endless'
     dt=min(.12,max(0,t-g['last']));g['last']=t;g['fx']=[f for f in g['fx'] if f['until']>t];g['enemies']=[e for e in g['enemies'] if e['hp']>0]
     if g.get('sigils') and not any(e['id']==g['sigils']['boss'] for e in g['enemies']):g.pop('sigils',None)
     if not g.get('adventure') and not g['enemies'] and t>=g['next'] and g['wave']<3:
@@ -408,7 +412,7 @@ def step(r,t):
         if g.get('sigils',{}).get('boss')==e['id']:continue
         stage=boss_stage(g,e,t) if e['boss'] else 0
         target_a=min(alive,key=lambda a:distance(a,e)-(180 if active(a,'taunt',t) else 0)) if alive else base
-        if g['mode']=='defense' and distance(e,target_a)>105:target_a=base
+        if (g['mode']=='defense' or endless) and distance(e,target_a)>105:target_a=base
         cast=e.get('cast')
         if cast:
             if t>=cast['until']:
@@ -417,9 +421,11 @@ def step(r,t):
         d=distance(e,target_a);speed=(45 if e['boss'] else {'runner':104,'guard':43,'caster':64}.get(e['breed'],66))*(.55 if e.get('slowUntil',0)>t else 1)
         if e['boss'] and target_a is not base and d<(460 if stage>=2 else 210) and t>=e['next']:
             e['cycle']=e.get('cycle',0)+1
-            if stage>=2 and e['cycle']%2:
+            if (stage>=2 and e['cycle']%2) or (e.get('trialStyle')=='storm' and e['cycle']%2):
                 dx,dy=direction(e,target_a);e['cast']={'kind':'volley','x':e['x'],'y':e['y'],'dx':dx,'dy':dy,'radius':0,'until':t+.85,'duration':.85}
-            else:e['cast']={'kind':'circle','x':target_a['x'],'y':target_a['y'],'radius':100 if stage==1 else 135,'until':t+1.1,'duration':1.1}
+            else:
+                radius=(120 if e.get('trialStyle')=='iron' else 100) if stage==1 else (145 if e.get('trialStyle')=='star' else 135)
+                e['cast']={'kind':'circle','x':target_a['x'],'y':target_a['y'],'radius':radius,'until':t+1.1,'duration':1.1}
             continue
         if g.get('adventure') and e['breed']=='runner' and target_a is not base and 95<d<175 and t>=e['next'] and wall_hit(g,e,target_a['x'],target_a['y'],body_radius(e)) is None:
             e['cast']={'kind':'charge','x':target_a['x'],'y':target_a['y'],'radius':48,'until':t+.85,'duration':.85};continue
@@ -431,14 +437,20 @@ def step(r,t):
             if target_a is base:g['base']=max(0,g['base']-6);e['next']=t+1.1
             else:e['cast']={'x':target_a['x'],'y':target_a['y'],'radius':42,'until':t+.45,'duration':.45}
     step_towers(g,t)
-    success=adventure.update(g) if g.get('adventure') else g['wave']==3 and not any(e['hp']>0 for e in g['enemies']);failed=not any(a['hp']>0 for a in g['actors'].values()) or g['base']<=0 or t>=g['end']
+    failed=not any(a['hp']>0 for a in g['actors'].values()) or g['base']<=0 or t>=g['end']
+    if endless:
+        if not failed:adventure.update_endless(g,t);return False
+        g['phase']='lost';g['returnAt']=t+18;g['shots']=[];g.pop('sigils',None)
+        return adventure.settle_endless(r,t,'lost')
+    success=adventure.update(g) if g.get('adventure') else g['wave']==3 and not any(e['hp']>0 for e in g['enemies'])
     if not success and not failed and g.get('adventure'):
         adventure.advance_at_gate(g,t)
     if success or failed:
         g.pop('sigils',None)
         g['phase']='won' if success and not failed else 'lost';g['returnAt']=t+(18 if g.get('adventure') else RETURN_DELAY);g['shots']=[]
         w=r['world'];w['lastCombat']={'mode':g['mode'],'result':g['phase'],'stats':g['stats'],'seconds':round(t-g['started'],1)}
-        if g.get('adventure'):w['lastCombat'].update(combos=g.get('combos',0),wardsBroken=g.get('wardsBroken',0),wardsMissed=g.get('wardsMissed',0))
+        if g.get('adventure'):
+            a=g['adventure'];w['lastCombat'].update(combos=g.get('combos',0),wardsBroken=g.get('wardsBroken',0),wardsMissed=g.get('wardsMissed',0),routeMode=a.get('routeMode','standard'),cachesFound=a.get('cachesFound',0))
         if g['phase']=='won':
             if g.get('adventure'):
                 w['lastCombat']['reward']=adventure.reward(w,g)

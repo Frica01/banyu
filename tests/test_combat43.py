@@ -27,13 +27,13 @@ class TeamCombat(unittest.TestCase):
         # No direct damage, teleports, forced room advancement or HP edits.
         import math
         from unittest.mock import patch
-        for role in ('vanguard','ranger','arcanist'):
-            with self.subTest(role=role):
+        for role,mode in [('vanguard','standard'),('ranger','standard'),('arcanist','standard'),('ranger','trial'),('ranger','treasure'),('ranger','endless')]:
+            with self.subTest(role=role,mode=mode):
                 r={'players':{0:{'id':0},1:{'id':1}},'world':migrate({'coins':0})}
                 with patch('combat.random.randrange',return_value=0):
-                    self.assertTrue(combat.start(r,'dungeon',100,{'0':role,'1':'support'},'casual'))
+                    self.assertTrue(combat.start(r,'dungeon',100,{'0':role,'1':'support'},'casual',mode))
                 g=r['combat'];rooms=set()
-                for tick in range(1,5400):
+                for tick in range(1,7200):
                     t=100+tick*.1
                     rooms.add(g['adventure']['index'])
                     for a in g['actors'].values():
@@ -50,7 +50,7 @@ class TeamCombat(unittest.TestCase):
                             target=ward['pads'][a['id']]
                             move_to=target if combat.distance(a,target)>target['radius']-10 else None
                         elif g['adventure']['gateOpen']:
-                            target=g['adventure']['gate']
+                            cache=g['adventure'].get('cache');target=cache if cache and not cache['taken'] else g['adventure']['gate']
                             move_to=target if combat.distance(a,target)>target['radius']-10 else None
                         else:
                             move_to=None
@@ -84,10 +84,16 @@ class TeamCombat(unittest.TestCase):
                                 act('skill',**extra);act('ultimate',**extra)
                         else:act('aim',hold=False)
                     combat.step(r,t)
+                    if mode=='endless' and g['adventure']['cleared']>=3:break
                     if g['phase']!='playing':break
-                print('FOUR_KEY_EXPEDITION',role,'support',g['phase'],sorted(rooms),'seconds',round(t-100,1),'stats',g['stats'],flush=True)
-                self.assertEqual(g['phase'],'won',(role,g['stats'],sorted(rooms)))
-                self.assertEqual(rooms,{0,1,2,3})
+                print('FOUR_KEY_EXPEDITION',role,'support',mode,g['phase'],sorted(rooms),'seconds',round(t-100,1),'stats',g['stats'],flush=True)
+                if mode=='endless':
+                    self.assertGreaterEqual(g['adventure']['cleared'],3)
+                    self.assertTrue(adventure.settle_endless(r,t,'retreated'));self.assertGreater(r['world']['coins'],0)
+                else:
+                    self.assertEqual(g['phase'],'won',(role,mode,g['stats'],sorted(rooms)))
+                    self.assertEqual(rooms,set(range(5 if mode=='trial' else 4)))
+                    if mode=='treasure':self.assertEqual(g['adventure']['cachesFound'],3)
                 self.assertGreater(g['stats']['0']['damage'],0)
                 self.assertGreater(g['stats']['1']['damage']+g['stats']['1']['healing'],0)
     def test_duo_leave_requires_consent_and_returns_to_home(self):
