@@ -8,6 +8,9 @@ import coastfarm
 import wildjourney
 
 NAMES={'home':'海岸家园','interior':'共同客厅','town':'海滨小镇','park':'欢乐游乐园','forest':'神秘森林','mountain':'冒险山脉','sea':'双人海域','island':'探索海岛','cave':'萤石洞窟'}
+# Home perimeter expanded without relocating any historical gate, NPC or saved object.
+HOME_BOUNDS=(120,115,1080,585)
+HOME_ELLIPSE=(600,338,510,270)
 # Each entry is an actual world-space gate and an arrival safely outside the return gate.
 GATES={
  'home':{'interior':((360,245),(600,445)),'town':((910,335),(310,505)),'park':((850,200),(310,505)),'forest':((490,410),(310,505))},
@@ -171,5 +174,5 @@ def geometry(r):
     for key in house60.ROOMS:
         if house60.open_room(w,key):out[key]=house60.geometry(w,key)
     out[yard60.SCENE]=yard60.geometry(w)
-    out['home']={'bounds':[175,145,1025,555],'ellipse':[600,338,455,243], 'rects':[[285,145,435,227]]+([] if w.get('bridge') else [[575,310,625,370]]),'pond':[902,480,79,50,861]}
+    out['home']={'bounds':list(HOME_BOUNDS),'ellipse':list(HOME_ELLIPSE), 'rects':[[285,145,435,227]]+([] if w.get('bridge') else [[575,310,625,370]]),'pond':[902,480,79,50,861]}
     return out

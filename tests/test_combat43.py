@@ -6,6 +6,90 @@ class TeamCombat(unittest.TestCase):
     def setUp(self):
         self.r={'players':{i:{'id':i} for i in range(2)},'world':migrate({'coins':100})}
         combat.start(self.r,'dungeon',100,{'0':'ranger','1':'arcanist'},'normal');self.g=self.r['combat'];self.a,self.b=self.g['actors'].values();self.e=self.g['enemies'][0];self.e.update(hp=200,max=200)
+    def test_mobile_four_key_role_kit(self):
+        # The mobile profile uses the original attack, skill, ultimate and dash
+        # messages. No extra power or platform-specific server advantage.
+        for role in combat.ROLES:
+            with self.subTest(role=role):
+                r={'players':{0:{'id':0},1:{'id':1}},'world':migrate({'coins':100})}
+                self.assertTrue(combat.start(r,'dungeon',100,{'0':role,'1':'support'},'normal'))
+                g=r['combat'];a,b=g['actors'].values()
+                for field in ('attack','skill','ultimate','dash'):
+                    self.assertTrue(combat.input_action(r,r['players'][0],{'type':'combat_'+field},101))
+                    self.assertFalse(combat.input_action(r,r['players'][0],{'type':'combat_'+field},101.01))
+                self.assertGreater(a['shield'],101)
+                if role=='support':
+                    b.update(x=a['x']+20,y=a['y'],hp=0)
+                    self.assertTrue(combat.input_action(r,r['players'][0],{'type':'combat_ultimate'},132))
+                    self.assertGreater(b['hp'],0)
+    def test_four_key_full_expedition(self):
+        # Full server simulation with only the four exposed mobile abilities.
+        # No direct damage, teleports, forced room advancement or HP edits.
+        import math
+        from unittest.mock import patch
+        for role in ('vanguard','ranger','arcanist'):
+            with self.subTest(role=role):
+                r={'players':{0:{'id':0},1:{'id':1}},'world':migrate({'coins':0})}
+                with patch('combat.random.randrange',return_value=0):
+                    self.assertTrue(combat.start(r,'dungeon',100,{'0':role,'1':'support'},'casual'))
+                g=r['combat'];rooms=set()
+                for tick in range(1,5400):
+                    t=100+tick*.1
+                    rooms.add(g['adventure']['index'])
+                    for a in g['actors'].values():
+                        if a['hp']<=0:continue
+                        p=r['players'][a['id']]
+                        def act(field,**extra):
+                            return combat.input_action(r,p,dict(type='combat_'+field,**extra),t)
+                        enemies=[e for e in g['enemies'] if e['hp']>0]
+                        # Prioritize spawned guardians to remove the boss damage ward.
+                        enemies.sort(key=lambda e:(not bool(e.get('summonedBy')),combat.distance(a,e)))
+                        enemy=enemies[0] if enemies else None
+                        ward=g.get('sigils')
+                        if ward:
+                            target=ward['pads'][a['id']]
+                            move_to=target if combat.distance(a,target)>target['radius']-10 else None
+                        elif g['adventure']['gateOpen']:
+                            target=g['adventure']['gate']
+                            move_to=target if combat.distance(a,target)>target['radius']-10 else None
+                        else:
+                            move_to=None
+                            if enemy:
+                                reach=combat.ROLES[a['role']]['range']
+                                if combat.distance(a,enemy)>reach*.78 or combat.wall_hit(g,a,enemy['x'],enemy['y']) is not None:move_to=enemy
+                                # Dodge an enemy telegraph instead of tanking it.
+                                danger=next((e['cast'] for e in enemies if e.get('cast') and e['cast'].get('radius',0)>0 and combat.distance(a,e['cast'])<e['cast']['radius']+24),None)
+                                if danger:
+                                    candidates=[]
+                                    for k in range(12):
+                                        ang=k*math.tau/12
+                                        x=a['x']+math.cos(ang)*125;y=a['y']+math.sin(ang)*125
+                                        if combat.clear_point(g,x,y) and combat.wall_hit(g,a,x,y,16) is None:candidates.append(dict(x=x,y=y))
+                                    if candidates:
+                                        move_to=max(candidates,key=lambda v:combat.distance(v,danger))
+                                        dx,dy=combat.direction(a,move_to)
+                                        act('move',dx=dx,dy=dy);act('dash')
+                        if move_to:
+                            dx,dy=combat.route_direction(g,a,move_to);act('move',dx=dx,dy=dy)
+                        else:act('move',dx=0,dy=0)
+                        if a['role']=='support':
+                            allies=list(g['actors'].values())
+                            if any(v['hp']<v['max']*.8 and v['hp']>0 and combat.distance(a,v)<=320 for v in allies):act('skill')
+                            if any(v['hp']<v['max']*.48 and combat.distance(a,v)<=320 for v in allies):act('ultimate')
+                        if enemy and not ward:
+                            aim=combat.direction(a,enemy);extra=dict(manual=True,ax=aim[0],ay=aim[1])
+                            act('lock',target=enemy['id'])
+                            act('aim',hold=True,**extra)
+                            if a['role']!='support' and combat.distance(a,enemy)<(160 if a['role']=='vanguard' else 380):
+                                act('skill',**extra);act('ultimate',**extra)
+                        else:act('aim',hold=False)
+                    combat.step(r,t)
+                    if g['phase']!='playing':break
+                print('FOUR_KEY_EXPEDITION',role,'support',g['phase'],sorted(rooms),'seconds',round(t-100,1),'stats',g['stats'],flush=True)
+                self.assertEqual(g['phase'],'won',(role,g['stats'],sorted(rooms)))
+                self.assertEqual(rooms,{0,1,2,3})
+                self.assertGreater(g['stats']['0']['damage'],0)
+                self.assertGreater(g['stats']['1']['damage']+g['stats']['1']['healing'],0)
     def test_alternate_and_cooldown(self):
         e=self.e;g=self.g
         combat.hit(g,e,20,100,0);combat.hit(g,e,20,101,0);self.assertEqual(g['combos'],0)

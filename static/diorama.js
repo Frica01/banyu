@@ -149,7 +149,7 @@ function renderGuide() {
   const movement = mobile ? (combat?'左侧摇杆移动':'轻点地面行走，拖动空地看风景，双指缩放') : '用 WASD 或方向键移动';
   const interaction = mobile ? '直接点击场景物件，自动走近并互动' : '按 E 或点右下角的交互按钮';
   const role = roles[combat?.actors[String(id)]?.role];
-  const fighting = mobile ? '左侧摇杆移动，右侧攻击与技能；清场后走入出口光圈自动前往，双人须集合' : '长按 J 自动攻击，鼠标左键瞄准，Tab 切换锁定，K/E/Q/R 放技能，空格闪避';
+  const fighting = mobile ? '左侧摇杆移动，右侧长按普攻、核心技能、终极技能及闪避；清场后走入出口光圈，双人须集合' : '长按 J 自动攻击，鼠标左键瞄准，Tab 切换锁定，K/E/Q/R 放技能，空格闪避';
   const roleHelp = role ? `你的${role.skill}可${role.skillHint}。` : '';
   const steps = {
     move: ['初来小岛 · 随心走走', `${movement}。你操控的是带浅色脚环的旅人。点「任务」开启海岛的故事，也可以自由探索。`],
@@ -428,6 +428,32 @@ function drawRadar(fight, ownId){
  for(const a of Object.values(fight.actors||{}))dot(a.x,a.y,5,a.hp<=0?'#888b88':a.id===ownId?'#ffe1a2':'#9de6d5');
 }
 
+// Small local map derives all geometry and player positions from the server.
+let miniMapPaintAt=0,miniMapScene='';
+function drawLifeMiniMap(){
+ const button=$('#lifeMiniMap'),own=me(),scene=own?.scene||'home',g=state?.navigation?.geometry?.[scene];
+ const visible=!!(connected&&own&&g&&!state.combat&&!state.party&&!state.activity&&!state.race);
+ button.hidden=!visible;if(!visible){miniMapScene='';return;}
+ const stamp=performance.now();if(miniMapScene===scene&&stamp-miniMapPaintAt<220)return;
+ miniMapScene=scene;miniMapPaintAt=stamp;
+ const canvas=$('#lifeMapCanvas'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ const [l,t,r,b]=g.bounds,scale=Math.min((w-16)/(r-l),(h-16)/(b-t)),ox=(w-(r-l)*scale)/2,oy=(h-(b-t)*scale)/2;
+ const x=v=>ox+(v-l)*scale,y=v=>oy+(v-t)*scale;
+ const dot=(px,py,rad,fill)=>{ctx.beginPath();ctx.arc(x(px),y(py),rad,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();};
+ ctx.fillStyle='#355b61';ctx.fillRect(0,0,w,h);ctx.fillStyle='#819b72';ctx.beginPath();
+ if(g.ellipse){const [cx,cy,rx,ry]=g.ellipse;ctx.ellipse(x(cx),y(cy),rx*scale,ry*scale,0,0,Math.PI*2);}
+ else if(g.polygon?.length){for(const [i,p] of g.polygon.entries())i?ctx.lineTo(x(p[0]),y(p[1])):ctx.moveTo(x(p[0]),y(p[1]));ctx.closePath();}
+ else ctx.rect(x(l),y(t),x(r)-x(l),y(b)-y(t));
+ ctx.fill();
+ for(const [a,b,c,d] of g.rects||[]){ctx.fillStyle='#526452';ctx.fillRect(x(a),y(b),(c-a)*scale,(d-b)*scale);}
+ for(const [px,py,rad] of g.circles||[])dot(px,py,Math.max(2,rad*scale),'#526452');
+ if(g.pond){const [cx,cy,rx,ry]=g.pond;ctx.beginPath();ctx.ellipse(x(cx),y(cy),rx*scale,ry*scale,0,0,Math.PI*2);ctx.fillStyle='#577d86';ctx.fill();}
+ for(const q of tapTargets()){if(q.type==='navigation')dot(...q.point,3.5,'#f0d28d');else if(q.type==='npc')dot(...q.point,2.8,'#b7dcff');else if(['action','life','town'].includes(q.type))dot(...q.point,2,'#d9e4b3');}
+ const step=navStep();if(navGoal&&step?.point){ctx.strokeStyle='#ffe2a1';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(x(own.x),y(own.y));for(const p of step.route?.slice(1)||[step.point])ctx.lineTo(x(p[0]),y(p[1]));ctx.stroke();ctx.setLineDash([]);dot(...step.point,4,'#ffdc84');}
+ for(const p of state.players)if((p.scene||'home')===scene){dot(p.x,p.y,5,'#223931');dot(p.x,p.y,3.8,p.id===id?'#fff4bb':'#efa9c2');}
+ $('#lifeMapName').textContent=placeName(scene);
+}
+$('#lifeMiniMap').onclick=()=>openMap();
 function renderStatus() {
   updateZoomControlsR08();
   if (!state) return;
@@ -504,6 +530,7 @@ function renderStatus() {
   $('#battle').hidden = !combat;
   $('#battleMap').hidden = !combat;
   if(combat)drawRadar(combat, id);
+  drawLifeMiniMap();
   $('#interact').hidden = !!combat;
   const actor = combat?.actors[String(id)];
   const role = roles[actor?.role];
@@ -1052,7 +1079,7 @@ function syncTouchLayout(){
  if(layoutKeyR10!==key){layoutKeyR10=key;inputTraceR10.layoutReset++;resetInput();}
  document.body.classList.toggle('touch-layout',hybridControls());document.body.classList.toggle('hybrid-layout',hybridControls());syncSecondaryTopMobile();syncOrientationGate();syncViewportR08();renderGuide();
 }
-const topbarMobile=$('.topbar');function syncTopbarMobile(){document.documentElement.style.setProperty('--mobile-top-edge',Math.ceil(topbarMobile.offsetTop+topbarMobile.offsetHeight+6)+'px');}
+const topbarMobile=$('.topbar');function syncTopbarMobile(){document.documentElement.style.setProperty('--mobile-top-edge',Math.ceil(topbarMobile.offsetTop+topbarMobile.offsetHeight+4)+'px');}
 if(typeof ResizeObserver==='function')new ResizeObserver(syncTopbarMobile).observe(topbarMobile);
 addEventListener('resize',syncTopbarMobile);syncTopbarMobile();
 touchControls.addEventListener('change',syncTouchLayout);landscapeTouch.addEventListener('change',syncTouchLayout);window.addEventListener('resize',syncTouchLayout);syncTouchLayout();
@@ -1239,7 +1266,7 @@ $('#autoGate').onclick=()=>{
  syncAutoGate();
 };
 for (const button of skillButtons) button.onclick = e => {if(button.dataset.act==='attack'&&e.detail>0)return;send({type:`combat_${button.dataset.act}`,...aimMessage()});};
-const attackButton=$('[data-act="attack"]');attackButton.addEventListener('pointerdown',e=>{if(!connected||attackPointer!==null||attackButton.disabled)return;attackPointer=e.pointerId;buttonHeld=true;attackButton.setPointerCapture(e.pointerId);send({type:'combat_attack',...aimMessage()});});attackButton.addEventListener('lostpointercapture',releaseAttack);
+const attackButton=$('[data-act="attack"]');attackButton.addEventListener('pointerdown',e=>{if(!connected||attackPointer!==null||attackButton.disabled)return;attackPointer=e.pointerId;buttonHeld=true;attackButton.setPointerCapture(e.pointerId);send({type:'combat_attack',...aimMessage()});send({type:'combat_aim',hold:true,...aimMessage()});});attackButton.addEventListener('lostpointercapture',releaseAttack);
 let shownInvite=null;
 function renderInvite(){
   const inv=state?.invite, dialog=$('#inviteDialog');
@@ -1656,7 +1683,7 @@ function renderWorldMap(){const own=me();if(!own)return;const src=own.scene||'ho
 function renderNavigation(){const own=me();if(!own)return;const src=own.scene||'home';$('#regionStatus').hidden=!!state.combat||!['forest','mountain','cave'].includes(src);$('#regionTitle').textContent=placeName(src);$('#regionHint').textContent=src==='forest'?'中央路标解锁山脉 · 西北古树有秘密 · 西南回家':src==='cave'?'深入洞窟寻找宝箱 · 两人共同开启 · 西南返回森林':'中央观景路标 · 西北山涧 · 西南回森林 · 东北前往小镇';$('#secretProgress').textContent=`共同发现 ${state.secrets?.found?.length||0}/${state.secrets?.total||3} · 偶遇 ${state.secrets?.events||0}次`;$('#surveyRegion').hidden=src==='cave';$('#surveyRegion').disabled=Math.hypot(own.x-600,own.y-300)>75;
  const strip=$('#navigationStrip');if(state.dates57?.active)navGoal=null;document.body.classList.toggle('navigation-active-r03',!!navGoal);strip.hidden=!!state.combat||!!state.party||!!state.dates57?.active;$('#worldMap').disabled=!!state.combat||!!state.party||!!state.invite;const partner=state.players.find(p=>p.id!==id);$('#navLocation').textContent=`${placeName(src)} · ${soloPlay()?'独自生活':partner?'伙伴 '+placeName(partner.scene||'home'):'伙伴离线'}`;
  const step=navStep();let info='M / 地图 · 选择目的地';if(src==='island'&&!navGoal)info='离岛：西南码头 → 两人共同登船';if(src==='sea'&&!navGoal)info='西南港口返航 · 两座登陆点可探索';if(step?.arrived){info='已抵达 '+step.label;navGoal=null;if(navAuto)clearTap();notice(info);}else if(step?.waiting)info='伙伴离线 · 上线后继续定位';else if(step?.locked)info='路线未解锁 · 先探索森林';else if(step?.point){const target=step.waypoint||step.point,origin=step.origin||[own.x,own.y],dx=target[0]-origin[0],dy=target[1]-origin[1],n=step.distance??Math.hypot(dx,dy),dir=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];const hint={walk:'沿路牌进入',sail:'双方到码头后邀请出海',dock:'靠近港口后点击返航',land:'双方靠近后点击登陆',embark:'双方到码头后共同登船',partner:'寻找伙伴',activity:'靠近后按交互',survey:'调查路标后继续'}[step.kind];info=`${dir} ${step.label} · ${Math.round(n)} 米 · ${hint}`;if(step.unrouted)info+=' · 暂无避障路线';if(src==='sea'&&state.bond?.leader!==id)info+='（伙伴掌舵）';}
- strip.dataset.active=String(!!navGoal||!!step?.arrived||src==='sea'||src==='island');$('#navDirection').textContent=info;$('#navCancel').hidden=!navGoal;$('#navWalk').textContent=navAuto?'暂停寻路':'自动前往';$('#navWalk').hidden=!navGoal||!step?.point;$('#navWalk').disabled=!!state.navigation?.busy||!!state.invite||!!state.combat||!!state.party||(['sail','ride','hand'].includes(state.bond?.mode)&&state.bond.leader!==id);if($('#mapDialog').open)renderWorldMap();}
+ strip.dataset.active=String(!!navGoal||!!step?.arrived||src==='sea'||src==='island');$('#navDirection').textContent=info;const compactMatch=step?.point?info.match(/^(.*?) · (\d+ 米)(?: · |$)/):null;$('#navCompactLabel').textContent=compactMatch?compactMatch[1]:info;$('#navCompactDistance').textContent=compactMatch?compactMatch[2]:'';$('#navCompact').title=info;$('#navCancel').hidden=!navGoal;$('#navWalk').textContent=navAuto?'暂停寻路':'自动前往';$('#navWalk').setAttribute('aria-label',navAuto?'暂停寻路':'自动前往');$('#navCancel').setAttribute('aria-label','取消导航');$('#navWalk').hidden=!navGoal||!step?.point;$('#navWalk').disabled=!!state.navigation?.busy||!!state.invite||!!state.combat||!!state.party||(['sail','ride','hand'].includes(state.bond?.mode)&&state.bond.leader!==id);if($('#mapDialog').open)renderWorldMap();}
 // Continuous navigation uses the existing terrain planner and authoritative movement/portal messages.
 // Manual input cancels; ordinary dialogs hold the route, then replan from the authoritative position.
 function stopAutoNavigation(){

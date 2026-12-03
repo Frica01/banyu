@@ -91,7 +91,8 @@
 
     <aside id="battleMap" hidden aria-label="战场小地图"><div>战场雷达</div><canvas id="radar" width="240" height="144" aria-label="玩家、敌人和障碍物分布"></canvas></aside>
     <section id="regionStatus" class="hud-panel" hidden><h2 id="regionTitle"></h2><p id="regionHint"></p><p id="secretProgress"></p><button id="surveyRegion">调查路标</button></section>
-    <aside id="navigationStrip" hidden><div id="navLocation"></div><div id="navDirection"></div><button id="navWalk" hidden>自动前往</button><button id="navCancel" hidden>取消导航</button></aside>
+    <button id="lifeMiniMap" type="button" hidden aria-label="当前区域小地图，打开世界地图" aria-haspopup="dialog"><canvas id="lifeMapCanvas" width="192" height="112" aria-hidden="true"></canvas><span id="lifeMapName"></span></button>
+    <aside id="navigationStrip" hidden><div id="navLocation"></div><div id="navDirection"></div><div id="navCompact"><span id="navCompactLabel"></span><strong id="navCompactDistance"></strong></div><button id="navWalk" hidden>自动前往</button><button id="navCancel" hidden>取消导航</button></aside>
     <div id="arrivalBanner" hidden role="status"></div>
     <div id="messageStack">
       <div id="notice" role="status" hidden></div>

@@ -1172,6 +1172,17 @@ export function createGame(readState, options = {}) {
       // Static flower/grass clusters on the existing walkable ground; no new obstacles.
       const g=this.groundDetail;g.clear();
       if(!landscapeModes474.has(mode))return;
+      if(mode==='home'){
+        // Blend four short grass verges and sandy walking paths into the old
+        // painted coast. Existing land/pond/buildings remain at their original positions.
+        const verges=[[149,338,104,136],[1051,338,104,136],[600,136,230,54],[600,552,210,65]];
+        for(const [x,y,w,h] of verges){
+          g.fillStyle(0x819b6d,.92).fillEllipse(x,y*pitch,w,h*pitch);
+          g.fillStyle(0xa4ae7e,.65).fillEllipse(x,y*pitch,w*.83,h*pitch*.79);
+          g.fillStyle(0xc9bf91,.83).fillEllipse(x,y*pitch,w*.57,h*pitch*.28);
+          for(let i=0;i<19;i++){const a=i*2.39996,r=.63+(i%4)*.08,px=x+Math.cos(a)*w*.5*r,py=(y+Math.sin(a)*h*.5*r)*pitch;g.lineStyle(1,0x5c805d,.78).lineBetween(px,py,px-2,py-5);if(i%4===0)g.fillStyle(0xe3d49e,.9).fillCircle(px-2,py-5,1.7);}
+        }
+      }
       const beds={home:[[310,250],[410,242],[806,243],[898,245],[285,397],[550,452],[925,300],[374,463],[487,429]],town:[[300,250],[405,244],[605,243],[705,249],[815,258],[934,370],[315,464]],forest:[[420,259],[462,260],[663,407],[705,401],[775,231],[815,228]],mountain:[[403,257],[448,255],[628,410],[684,410],[775,210]]}[mode];
       for(const [i,[x,y]] of beds.entries()){
         const py=y*pitch;
@@ -1807,6 +1818,10 @@ export function createGame(readState, options = {}) {
       this.sprite('grove', 'grove', 544, 437, 74);
       this.sprite('grove-west', 'grove', 244, 395, 88);
       this.sprite('grove-east', 'grove', 937, 277, 104);
+      this.sprite('home-verge-west','grove',151,280,72,{width:68});
+      this.sprite('home-verge-east','grove',1040,390,77,{width:73});
+      this.sprite('home-verge-north','grove',685,122,57,{width:59});
+      this.sprite('home-verge-south','grove',535,555,65,{width:65});
       for (const [key, [x, y, label]] of Object.entries(regions)) {
         if (!world?.unlocked?.includes(key)||key==='forest'&&state?.navigation) continue;
         this.landmark('region-'+key,label,x,y,key==='coast'?'flag':'trail',{size:42,sign:true});

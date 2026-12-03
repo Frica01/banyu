@@ -304,7 +304,9 @@ def resume_combat(r,slot,t):
         g['fx']=[]
 
 def walkable(x,y,w):
-    if ((x-600)/455)**2+((y-338)/243)**2>1: return False
+    l,top,r,bottom=navigation.HOME_BOUNDS
+    cx,cy,rx,ry=navigation.HOME_ELLIPSE
+    if not (l<=x<=r and top<=y<=bottom) or ((x-cx)/rx)**2+((y-cy)/ry)**2>1: return False
     if 285<x<435 and 145<y<227: return False
     if ((x-902)/79)**2+((y-480)/50)**2<1 and x>861: return False
     if not w['bridge'] and 575<x<625 and 310<y<370: return False
@@ -590,7 +592,9 @@ async def play(ws:WebSocket,code:str):
                     elif math.isfinite(dx) and math.isfinite(dy) and life.scene(p)=='park':
                         party.movement(r,p,dx,dy,dt,t)
                     elif math.isfinite(dx) and math.isfinite(dy):
-                        n=max(1,math.hypot(dx,dy));speed=240 if (r.get('bond') or {}).get('mode')=='sail' else 270 if (r.get('bond') or {}).get('mode')=='ride' else 210;nx=max(175,min(1025,p['x']+dx/n*speed*dt));ny=max(145,min(555,p['y']+dy/n*speed*dt))
+                        n=max(1,math.hypot(dx,dy));speed=240 if (r.get('bond') or {}).get('mode')=='sail' else 270 if (r.get('bond') or {}).get('mode')=='ride' else 210
+                        l,top,right,bottom=navigation.HOME_BOUNDS if life.scene(p)=='home' else (175,145,1025,555)
+                        nx=max(l,min(right,p['x']+dx/n*speed*dt));ny=max(top,min(bottom,p['y']+dy/n*speed*dt))
                         valid=(lambda x,y:life.walkable(w,x,y)) if life.scene(p)=='interior' else (lambda x,y:house60.walkable(w,life.scene(p),x,y)) if life.scene(p) in house60.ROOMS else (lambda x,y:yard60.walkable(w,x,y)) if life.scene(p)==yard60.SCENE else (lambda x,y:town.walkable(x,y,life.scene(p))) if life.scene(p) in ('town','sea') else (lambda x,y:exploration.walkable(r,x,y)) if life.scene(p)=='island' else (lambda x,y:navigation.walkable(life.scene(p),x,y)) if life.scene(p) in navigation.OBSTACLES else (lambda x,y:walkable(x,y,w))
                         ride=(r.get('bond') or {}).get('mode') in ('ride','sail')
                         if valid(nx,p['y']) and (not ride or valid(nx+22,p['y'])): p['x']=nx
