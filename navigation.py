@@ -9,8 +9,8 @@ import wildjourney
 
 NAMES={'home':'海岸家园','interior':'共同客厅','town':'海滨小镇','park':'欢乐游乐园','forest':'神秘森林','mountain':'冒险山脉','sea':'双人海域','island':'探索海岛','cave':'萤石洞窟'}
 # Home perimeter expanded without relocating any historical gate, NPC or saved object.
-HOME_BOUNDS=(120,115,1080,585)
-HOME_ELLIPSE=(600,338,510,270)
+HOME_BOUNDS=(35,40,1165,635)
+HOME_ELLIPSE=(600,338,580,310)
 # Each entry is an actual world-space gate and an arrival safely outside the return gate.
 GATES={
  'home':{'interior':((360,245),(600,445)),'town':((910,335),(310,505)),'park':((850,200),(310,505)),'forest':((490,410),(310,505))},

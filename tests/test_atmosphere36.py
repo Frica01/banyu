@@ -19,8 +19,18 @@ class AmbientTests(unittest.TestCase):
     def test_talk_validates_scene_and_distance(self):
         self.assertIn('走近',self.handle(self.p,'talk',npc='smith'));self.p.update(scene='town',x=350,y=300);self.assertIn('铁匠',self.handle(self.p,'talk',npc='smith'));self.p.update(x=950,y=500);self.assertIn('走近',self.handle(self.p,'talk',npc='smith'))
     def test_scenic_once_and_no_rewards(self):
-        self.assertIn('等待',self.handle(self.p,'scenic'));self.assertIn('共同回忆',self.handle(self.q,'scenic'));self.assertEqual(len(exploration.data(self.w)['journal']),1);self.handle(self.p,'scenic');self.handle(self.p,'scenic');self.assertEqual(len(exploration.data(self.w)['journal']),1);self.assertEqual(self.w['coins'],0)
+        self.assertIn('等待',self.handle(self.p,'scenic'));self.assertIn('共同回忆',self.handle(self.q,'scenic'));self.assertEqual(len(exploration.data(self.w)['journal']),1);self.assertEqual((self.p['x'],self.q['x']),(439,481));self.assertEqual((self.p['y'],self.q['y']),(310,310));self.handle(self.p,'scenic');self.handle(self.p,'scenic');self.assertEqual(len(exploration.data(self.w)['journal']),1);self.assertEqual(self.w['coins'],0)
         self.p.update(scene='town');a.step(self.r,self.t+1,main.walkable);self.assertNotIn('scenic',self.p)
+    def test_feedback_solo_seat_and_extended_coast(self):
+        self.r['mode']='solo';self.w['mode']='solo';self.r['players']={'a':self.p}
+        self.assertIn('静静休息',self.handle(self.p,'scenic'))
+        self.assertEqual((self.p['x'],self.p['y']),a.SCENIC['home'][:2])
+        for x,y in ((65,338),(1135,338),(600,55),(600,620)):
+            self.assertTrue(main.walkable(x,y,self.w),(x,y))
+        self.assertFalse(main.walkable(35,40,self.w))
+        self.assertFalse(main.walkable(360,180,self.w))
+        self.assertFalse(main.walkable(902,480,self.w))
+        self.assertEqual(navigation.geometry(self.r)['home']['bounds'],list(navigation.HOME_BOUNDS))
     def test_scenic_requires_proximity_and_no_busy(self):
         self.p.update(x=320,y=310);self.assertIn('靠近',self.handle(self.p,'scenic'));self.p.update(x=460,y=310);self.r['invite']={'id':'test'};self.assertIn('结束',self.handle(self.p,'scenic'))
         for scene,(x,y,_) in a.SCENIC.items():

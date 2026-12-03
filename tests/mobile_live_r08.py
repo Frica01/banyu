@@ -272,7 +272,8 @@ def verify_navigation(browser,label,w,h,touch):
 def verify_variant_modes(browser,label,w,h,touch):
     # Real connected solo player, normal handbook selection and start/return.
     # No synthetic snapshots, forced combat state or injected player locations.
-    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce')
+    ua={'user_agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'} if touch else {}
+    page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce',**ua)
     try:
         page.goto(URL,wait_until='domcontentloaded')
         page.locator('#soloMode').click();page.locator('#name').fill('秘境验收');page.locator('#join').click()
@@ -298,8 +299,16 @@ def verify_variant_modes(browser,label,w,h,touch):
             status=page.locator('#expeditionModeStatus');status.wait_for(state='visible')
             if first:assert first in page.locator('#battleTitle').inner_text()
             assert ('水晶' if mode=='endless' else '首领试炼' if mode=='trial' else '宝匣') in status.inner_text()
-            if touch:assert page.locator('#controls .skills [data-act]:visible').count()==4
+            if touch:
+                assert page.locator('#controls .skills [data-act]:visible').count()==4
+                assert page.locator('#controls .skills').evaluate("""el=>{
+                  const buttons=[...el.querySelectorAll('[data-act]')].filter(b=>b.getClientRects().length&&getComputedStyle(b).display!=='none');
+                  const rects=buttons.map(b=>b.getBoundingClientRect());
+                  return rects.every((r,i)=>r.width>=44&&r.height>=44&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&buttons[i].contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&rects.every((s,j)=>i===j||Math.min(r.right,s.right)-Math.max(r.left,s.left)<=1||Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)<=1));
+                }"""),(label,'combat buttons overlap or are not reachable')
             assert page.locator('#lobby').is_hidden()
+            if touch:
+                assert page.locator('#notice').evaluate("""el=>{const r=el.getBoundingClientRect(),rot=banyuDiagnostics().rotated;return el.hidden||((rot?r.height:r.width)<=Math.min(300,(rot?innerHeight:innerWidth)*.46)+2&&(rot?r.width:r.height)<=40&&getComputedStyle(el.closest('#messageStack')).pointerEvents==='none')}"""),(label,'oversized battle notice')
             page.screenshot(path=str(OUT/f'expedition-{mode}-battle-{label}.png'),scale='css')
             page.locator('[data-act="attack"]').click()
             leave=page.locator('#battleHome' if touch else '#leave');assert leave.is_visible()
@@ -731,8 +740,25 @@ def run(browser,label,w,h,touch):
             assert page.locator('#lobby').is_hidden() and page.evaluate("banyuDiagnostics().player.scene==='home'&&banyuDiagnostics().connection.connected"),(label,'returned to login instead of home')
             assert not page.locator('#joystick').is_visible(),(label,'joystick did not hide after expedition')
             print('PASS mobile scroll probes, handbook, real expedition joystick:',label,scroll_probes,flush=True)
+            # The original common flower bed uses action, not garden44's menu.
+            tap_world(page,'garden','action')
+            page.wait_for_function("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&Math.hypot(p.x-360,p.y-420)<=110&&document.querySelector('#tapStop').hidden}",timeout=30000)
+            page.screenshot(path=str(OUT/f'feedback-common-garden-{label}.png'))
+            # Scenic seat uses the actual solo world mode and server anchor.
+            tap_world(page,'scenic','atmosphere')
+            page.wait_for_function("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&Math.hypot(p.x-460,p.y-310)<2&&document.querySelector('#tapStop').hidden}",timeout=30000)
+            page.screenshot(path=str(OUT/f'feedback-solo-seat-{label}.png'))
+            tap_world(page,'merchant','life')
+            page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
+            page.locator('#lifeDialog .dialog-close-r10 button').click()
+            page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
+            # Natural timing: no fabricated message, clock or renderer state.
+            page.wait_for_function("banyuAmbientSpeech().some(b=>b.key==='ambient-speech-home-merchant'&&b.text&&b.width>0&&b.height>0&&b.readable)",timeout=45000)
+            assert page.evaluate("banyuAmbientSpeech().length===1&&banyuAmbientSpeech()[0].readable&&!document.querySelector('dialog[open]')")
+            page.screenshot(path=str(OUT/f'feedback-npc-speech-{label}.png'))
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
+            assert page.evaluate("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&[[570,200],[530,270],[570,270],[610,270]].some(([x,y])=>Math.hypot(p.x-x,p.y-y)<=60)}"),(label,'object tap moved away from garden')
             assert page.locator('#lifeDialog .dialog-title-r11').inner_text()==page.locator('#lifeTitle').inner_text(),(label,'stale life title')
             page.screenshot(path=str(OUT/f'mobile-object-{label}.png'))
             page.locator('#lifeDialog .dialog-close-r10 button').click()
@@ -791,6 +817,7 @@ def run(browser,label,w,h,touch):
             page.wait_for_function("document.querySelector('#tapStop').hidden",timeout=30000)
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
+            assert page.evaluate("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&[[570,200],[530,270],[570,270],[610,270]].some(([x,y])=>Math.hypot(p.x-x,p.y-y)<=60)}"),(label,'object tap moved away from garden')
             page.screenshot(path=str(OUT/f'mobile-life-roundtrip-{label}.png'))
             page.locator('#lifeDialog .dialog-close-r10 button').click()
             page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)

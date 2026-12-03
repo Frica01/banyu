@@ -116,14 +116,14 @@ def handle(r,p,m,t,home_valid):
         if p.pop('scenic',None):return '继续旅行'
         spot=SCENIC.get(scene)
         if not spot or not life.close(p,spot[:2],65):return '请靠近观景地点'
-        x,y,name=spot;pos=(x+(-21 if p['id']==0 else 21),y)
+        x,y,name=spot;pos=(x if life.solo(r) else x+(-21 if p['id']==0 else 21),y)
         if not valid(r,scene,*pos,home_valid):return '这里暂时无法休息'
         p.update(x=pos[0],y=pos[1],scenic=scene)
         if len(r['players'])==2 and all(q.get('scenic')==scene and life.scene(q)==scene and life.close(q,(x,y),50) for q in r['players'].values()):
             days=r['world'].setdefault('scenic_days',{});day=int(t//DAY)
             if days.get(scene)!=day:days[scene]=day;exploration.record(r['world'],'scenic','一起在'+name+'休息',t)
             return '一起在'+name+'休息 · 已记录共同回忆'
-        return '在'+name+'休息，等待伙伴'
+        return '在'+name+'静静休息' if life.solo(r) else '在'+name+'休息，等待伙伴'
     return '未知环境互动'
 
 # 4.8: optional shared nature discoveries. Fixed IDs keep existing save data stable.

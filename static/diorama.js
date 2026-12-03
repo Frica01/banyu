@@ -1,4 +1,4 @@
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=expedition1';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=playerfeedback2';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -91,7 +91,18 @@ let heard = new Set();
 
 const now = () => state ? state.now + (performance.now() - stateAt) / 1000 : Date.now() / 1000;
 const me = () => state?.players.find(player => player.id === id);
-const readRenderState = () => ({state, id, now: now(), nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:hybridControls(), tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,viewAnchor:viewAnchorR09,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
+// Cache the real HUD layout; do not force DOM layout for every rendered frame.
+const speechHudSelectors='#storyTracker,#lifeMiniMap,.topbar,#expeditions,#moreActions,#ambientStatus,#navigationStrip,#arrivalBanner,#zoomControlsR08,#interact,#guide,#messageStack,.hud-panel';
+let speechHudAt=-Infinity,speechHudCache=[];
+function speechHudBounds(force=false){
+ const stamp=performance.now();if(!force&&stamp-speechHudAt<150)return speechHudCache;
+ speechHudAt=stamp;const rect=game?.canvas?.getBoundingClientRect();if(!rect?.width||!rect.height)return speechHudCache=[];
+ speechHudCache=[...document.querySelectorAll(speechHudSelectors)].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility==='visible'&&getComputedStyle(el).opacity!=='0').map(el=>{
+  const b=el.getBoundingClientRect(),a=logicalPoint({clientX:b.left,clientY:b.top},rect),c=logicalPoint({clientX:b.right,clientY:b.bottom},rect);
+  return [Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[0],c[0]),Math.max(a[1],c[1])];
+ }).filter(b=>b[2]>b[0]&&b[3]>b[1]);return speechHudCache;
+}
+const readRenderState = () => ({state, id, now: now(), speechHud:state&&!state.combat&&!view476?speechHudBounds():[], nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:hybridControls(), tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,viewAnchor:viewAnchorR09,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
 let game=null,gameReady64=false,sceneLoading64=false,sceneLoadingFailed64=false;
 let quiet64=localStorage.getItem('banyu-quiet64')!=='off',view476=false;
 function setView476(value){
@@ -134,7 +145,7 @@ function notice(text) {
   box.textContent = text;
   box.hidden = !text;
   if(text&&!matchMedia('(prefers-reduced-motion: reduce)').matches){box.getAnimations?.().forEach(a=>a.cancel());box.animate?.([{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'ease-out'});}
-  if (text) noticeTimer = setTimeout(() => { box.hidden = true; }, 4500);
+  if (text) noticeTimer = setTimeout(() => { box.hidden = true; }, state?.combat?2400:4500);
 }
 
 function setGuide(mode) {
@@ -693,7 +704,7 @@ function worldPoint(e){const scene=game?.scene?.getScenes(true)[0];if(!scene||!g
 function mouseDirection(e){const pt=worldPoint(e),actor=state?.combat?.actors[String(id)];if(pt&&actor)mouseAim=[pt.x-actor.x,pt.y-actor.y];}
 // Tap-to-walk uses the same authoritative movement messages as keyboard controls.
 // No teleport or client-side reward decisions. Explicit targets are revalidated on arrival.
-const sameTarget=(a,b)=>a.type===b.type&&a.key===b.key&&(a.slot??-1)===(b.slot??-1)&&(a.type==='npc'||a.type==='companion'||a.type==='pet60'||Math.hypot(a.point[0]-b.point[0],a.point[1]-b.point[1])<3);
+const sameTarget=(a,b)=>a.type===b.type&&a.key===b.key&&(a.slot??-1)===(b.slot??-1)&&(a.type==='npc'||a.type==='companion'||a.type==='pet60'||a.key==='pet'&&a.type==='life'||Math.hypot(a.point[0]-b.point[0],a.point[1]-b.point[1])<3);
 function tapTargets(){
   const own=me();if(!own||!state||state.combat)return [];
   const scene=own.scene||'home',out=[],add=(key,label,type,point,range=65,extra={})=>out.push({key,label,type,point,range,...extra});
@@ -747,7 +758,16 @@ function tapHit(pt){
   const bodies=[];
   for(const q of targets){
     let key=null;
+    if(q.key==='garden'&&q.type==='action'){
+      for(let i=0;i<6;i++){const pot=sc?.entities?.get('plot-'+i);if(!pot?.visible||!pot.active)continue;const b=pot.getBounds();if(pt.x>=b.x-5&&pt.x<=b.right+5&&py>=b.y-5&&py<=b.bottom+5)bodies.push([q,0]);}
+      continue;
+    }
     if(q.key==='garden44')key=q.point[1]===200?'home44-tree':'home44-bed-'+Math.round((q.point[0]-530)/40);
+    else if(q.key==='merchant'&&me()?.scene==='home')key='merchant';
+    else if(q.key==='interior'&&me()?.scene==='home')key='cottage';
+    else if(q.key==='park'&&me()?.scene==='home')key='lodge';
+    else if(q.key==='fish'&&q.type==='action')key='pond';
+    else if(q.key==='bridge'&&q.type==='action')key='bridge';
     else if(q.type==='npc')key='npc-'+q.key;
     else if(q.key==='scenic')key=me()?.scene==='forest'?'scenic-fire':'scenic-bench';
     else if(q.type==='pet60')key=q.key;
@@ -765,7 +785,7 @@ function tapHit(pt){
     if((Math.abs(pt.x-x)<=30&&py>=y-70&&py<=y+10)||(h&&Math.abs(pt.x-h.sx)<=20&&Math.abs(py-h.sy+10)<=23))people.push([q,Math.hypot(pt.x-x,py-y+30)]);
   }
   if(people.length)return people.sort((a,b)=>a[1]-b[1])[0][0];
-  for(const h of sc?.landmarkHits||[]){if(h.muted)continue;const candidates=targets.filter(q=>Math.hypot(q.point[0]-h.x,q.point[1]-h.y)<3);const t=candidates.find(q=>h.id==='npc-'+q.key||h.id.startsWith('memory-')&&q.key==='garden44'||h.id===q.key)||candidates[0];if(!t)continue;const label=sc.labels?.get('rc1-label-'+h.id),marker=sc.entities?.get('rc1-'+h.id);if(label?.visible&&label.active){const b=label.getBounds();if(pt.x>=b.x&&pt.x<=b.right&&py>=b.y&&py<=b.bottom)hits.push([t,1]);}if(!marker?.visible||!marker.active)continue;const x=h.sx,y=h.sy;if(Math.abs(pt.x-x)<=h.size*.58+7&&py>=y-h.size-8&&py<=y+8)hits.push([t,Math.hypot(pt.x-x,py-(y-h.size*.45))]);}
+  for(const h of sc?.landmarkHits||[]){if(h.muted)continue;const candidates=targets.filter(q=>Math.hypot(q.point[0]-h.x,q.point[1]-h.y)<3);const t=candidates.find(q=>h.id==='npc-'+q.key||h.id.startsWith('memory-')&&q.key==='garden44'||h.id==='spot-'+q.key&&q.type==='action'||h.id==='home-merchant'&&q.key==='merchant'||h.id===q.key)||candidates[0];if(!t)continue;const label=sc.labels?.get('rc1-label-'+h.id),marker=sc.entities?.get('rc1-'+h.id);if(label?.visible&&label.active){const b=label.getBounds();if(pt.x>=b.x&&pt.x<=b.right&&py>=b.y&&py<=b.bottom)hits.push([t,1]);}if(!marker?.visible||!marker.active)continue;const x=h.sx,y=h.sy;if(Math.abs(pt.x-x)<=h.size*.58+7&&py>=y-h.size-8&&py<=y+8)hits.push([t,Math.hypot(pt.x-x,py-(y-h.size*.45))]);}
   for(const q of targets){let height=16,w=23;if(q.type==='companion'||q.type==='npc'){height=75;w=27;}else if(q.key==='interior'||q.key==='forge'||q.key==='market'){height=110;w=45;}else if(q.key==='furniture'||q.key==='annexFurniture'){height=82;w=37;}else if(q.type==='pet60'||q.key==='pet'){height=44;w=30;}else if(q.key==='welcome53'){height=40;w=25;}else if(q.key==='garden44'||q.key==='farm'||q.key==='garden'||q.key==='trail'){height=38;w=25;}
     if(Math.abs(pt.x-q.point[0])<=w&&py>=q.point[1]*.72-height&&py<=q.point[1]*.72+12)hits.push([q,Math.hypot(pt.x-q.point[0],py-(q.point[1]*.72-height/2))+9]);}
   return hits.sort((a,b)=>a[1]-b[1])[0]?.[0];
@@ -785,7 +805,7 @@ function startTap(pt,target=null){
   clearTap();const a=tapActor();if(!a)return;
   if(['sail','ride'].includes(state.bond?.mode)&&state.bond.leader!==id){if(target&&Math.hypot(a.x-target.point[0],a.y-target.point[1])<=target.range){interact(target);return;}notice('当前由伙伴带路');return;}
   const g=tapGeometry(),boat=bikeRouteOffset(),start=[a.x,a.y],point=target?.point||[pt.x,pt.y];
-  if(target&&Math.hypot(a.x-point[0],a.y-point[1])<=target.range-8){interact(target);return;}
+  if(target&&Math.hypot(a.x-point[0],a.y-point[1])<=target.range-4){interact(target);return;}
   const route=chooseTapPath(g,start,point,target,boat);if(!route){notice('这里暂时无法到达');return;}
   const t=performance.now();tapGoal={...route,target,scene:tapScene(),index:1,last:[a.x,a.y],progress:t,created:t,replan:t,geometry:JSON.stringify(g)};$('#tapStop').hidden=false;
 }
@@ -847,6 +867,15 @@ window.banyuDiagnostics=()=>({build:'bugfix15',ready:gameReady64,renderRunning:g
 // Opt-in, read-only performance summary; do not calculate texture totals in the ordinary input diagnostics.
 // Read-only actual screen hit test; no state mutation or action API.
 window.banyuMobileHit=(x,y)=>{const el=document.elementFromPoint(x,y);if(!el||!sceneEventR08({target:el})||!worldInputR07())return null;const pt=worldPoint({clientX:x,clientY:y}),a=tapActor();if(!pt||!a)return null;const q=tapHit(pt),g=tapGeometry();return {point:[pt.x,pt.y],distance:Math.hypot(pt.x-a.x,pt.y-a.y),target:q?{key:q.key,type:q.type,range:q.range,point:q.point}:null,walkable:!!g&&terrainValid(g,pt.x,pt.y,bikeRouteOffset())};};
+// Read-only renderer evidence for native browser regression; no state mutation.
+window.banyuAmbientSpeech=()=>{
+ const sc=game?.scene?.getScenes(true)[0],cam=sc?.cameras?.main;if(!cam)return [];
+ const hud=speechHudBounds(true);
+ return [...sc.labels].filter(([k,v])=>k.startsWith('ambient-speech-')&&v.visible).map(([key,v])=>{
+  const b=v.getBounds(),kx=cam.zoom/cam.width,ky=cam.zoom/cam.height,l=(b.left-cam.midPoint.x)*kx+.5,r=(b.right-cam.midPoint.x)*kx+.5,t=(b.top-cam.midPoint.y)*ky+.5,bot=(b.bottom-cam.midPoint.y)*ky+.5;
+  return {key,text:v.text,width:v.width,height:v.height,readable:l>=0&&r<=1&&t>=0&&bot<=1&&!hud.some(([hl,ht,hr,hb])=>r>hl&&l<hr&&bot>ht&&t<hb),bounds:[l,t,r,bot]};
+ });
+};
 window.banyuNameplates=()=>{const scene=game?.scene?.getScenes(true)[0];return [...(scene?.labels??[])].filter(([k,v])=>k.startsWith('traveler-')&&v.visible).map(([key,v])=>{const b=v.getBounds();return {key,text:v.text,left:b.left,right:b.right,top:b.top,bottom:b.bottom};});};
 window.banyuPerformance=()=>game?.scene?.getScenes(true)[0]?.performanceR05?.()??null;
 // A single contact either taps or pans; once it crosses the tap threshold
@@ -871,7 +900,8 @@ function touchTapR07(e,press=null){
   const target=picked?tapTargets().find(q=>sameTarget(q,picked)):null;
   lastTapMobile={sequence:(lastTapMobile?.sequence||0)+1,point:[pt.x,pt.y],target:picked?{key:picked.key,type:picked.type,point:picked.point}:null,valid:!picked||!!target,pressMs:press?Math.round(performance.now()-press.at):null,at:performance.now()};
   if(picked&&!target){clearTap();notice('交互目标已变化，请重新点击');return;}
-  viewAnchorR09=null;updateZoomControlsR08();startTap(pt,target);
+  // Preserve panned camera when interacting with a local object.
+   if(!target)viewAnchorR09=null;else{navGoal=null;navMemo=null;}updateZoomControlsR08();startTap(pt,target);
 }
 const worldR07=$('#world');
 const pointerTouchR10=typeof window.PointerEvent==='function';
