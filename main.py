@@ -503,8 +503,13 @@ async def play(ws:WebSocket,code:str):
                     await asyncio.wait_for(ws.send_json({'type':'npc_dialogue','request':request if type(request) is int else None,**atmosphere.conversation(r,p,m.get('npc'),t)}),.35)
                     continue
                 elif kind=='atmosphere':
-                    seen=len(w.get('ecology48',{}).get('observed',{}))
+                    observed=w.get('ecology48',{}).get('observed',{});seen=len(observed)
+                    target=m.get('target');repeat=m.get('action')=='observe' and isinstance(target,str) and target in observed and target in atmosphere.WILDLIFE
                     msg=atmosphere.handle(r,p,m,t,walkable)
+                    if repeat:
+                        # Existing scene/time/distance/cooldown checks still run. No shared event, save or skill reward for revisits.
+                        if msg:await asyncio.wait_for(ws.send_json({'type':'atmosphere_repeat','message':msg}),.35)
+                        continue
                     if len(w.get('ecology48',{}).get('observed',{}))>seen:prosperity.record(w,p,'explore')
                 elif kind=='prosperity':
                     if t<p.get('prosperity_at',0):

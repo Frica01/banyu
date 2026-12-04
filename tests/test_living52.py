@@ -15,6 +15,63 @@ class Living52(unittest.TestCase):
                 if key in last:self.assertLess(math.dist(pos,last[key]),8)
                 last[key]=pos
         self.assertEqual(states,{'return','rest','walk','work'})
+    def test_resident_personal_days_weather_and_anchors(self):
+        anchors={key:route[0] for rows in a.NPCS.values() for key,_,_,route,_ in rows}
+        last={};states={key:set() for key in anchors}
+        for i in range(1201):
+            t=i*.25;rows=a.npc_positions(t)
+            self.assertEqual(rows,a.npc_positions(t))
+            self.assertEqual(len(rows),5)
+            for n in rows:
+                key=n['id'];point=(n['x'],n['y']);states[key].add(n['routine'])
+                self.assertTrue(a.valid(self.r,n['scene'],*point,main.walkable))
+                self.assertLessEqual(math.dist(point,anchors[key]),42)
+                if key in last:self.assertLess(math.dist(point,last[key]),8)
+                last[key]=point
+                self.assertEqual(n['moving'],n['routine'] in ('walk','return'))
+        self.assertTrue(all(x=={'return','rest','walk','work'} for x in states.values()))
+        self.assertEqual(len(set(a.NPC_PLANS.values())),5)
+        for t in (0,26,63,77,94,120,215,240,299.75):
+            base=a.clock(t);variants=[]
+            for weather in ('clear','rain','mist'):
+                with patch.object(a,'clock',return_value={**base,'weather':weather}):
+                    variants.append(a.npc_positions(t))
+            for clear,rain,mist in zip(*variants):
+                self.assertEqual((clear['x'],clear['y'],clear['routine']),(rain['x'],rain['y'],rain['routine']))
+                self.assertEqual((clear['x'],clear['y'],clear['routine']),(mist['x'],mist['y'],mist['routine']))
+                self.assertFalse(clear['umbrella']);self.assertTrue(rain['umbrella']);self.assertFalse(mist['umbrella'])
+                self.assertEqual(len({clear['routineLabel'],rain['routineLabel'],mist['routineLabel']}),3)
+                self.assertEqual(len({clear['routineLine'],rain['routineLine'],mist['routineLine']}),3)
+
+    def test_resident_conversation_readonly_and_always_available(self):
+        import copy
+        self.w['unlocked']=['forest','mountain'];before=copy.deepcopy(self.w)
+        for t in (0,95,145,235,299.75):
+            for weather in ('clear','rain','mist'):
+                c={**a.clock(t),'weather':weather}
+                with patch.object(a,'clock',return_value=c):
+                    for n in a.npc_positions(t):
+                        for player in (self.p,self.q):player.update(scene=n['scene'],x=n['x'],y=n['y'])
+                        first=a.conversation(self.r,self.p,n['id'],t)
+                        second=a.conversation(self.r,self.q,n['id'],t)
+                        self.assertNotIn('error',first)
+                        self.assertEqual(first,second)
+                        self.assertIn(n['routineLine'],first['line'])
+                        self.assertIn('你们一起来了',first['line'])
+                        self.assertEqual(first['routine'],n['routineLabel'])
+                        self.assertEqual(len(first['topics']),2)
+                        self.p['x']=n['x']+200
+                        self.assertIn('error',a.conversation(self.r,self.p,n['id'],t))
+        self.assertEqual(self.w,before)
+        # life.solo reads the persisted world mode, not a room presentation flag.
+        self.w['mode']='solo';self.r['mode']='solo';self.r['players']={'a':self.p}
+        before=copy.deepcopy(self.w)
+        n=next(n for n in a.npc_positions(120) if n['id']=='fisher')
+        self.p.update(scene=n['scene'],x=n['x'],y=n['y'])
+        solo=a.conversation(self.r,self.p,'fisher',120)
+        self.assertIn('一个人也能出海',solo['topics'][0]['line'])
+        self.assertEqual(self.w,before)
+
     def test_distinct_seats_and_release(self):
         for p in (self.p,self.q):self.assertEqual(life.handle(self.r,p,{'action':'use','slot':4},self.t),'坐下休息');self.assertTrue(life.walkable(self.w,p['x'],p['y']));self.assertEqual(p['lifePose']['kind'],'sit')
         self.assertGreater(math.dist((self.p['x'],self.p['y']),(self.q['x'],self.q['y'])),40)

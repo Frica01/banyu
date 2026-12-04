@@ -30,7 +30,7 @@ def run(browser):
     def close(dialog):
         page.locator(dialog+' .dialog-close-r10 button').click()
         page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=10000)
-    def talk(story=True):
+    def talk(story=True,chapter=None,n=None):
         approach('交谈');page.locator('#npcDialog').wait_for(state='visible')
         if story:
             page.locator('#npcRegionStory').get_by_role('button',name='听听居民的故事').click()
@@ -41,7 +41,11 @@ def run(browser):
             page.wait_for_timeout(650)
             page.locator('#npcQuest').get_by_role('button',name='交付委托').click()
             page.wait_for_function("document.querySelector('#npcQuest').textContent.includes('已完成')",timeout=10000)
-        close('#npcDialog')
+        if chapter is None:close('#npcDialog');return
+        button=page.locator('#npcStoryRecord');button.wait_for(state='visible',timeout=10000);button.click()
+        wait(page,lambda:state().get('story_rebirth',{}).get('done')==n if chapter==1 else state().get('region_journey',{}).get('chapter',{}).get('done')==n,'resident chapter record did not persist')
+        page.locator('#npcDialog').wait_for(state='hidden',timeout=10000)
+        page.wait_for_timeout(600);record(f'chapter-{chapter}-{n}')
     try:
         page.goto(URL,wait_until='domcontentloaded');page.locator('#soloMode').click();page.locator('#name').fill('新岛旅人');page.locator('#join').click();ready(page)
         start=time.monotonic();record('first-view')
@@ -69,16 +73,18 @@ def run(browser):
         page.mouse.click(point['x'],point['y'])
         wait(page,lambda:fish_count()==before+1,'hook did not credit actual fish',seconds=8)
         claim(1,2)
-        talk(False);claim(1,3)
+        talk(False,1,3)
         assert time.monotonic()-start<600,'automated first three goals exceeded ten minutes'
         approach('调查');claim(1,4)
         approach('调查');claim(1,5)
         approach('调查');claim(1,6)
-        approach('调查');page.locator('#farmDialog').wait_for(state='visible')
-        page.locator('#farmContent [data-farm=light]').get_by_role('button',name='调查').click()
-        page.wait_for_function("document.querySelector('#farmContent [data-farm=light]').textContent.includes('已记录')",timeout=10000)
-        close('#farmDialog');claim(2,1)
-        talk();claim(2,2);talk();claim(2,3);talk();claim(2,4)
+        approach('调查')
+        wait(page,lambda:'light' in state().get('coastfarm',{}).get('found',[]),'direct lighthouse discovery not acknowledged')
+        assert not page.locator('#farmDialog').is_visible(),'lighthouse task unexpectedly opened farm menu'
+        claim(2,1)
+        page.locator('#storyOpen').click();assert '第二卷' in page.locator('#storyTitle').inner_text()
+        close('#storyDialog')
+        talk(True,2,2);talk(True,2,3);talk(True,2,4)
         approach('采集');claim(2,5)
         assert state()['story_rebirth']['done']==6 and state()['region_journey']['chapter']['done']==5
         page.locator('#storyOpen').click();page.locator('#prosperityOpen').click();page.locator('#regionDialog').wait_for(state='visible')
