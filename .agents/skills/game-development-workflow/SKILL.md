@@ -102,3 +102,9 @@ description: 游戏项目的版本迭代、AI 接力、测试、GitHub 交付与
 - 先读 [项目 CI 矩阵](../../../docs/CI-REVOLUTION-III.md)、AGENTS.md、DEVELOPMENT.md、实际源码和前序 CI；以 Phaser/FastAPI/WebSocket/Docker 真实入口为准。
 - APK 独立专项已真实验收；audio 只适用独立音频测试文件，生产音频仍耦合 diorama.js，改核心 FULL。共享 UI、触控、存档、经济、联机保留原门禁；不虚构 Effects/Balance/Locale 专项。
 - 首次 III 迁移 FULL，按依赖顺序验收与合并；最终冻结不扩展玩法，不升级版本、不重打正式 APK、不自动部署。
+
+
+## RELEASE RELAY I · 畅通无阻（2026-12-04，非生产候选）
+- 本轮按实际已安装 Game Dev Studio V4.2 主 Skill、V4.1 权限预检、release-relay、release-relay-integration、请求 schema 及 ops-handoff 参考执行。项目设计、真实权限证据、测试与阻塞见 docs/RELEASE-RELAY-I.md。
+- 实际 main protected=false、rulesets=[]、详细保护接口 403；未验证独立可信批准、保护账本及事件触发。仅候选实现严格请求模型、SQLite 事务幂等测试、独立 FULL 关联 guard 和真实 Python 测试入口。不开启自动 Issue 调度、不授 Actions:write、不触及签名工作流、密钥、正式 APK 或生产环境。不得声称本地 SQLite 是保护的跨 runner 持久账本。保留手动/Codex fallback、原七项 FULL、SMART 累计与原发布门禁；迁移 PR 首轮 FULL。未经真实保护及独立隔离演练不得启用接力。
+- main CI 47249760001 attempt 1 Journey cancelled；其余七项成功，已成功请求原 job 144762312648 重跑，结果待验。正式 APK versionCode 1 不动。冻结玩法与版本、不自动部署；待候选验收和安全阻塞解决，不合并本候选。

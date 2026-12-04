@@ -1037,3 +1037,9 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 用户明确要求参考 ROAD FURY XI 固定 HTTP 网页壳，不要求 HTTPS，不输入服务器地址。生产固定 http://www.xueshanshenjiu.com/banyu/；仅该域允许明文，导航仅允许游戏入口，同域标准 HTTPS 升级可用，证书拒绝/无 JS 权限桥/签名更新源不变。启动、重试均自动连接，移除设置与旧地址读取，保留横屏沉浸、返回、WebSocket、存档及包名。HTTP 非加密，旧 HTTPS WebView 身份不同源；不迁移或删除服务器数据。
 - debug 仅用独立模拟器 /banyu/ HTTP 入口，真实 FastAPI 根资源和 WS 保留；新增固定 URL、拒绝恶意主机/端口/路径、旧配置忽略、自动启动无输入断言，原横屏/登录/连接/返回/替换安装门禁保留。上一轮 APK 子路径 CI 47184282959 成功。当前环境公网 DNS 无法解析生产域名，用户已确认网页 APK 下载成功，但不等同新 APK 公网启动验收。
 - 原生外壳变化按既有 FULL 门禁验收，不修改游戏运行时、数据、网页版本或现有正式三件套。候选通过后合并 main，再获取精确 main 独立 FULL 证据，原 Frica 签名 versionCode 2 发布三件套；不得用 debug 包代替正式包，不自动部署。尚未完成构建/模拟器/签名/真机，不报告通过。
+
+
+## RELEASE RELAY I · 畅通无阻（2026-12-04，非生产候选）
+- 本轮按实际已安装 Game Dev Studio V4.2 主 Skill、V4.1 权限预检、release-relay、release-relay-integration、请求 schema 及 ops-handoff 参考执行。项目设计、真实权限证据、测试与阻塞见 docs/RELEASE-RELAY-I.md。
+- 实际 main protected=false、rulesets=[]、详细保护接口 403；未验证独立可信批准、保护账本及事件触发。仅候选实现严格请求模型、SQLite 事务幂等测试、独立 FULL 关联 guard 和真实 Python 测试入口。不开启自动 Issue 调度、不授 Actions:write、不触及签名工作流、密钥、正式 APK 或生产环境。不得声称本地 SQLite 是保护的跨 runner 持久账本。保留手动/Codex fallback、原七项 FULL、SMART 累计与原发布门禁；迁移 PR 首轮 FULL。未经真实保护及独立隔离演练不得启用接力。
+- main CI 47249760001 attempt 1 Journey cancelled；其余七项成功，已成功请求原 job 144762312648 重跑，结果待验。正式 APK versionCode 1 不动。冻结玩法与版本、不自动部署；待候选验收和安全阻塞解决，不合并本候选。

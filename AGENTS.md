@@ -24,3 +24,9 @@
 - 接手先读固定通用 Skill、项目 Skill、[真实 CI 矩阵](docs/CI-REVOLUTION-III.md)。按累计 diff、真实依赖、实际入口选 FAST + 必要 SMART；核心/依赖/未知/迁移 FULL，正式独立 FULL 不变。
 - 已授权阶段滚动开发，不等待日常远端 CI；下一轮复查前序证据，仅修确认失败项，高风险及依赖合并门禁不绕过；同树证据不代替正式发布。
 - 每轮明确实际成果、玩家体验、实际 CI 与选择原因、已通过/未测/失败、main/版本/APK/部署/冻结。非 FINAL 且有规划下一阶段：2–4 项具体预告、体验/验收/边界，可行时轻量预演并明确结果及限制；一键继续携带证据，不提前实现。适用时 1–3 张原创动漫演示并明确非实机，纯 CI/文档可省略。冻结即收官。
+
+
+## RELEASE RELAY I · 畅通无阻（2026-12-04，非生产候选）
+- 本轮按实际已安装 Game Dev Studio V4.2 主 Skill、V4.1 权限预检、release-relay、release-relay-integration、请求 schema 及 ops-handoff 参考执行。项目设计、真实权限证据、测试与阻塞见 docs/RELEASE-RELAY-I.md。
+- 实际 main protected=false、rulesets=[]、详细保护接口 403；未验证独立可信批准、保护账本及事件触发。仅候选实现严格请求模型、SQLite 事务幂等测试、独立 FULL 关联 guard 和真实 Python 测试入口。不开启自动 Issue 调度、不授 Actions:write、不触及签名工作流、密钥、正式 APK 或生产环境。不得声称本地 SQLite 是保护的跨 runner 持久账本。保留手动/Codex fallback、原七项 FULL、SMART 累计与原发布门禁；迁移 PR 首轮 FULL。未经真实保护及独立隔离演练不得启用接力。
+- main CI 47249760001 attempt 1 Journey cancelled；其余七项成功，已成功请求原 job 144762312648 重跑，结果待验。正式 APK versionCode 1 不动。冻结玩法与版本、不自动部署；待候选验收和安全阻塞解决，不合并本候选。
