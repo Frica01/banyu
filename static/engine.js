@@ -552,7 +552,7 @@ export function studioFurniture67(item,style,side,w,h){
 }
 // Beta 4.7.4: preserve the painted map silhouette; refine pigment and natural scenery.
 const landscapeModes474=new Set(['home','town','forest','mountain']);
-const landscapePalette474={home:[.14,3,5,2],town:[.11,5,2,-1],forest:[.12,-2,5,1],mountain:[.15,1,3,5]};
+const landscapePalette474={home:[.14,3,5,2],town:[.11,5,2,-1],forest:[.12,-2,5,1],mountain:[.15,1,3,5],coastfarm:[.14,3,4,1],bamboo:[.15,-1,4,2]};
 const landscapeDefault474=[.12,0,0,0];
 export function landscapePixel474(r,g,b,x,y,mode,out=[0,0,0],brushHint=null){
   const l=.299*r+.587*g+.114*b;
@@ -568,9 +568,7 @@ export function landscapePixel474(r,g,b,x,y,mode,out=[0,0,0],brushHint=null){
   out[2]=Math.max(0,Math.min(255,Math.round(b*keep+base+style[3]+grass+water*6-earth*3)));
   return out;
 }
-export function studioLandscape474(image,mode,sx=0,sy=0,w=image.width,h=image.height){
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,sx,sy,w,h,0,0,w,h);
+function gradeLandscape474(ctx,w,h,mode){
   const im=ctx.getImageData(0,0,w,h),d=im.data,p=[0,0,0];
   const xPhase=new Float64Array(w),xHash=new Int32Array(w);
   for(let x=0;x<w;x++){xPhase[x]=x*.115;xHash[x]=Math.imul(x+31,374761393);}
@@ -582,8 +580,60 @@ export function studioLandscape474(image,mode,sx=0,sy=0,w=image.width,h=image.he
       landscapePixel474(d[i],d[i+1],d[i+2],x,y,mode,p,brush);d[i]=p[0];d[i+1]=p[1];d[i+2]=p[2];
     }
   }
-  ctx.putImageData(im,0,0);return canvas;
+  ctx.putImageData(im,0,0);
 }
+export function studioLandscape474(image,mode,sx=0,sy=0,w=image.width,h=image.height){
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,sx,sy,w,h,0,0,w,h);
+  gradeLandscape474(ctx,w,h,mode);return canvas;
+}
+
+// LIVING WORLD I: a two-district miniature art pilot.
+// All marks are ground paint, not colliders or interactive entities. Texture-space
+// centres deliberately sit off the existing paths and away from discovery targets.
+const miniatureBeds474={
+  coastfarm:[[160,150],[310,316],[382,213],[637,123],[600,344],[840,329],[285,110]],
+  bamboo:[[164,157],[322,133],[408,249],[269,330],[651,350],[835,273],[750,109]]
+};
+const miniatureColors474={
+  coastfarm:{shadow:'#486d5c',wash:'#b7b78a',leaf:'#648961',lit:'#a9ba82',petal:['#e5d5a7','#d7b59b','#f0dfbd']},
+  bamboo:{shadow:'#3b6554',wash:'#a7b48a',leaf:'#527a61',lit:'#98b78c',petal:['#d6dcb0','#c9c3a2','#e5ddbc']}
+};
+export function miniatureBedPlan474(mode){
+  const beds=miniatureBeds474[mode];if(!beds)return [];
+  return beds.map(([x,y],i)=>{
+    let seed=(Math.imul(i+1,2654435761)^(mode==='bamboo'?0x4ba17:0x6ca51))>>>0;
+    const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    return {x,y,rx:16+rand()*10,ry:6+rand()*4,stems:Array.from({length:12},(_,j)=>({
+      x:x+(rand()-.5)*30,y:y+(rand()-.5)*12,h:3+rand()*5,lean:(rand()-.5)*5,flower:j%5===0,petal:j%3
+    }))};
+  });
+}
+export function paintMiniatureGround474(ctx,mode){
+  const palette=miniatureColors474[mode];if(!palette)return false;
+  const oval=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
+  const stem=(x,y,dx,dy,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+dx*.25,y+dy*.45,x+dx,y+dy);ctx.stroke();};
+  ctx.save();try{
+    ctx.lineCap='round';
+    for(const bed of miniatureBedPlan474(mode)){
+      // Warm, upper-left pigment and a translucent lower-right contact shadow.
+      oval(bed.x+3,bed.y+2,bed.rx+2,bed.ry+1,palette.shadow+'24');
+      oval(bed.x-2,bed.y-1,bed.rx,bed.ry,palette.wash+'38');
+      for(const s of bed.stems){
+        stem(s.x,s.y,s.lean,-s.h,palette.leaf+'c0',1.25);
+        stem(s.x,s.y-2,-3,-3,palette.lit+'b0',.9);
+        stem(s.x,s.y-2,3,-4,palette.leaf+'a0',.9);
+        if(s.flower){
+          oval(s.x+s.lean-1.2,s.y-s.h,1.5,1,palette.petal[s.petal]);
+          oval(s.x+s.lean+1.2,s.y-s.h,1.5,1,palette.petal[s.petal]);
+          oval(s.x+s.lean,s.y-s.h,.65,.65,'#a98e61');
+        }
+      }
+    }
+  }finally{ctx.restore();}
+  return true;
+}
+
 export function studioNature474(kind,mode,w,h){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d');ctx.scale(w/200,h/240);
@@ -1714,6 +1764,8 @@ export function createGame(readState, options = {}) {
       }
       // Near-entry ground details stay in the first mobile camera viewport.
       for(let i=0;i<18;i++){const x=120+rand()*230,y=306+rand()*64;oval(x,y,5+rand()*6,2,'#c2bba17a');if(i%3===0)path('M'+x+' '+y+'q-4 -5 -3 -10M'+x+' '+y+'q4 -7 5 -11',null,bay?'#7a9369':'#557d5b',1.4);}
+      // The pilot is baked once into the existing canvas, not an extra texture.
+      if(paintMiniatureGround474(ctx,mode))gradeLandscape474(ctx,1000,432,mode);
       tex.refresh();
       // Tiny reusable sprites for wildlife and treasure, allocated only on first entry.
       const make=(id,w,h,draw)=>{if(this.textures.exists(id))return;const v=this.textures.createCanvas(id,w,h);draw(v.context);v.refresh();};
@@ -1772,6 +1824,8 @@ export function createGame(readState, options = {}) {
         for(let i=0;i<410;i++){const x=70+rand()*855,y=56+rand()*289;if(Math.hypot((x-550)/90,(y-187)/64)<1.13||Math.hypot((x-775)/77,(y-274)/55)<1.1)continue;oval(ctx,x,y,1+rand()*3,1, i%7===0?'#e4d1ab':'#78966e');}
         for(let i=0;i<24;i++){const x=65+i*36,y=52+Math.sin(i*1.6)*8;oval(ctx,x,y,15,7,'#688969');oval(ctx,x-5,y-4,12,9,'#759768');}
         for(let i=0;i<18;i++){const x=65+i*50,y=361+Math.sin(i)*10;oval(ctx,x,y,11,5,'#b2ad90');}
+        // Same pigment, contact shadows and quiet flora as the bamboo pilot.
+        if(paintMiniatureGround474(ctx,'coastfarm'))gradeLandscape474(ctx,1000,432,'coastfarm');
       });
       make('coastfarm-coop',160,132,ctx=>{
         oval(ctx,81,120,65,9,'#526a53');path(ctx,'M25 52H132V116H25Z','#c5ab80','#776d55',3);

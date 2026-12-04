@@ -1108,3 +1108,10 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - APK V4 Scoped CI 特定 main push 或手动启动：scope 实际分类自测与基线核查，再原 FULL 的 android、apk 两项完整执行（仅增加 needs: scope），保留 debug/unsigned 构建、模拟器真实 WebView/安装/更新链路/错误证书、截图、Docker/HTTP 下载与校验。没有另外的 GPU/Visual/Mobile/Journey/Immersive 全量作业。SMART 仍可能因整游戏 FULL 收据不足而红灯，不能视为整游戏放行。
 - 正式签名先检查原精确 FULL；仅缺失时接受该精确 main 最新可信 APK V4 Scoped CI scope/android/apk 三项全部真实成功，检查 repo/workflow/path/SHA/attempt/jobs、原基线与 main 未移动；限定 auto/空/4，旧版仍须 V3；不接受失败、缺失、运行中或错误范围。原包名、Frica 证书、版本递增、签名和三件套归档保留。正式签名仍为手动，不自动部署。
 - 提交前实际执行门禁源码 28 项断言（JS 隔离、模拟 API 数据），对照两个真实工作流作业与原 FULL 除依赖 scope 外完全一致。实际 GitHub 专项、实体机、公网及正式签名尚未验证。用户已授权合并；真实 SHA/run 以回读为准，禁止为补文档制造新提交使单次例外失效。正式 APK 仍 V3。
+
+
+## LIVING WORLD I · 微缩如画（2026-12-04，独立候选）
+- 用户重新解冻四项体验线（微缩世界美术、NPC、任务节奏、自然探索）；实际安装 Game Dev Studio V4.8.1，加载 engine-phaser、craft-assets、style-cartoon、craft-world-ai；当前阶段仅两张代表图海岸牧场/听风竹林，后续 II/III/IV/FINAL 见 docs/LIVING-WORLD.md。核对正式 V4 签名 47330051255 success、源 2990b4a、main 2e138d23c40d9d1689002351c704db416f307f60、SHA256 178c3747b5b2a7a028ea52949559ed34b2626ef027b026f846cdff91f8febdc8；不重打包，不部署；原 V4 单次例外不扩展。
+- 历史真实截图（Mobile artifact 15820942535）家园/小镇/竹林目视：竹林平面色块与重复物件，微缩材质不一致。I 实现：复用原 landscape474 像素着色，抽取同一 gradeLandscape474 并在两处现有 CanvasTexture 创建时原地处理；每图 7 簇、84 株低矮植被，固定种子、局部接触阴影、上左暖光、分区淡花色。无新增纹理/图片请求/每帧生成/碰撞/交互；不动其他区域、服务端位置、奖励、存档。更新入口脚本缓存参数 livingworld1，不升级运行时版本。
+- 在 JS 隔离从修改后的实际 engine.js 提取函数执行新增 2 项原样测试，共 2859 次断言（画布命令记录器、色彩范围、种子重现、有限密度及未覆盖地图回退），不是完整 Node/Phaser/实际截图。原 landscape474 测试保留，并在原 Mobile 实际地图到达/过场隐藏后增加两张实图取证。容器无法解析 GitHub，不能完整 checkout 或运行实际浏览器；真实截图、实体机、完整回归尚未取得。共享 engine/diorama 属原 FULL 风险且历史累计未满足，现有 SMART 不自动启动 FULL；保留原发布门禁，独立候选先滚动开发，最终实际验收，不用旧截图冒充新截图。
+- 本阶段不改 Android、APK 三件套、CI 规则或服务端，不升级、不合并 main、不自动部署。候选 HEAD/PR 以实际回读为准。下一阶段：先复查实际 I 证据，再逐步实施五居民状态机/日程与对话语境，不盲目扩大资产。

@@ -904,6 +904,9 @@ def run(browser,label,w,h,touch):
         page.locator('#worldMap').click();page.locator('#worldChart [aria-label="海岸牧场"]').click();page.locator('#atlasAuto').click()
         page.wait_for_function("banyuDiagnostics().player?.scene==='coastfarm'&&banyuDiagnostics().zoomAllowed",timeout=60000)
         page.screenshot(path=str(OUT/f'rebirth-ii-farm-{label}.png'))
+        # LIVING WORLD I: capture actual world after the arrival banner, not a concept image.
+        page.wait_for_function("!banyuDiagnostics().arrivalPending&&document.querySelector('#arrivalBanner').hidden",timeout=12000)
+        page.screenshot(path=str(OUT/f'living-world-ii-farm-{label}.png'))
         if not page.locator('#farmOpen').is_visible():page.locator('#moreToggle').click()
         page.locator('#farmOpen').click();assert page.locator('#farmDialog').is_visible()
         assert page.locator('#farmDialog > #farmTabs').count()==1
@@ -940,6 +943,9 @@ def run(browser,label,w,h,touch):
         page.locator('#worldMap').click();page.locator('#worldChart [aria-label="听风竹林"]').click();page.locator('#atlasAuto').click()
         page.wait_for_function("banyuDiagnostics().player?.scene==='bamboo'&&banyuDiagnostics().zoomAllowed",timeout=90000)
         page.screenshot(path=str(OUT/f'rebirth-v-bamboo-{label}.png'))
+        # LIVING WORLD I: capture actual world after the arrival banner, not a concept image.
+        page.wait_for_function("!banyuDiagnostics().arrivalPending&&document.querySelector('#arrivalBanner').hidden",timeout=12000)
+        page.screenshot(path=str(OUT/f'living-world-v-bamboo-{label}.png'))
         page.locator('#worldMap').click();page.locator('#worldChart [aria-label="失落遗迹"]').click();page.locator('#atlasAuto').click()
         page.wait_for_function("banyuDiagnostics().player?.scene==='lostruins'&&banyuDiagnostics().zoomAllowed",timeout=60000)
         page.screenshot(path=str(OUT/f'rebirth-v-ruins-{label}.png'))

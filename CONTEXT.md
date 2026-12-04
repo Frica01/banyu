@@ -1,16 +1,16 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-04，APK V4 · 最小化 CI；用户授权单次项目例外，父提交 dda4bb8efc0377480cba73a78afa88b080d6f6db，实际 SHA/run 待回读；正式 APK V3。
+> 2026-12-04，LIVING WORLD I · 微缩如画，独立候选 living-world/01-miniature；用户授权四方向体验重构。main 正式 APK V4 已签名归档；不合并 main、不自动部署。
 
 ## 0. 快照
-- repo Frica01/banyu；本轮 main b0ca881ed337d04d46750bfeaf513f065ead5aa5 / tree e16d506175a782d053457a40bfd539b81f738f2c；SMART 47315577798 已结束：FAST、android-config success（日志 32 actual Java assertions + XML）；FULL evidence required (manual) failure（精确 SHA 无独立 FULL），未自动启动重型作业。历史 47296526912 a2 failure、47296374477 cancelled 保留；#43 候选 47284816430 a3 8项 success 非当前发布证据。用户报告新服务已部署、旧服务与存档已删除；公网未验。
+- repo Frica01/banyu；本阶段实际 main 2e138d23c40d9d1689002351c704db416f307f60 / tree c6561dc56f1e4fe5bda50696448854b0332ffe86；APK V4 专项 47319366253 三项 success，正式签名 47330051255 success，归档 main 2e138d23c40d9d1689002351c704db416f307f60。旧整游戏 SMART 47319366322 failure（独立 FULL 收据缺失），本次单次 V4 例外已结束，不用于新玩法/整游戏发布。公网/实体机未独立验收。
 - [DEVELOPMENT.md](DEVELOPMENT.md) 完整开发史，[TEST-REPORT.md](TEST-REPORT.md) 实测史，[CHANGELOG.md](CHANGELOG.md) 版本史，[项目 Skill](.agents/skills/game-development-workflow/SKILL.md) 实际合同。[原文件清单/迁移映射](docs/history/CONTEXT-MIGRATION-2026-12-04.md)、[原 AGENTS 全文](docs/history/AGENTS-before-context-2026-12-04.md)。原固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a。历史“当前”“候选”“最高优先级”按当时语境，不覆盖实时事实。
 
 ## 1. 产品、授权、版本
 - 温馨、养成、碎片化、同步/异步共同生活，单人或双人都有可玩路径；主线提供方向而非强制。不引入强制签到、连续登录、宠物死亡、衰减、付费抽卡、限时绝版、强制战斗；收藏不额外发经济奖励。Phaser 主线，Three.js 实验非维护目标，原创/授权素材。
-- limited_unfreeze：仅本次 V4 专项 CI/单次签名门禁及文档，授权合并，不改游戏/Android 生产代码、原 FULL/整游戏发布门禁，不自动签名或部署；#40/#41 暂停。
+- limited_unfreeze：LIVING WORLD 四方向，阶段 I 仅海岸牧场与竹林美术样板，保持旧玩法/存档/联机、Phaser、原 APK/版本和生产冻结；独立候选不合并，#40/#41 暂停。
 - 网页 R15 / bugfix15，Beta 4.7.6 美术系列继承 6.0 Alpha 8 等底层功能，非降级；五分钟游戏昼夜与现实成长分开。资源查询 ui=mobilepolish2，不是版本升级。正式 APK 与网页版本独立。
-- APK applicationId com.frica.banyu.android、versionCode 3、1680143 bytes、SHA256 0b9aec43dc6116ebaad51c0b592086b7c957fa4d8ade4261ed5eb5369b61fa25、公开证书指纹 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23。downloads/BANYU.apk、BANYU-SHA256.txt、android-update.json；签名源 8a357469c6035905568cdc3803aabc3a01d02665，独立 FULL 47276403048 a2 7项成功，签名 47280210677 signed success，归档 6067e2ffe6fed5d09a1b8420f80f2b4c5142585e。用户报告已重新部署、网页下载成功、旧 APP 更新 timeout；实际线上版本/安装包字节及手机网络细节未知，不把归档当上线。
-- v3 已包含全屏修复；旧 v2 须覆盖安装。v3 更新器仍旧 GitHub Raw，main 源码改为游戏服务器 downloads；main 已改为新 HTTPS 域名，正式 v3 仍旧入口。未来获授权正式签名后从新网页覆盖安装，开始新环境。
+- 正式 APK applicationId com.frica.banyu.android、versionCode 4、1680143 bytes、SHA256 178c3747b5b2a7a028ea52949559ed34b2626ef027b026f846cdff91f8febdc8、证书 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23，三件套 downloads/；签名 47330051255 success，源 2990b4a965a7fd81f1033787e3bfd9de4f436d32，归档 2e138d23c40d9d1689002351c704db416f307f60。
+- 正式 V4 使用新 HTTPS 域名与同源更新器。普通网页美术/玩法不需要重打 APK；未独立验证公网/实体机。
 
 ## 2. 实现导航与不变量
 - main.py FastAPI/Uvicorn、SQLite world JSON、WebSocket 房间锁、身份槽位、模拟/状态与持久化；/、/healthz、/ws/{code}。6–12位字母数字房间码，两槽共享世界，各自浏览器令牌、造型、私有回顾/心意；solo 等价路线。服务端权威校验位置、距离、解锁、金额、revision、重复奖励与重启恢复。保留旧 schema/衣装稳定 ID/房间/令牌/数据卷/协议；不重置存档、不伪造历史归属、不公开私人正文、不复制或清除身份。
@@ -60,7 +60,7 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - RISK-05 closed：文档迁移 main 8a357469c6035905568cdc3803aabc3a01d02665 / SMART 47275505470 success，后续独立 FULL 47276403048 a2 success。新候选原生改动 SMART FULL fallback a3 success；签名归档不当作新 SHA 的 FULL。
 
 ## 6. 下一步/接力
-合并固定候选后只查 APK V4 Scoped CI 的 scope/android/apk 实际结果；全部成功才手动签名 auto V4，原证书/包名/三件套不变；不自动部署。固定单次例外不能跨新提交；旧全站 FULL 收据仍缺失，不声称整游戏发布通过。公网/真机未验。停止额外开发，不为写文档造提交。
+LIVING WORLD I · 微缩如画：读 docs/LIVING-WORLD.md，回读候选/实际 CI，核查两个样板的实际图、移动及纹理预算。当前仅精确代码 helper/测试夹具通过；真实 Phaser/手机截图待验。按滚动开发处理确认失败，再进入 II 人间烟火，五居民个性日程与语境；不得冒称未执行的 FULL，累计原门禁保留，最终验收前不合并 main、不打包、不升级、不部署。
 
 ## 7. 历史索引
 原 DEVELOPMENT.md 固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a 全文保留：
@@ -81,3 +81,5 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - HIST-12：APK PIPELINE 独立候选，详 DEVELOPMENT 最新章节；历史 CI IV 已于 b0ca881 合并，实际 FAST/Android Config 成功，FULL 证据阻塞。
 
 - HIST-13：APK V4 最小化 CI，单次项目例外；详 DEVELOPMENT 最新章节。
+
+- HIST-14：APK V4 正式签名归档已完成，见 DEVELOPMENT 最新章节；LIVING WORLD 计划及 I 实际变更见 [docs/LIVING-WORLD.md](docs/LIVING-WORLD.md)。
