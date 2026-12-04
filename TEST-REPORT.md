@@ -249,3 +249,8 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - PR #42 HEAD 7b2af8b309914b84f11b88f89e398a7cdc9926b8 / SMART 47263740251 attempt 1 的 FAST + 七项 FULL fallback 全部成功，实际 Android 15807964313、Mobile 15808860905 截图目视复核；旧留边消失，普通/塔防共用键位及原双指断言通过。实图仍见小屏设施第三行裁切、水晶与右侧技能重叠，故仅修此二项。
 - 设施展开保持原锚点及 148px 宽，四个真实操作改两行两列（40px 高），去掉重复标题占行，不滚动；保留原塔类型、物资、建/升/回收逻辑、键位、摇杆。仅移动端 defense 渲染取景适度拉远并向预留的设施栏/技能区反向构图，依实际演员/水晶坐标及视口计算，不移动任何世界/碰撞/服务器坐标，原生全屏不再改。缓存查询键 mobilepolish2，游戏/正式 APK 版本不变。
 - 原 Mobile 断言不减，追加真实展开四按钮可见、无滚动、命中及 Phaser 实际水晶 sprite+ring 投影与战斗 HUD 不重叠（展开/闭合、模拟 native inset）。待新 HEAD CI 与实际截图；未通过不合并，保留原门禁，不改 CI 架构、不恢复 #40/#41、不签名、不自动部署。
+
+
+## APK HOTFIX · 一键更新（2026-12-04，候选）
+- 用户实机反馈：重新部署后网页下载 APK 成功，但旧 APP 更新下载弹出「已阻止更新 / timeout」。旧 updater 在下载阶段捕获异常，固定 GitHub Raw，8s连接/12s读取；真实手机 DNS/网络细节未确认。对照 ROAD FURY XI main 310667944dcbb9960c284cc9a08a71530cbe4988 ApkUpdater 的 gameUrl+downloads/，本候选将元数据与 APK 均固定至 GameEntry.startUrl(BuildConfig.DEBUG)+downloads/（生产 http://www.xueshanshenjiu.com/banyu/downloads/，debug 10.0.2.2:8771），不依赖动态网页 URL/元数据 URL，不跟随重定向，不扩大 HTTP 域、TLS/文件/JS 权限，不降低长度、SHA256、包名、严格递增、原证书、系统安装确认；超时提示中文。HTTP 传输可被干扰/阻断，不能替代签名真实性。若服务器缺三件套或返回重定向，原生安全拒绝；部署须配套反代 /banyu/downloads/→后端 /downloads/。
+- 正式 v3 已真实交付：签名源 8a357469c6035905568cdc3803aabc3a01d02665 独立 FULL 47276403048 a2 七项成功（a1 Nexus Launcher ANR、仅重跑 Android）；签名 47280210677 success、原证书、三件套 main 6067e2ffe6fed5d09a1b8420f80f2b4c5142585e；v3 仍旧更新器。新增候选仅原生 updater/现有 instrumentation/测试专用代理与文档。复用 CI 已构建 v1/v2 debug APK，测试专用 /banyu/downloads/ 返回真实 v2 包和 hash，使用真实 v1 包签名验证升级，同时拒绝同版本、长度、SHA、不同实际证书；原 3 tests 不减，网页实际正式包 HTTP/Docker/覆盖安装数据/全屏门禁保持。未实际执行新 CI，pending；不声称真机或公网成功。正式包不变；通过后另行授权 v4 签名，旧 v2/v3 用户从网页手工覆盖一次，不卸载、不清数据。#40/#41 保持暂停；不改 CI 架构/玩法/网页版本/存档，不自动部署。

@@ -1062,3 +1062,8 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 ## MEMORY REVOLUTION · 记忆永恒（2026-12-04，纯文档）
 - 按实际安装 V4.5（含 V4.4 context-management/template/migration 与 V4.5 short-handoff）完成分层文档；观察 main 85ac72af087ad25f17e912b249e17a6c96dff16a / SMART 47273980143 a1 success，#42 已合并同树，#40/#41 未合并、失败/暂停。根 CONTEXT 与精简 AGENTS，原 AGENTS 同 blob 归档，原开发史完整、项目 Skill 仅追加入口说明。源清单/字符/保真映射/接力审查见 docs/history/CONTEXT-MIGRATION-2026-12-04.md。
 - 无代码/玩法/数值/协议/存档/版本/APK/CI 架构/部署变化，不改候选。保持冻结，新迁移 commit/CI 待实际回读；原累计门禁，不为补号造提交，无下一阶段。
+
+
+## APK HOTFIX · 一键更新（2026-12-04，候选）
+- 用户实机反馈：重新部署后网页下载 APK 成功，但旧 APP 更新下载弹出「已阻止更新 / timeout」。旧 updater 在下载阶段捕获异常，固定 GitHub Raw，8s连接/12s读取；真实手机 DNS/网络细节未确认。对照 ROAD FURY XI main 310667944dcbb9960c284cc9a08a71530cbe4988 ApkUpdater 的 gameUrl+downloads/，本候选将元数据与 APK 均固定至 GameEntry.startUrl(BuildConfig.DEBUG)+downloads/（生产 http://www.xueshanshenjiu.com/banyu/downloads/，debug 10.0.2.2:8771），不依赖动态网页 URL/元数据 URL，不跟随重定向，不扩大 HTTP 域、TLS/文件/JS 权限，不降低长度、SHA256、包名、严格递增、原证书、系统安装确认；超时提示中文。HTTP 传输可被干扰/阻断，不能替代签名真实性。若服务器缺三件套或返回重定向，原生安全拒绝；部署须配套反代 /banyu/downloads/→后端 /downloads/。
+- 正式 v3 已真实交付：签名源 8a357469c6035905568cdc3803aabc3a01d02665 独立 FULL 47276403048 a2 七项成功（a1 Nexus Launcher ANR、仅重跑 Android）；签名 47280210677 success、原证书、三件套 main 6067e2ffe6fed5d09a1b8420f80f2b4c5142585e；v3 仍旧更新器。新增候选仅原生 updater/现有 instrumentation/测试专用代理与文档。复用 CI 已构建 v1/v2 debug APK，测试专用 /banyu/downloads/ 返回真实 v2 包和 hash，使用真实 v1 包签名验证升级，同时拒绝同版本、长度、SHA、不同实际证书；原 3 tests 不减，网页实际正式包 HTTP/Docker/覆盖安装数据/全屏门禁保持。未实际执行新 CI，pending；不声称真机或公网成功。正式包不变；通过后另行授权 v4 签名，旧 v2/v3 用户从网页手工覆盖一次，不卸载、不清数据。#40/#41 保持暂停；不改 CI 架构/玩法/网页版本/存档，不自动部署。

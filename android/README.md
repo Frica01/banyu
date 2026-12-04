@@ -7,7 +7,7 @@
 - Activity sensorLandscape、原生隐藏系统栏、刘海/手势安全边距，WebView 输入连接请求不全屏提取编辑，IME insets 暂时缩小可用区域；厂商输入法可忽略请求。原生前后台暂停输入、恢复现有连接、保留身份；不自动刷新活动，不改变 WebSocket 协议、存档和玩法。
 - UA BanyuAndroid 只作为布局提示，不作为可信权限。网页不再请求浏览器全屏/旋转或合成返回历史。Activity 先处理 IME，再调用同一个 backLayer，远征和双人邀请复用原协议，登录才弹原生退出确认；退出确认仅保留检查更新。旧网页部署未包含新 hook 时显示兼容提示，不静默关闭进行中的游戏。
 - App WebView 的 localStorage 与微信/浏览器相互隔离；不会自动搬运浏览器身份令牌。旧服务器数据不删除，已占满双人房间和旧单人身份的跨容器恢复需要原有身份迁移能力，不能承诺自动继承。不要清除 APK 数据或更换包名/签名。
-- 应用更新使用固定 GitHub HTTPS downloads，检查包名、严格递增 versionCode、32 MiB 上限、SHA256、安装包当前签名；系统安装器要求用户明确许可及确认。网页更新无需重新安装 APK，服务器部署仍由用户操作。
+- 应用更新使用固定游戏入口的 downloads（生产 http://www.xueshanshenjiu.com/banyu/downloads/，debug 独立模拟器）；不跟随重定向或元数据提供的 URL，HTTP 不具备传输真实性，安装信任以原签名为准；，检查包名、严格递增 versionCode、32 MiB 上限、SHA256、安装包当前签名；系统安装器要求用户明确许可及确认。网页更新无需重新安装 APK，服务器部署仍由用户操作。
 
 ## 最终门禁
 一次提交全部变更，PR SMART 因核心/CI 修改走 FULL fallback，保留原五项 FULL 并新增 android 作业；不为各模块反复触发 CI。Android job 构建候选调试版、unsigned release、instrumentation，API35 模拟器真实游戏后端、两方向原生窗口、WebView 登录、输入失焦、退出层、后台/前台、替换安装保留数据、真实截图。浏览器原测试仍验收单/双人协议和历史。实体机/真实输入法/系统手势/生产 HTTP 不等于模拟器；待实际复核。
@@ -17,7 +17,7 @@
 ```powershell
 powershell -ExecutionPolicy Bypass -File android/tools/setup-signing.ps1 -Repository Frica01/banyu
 ```
-已有签名不使用 -Initialize；如果确实没有任何旧 key，由所有者初始化并备份一次。Secrets: FRICA_ANDROID_KEYSTORE、FRICA_ANDROID_KEY_PASSWORD；变量 FRICA_ANDROID_CERT_SHA256。仓库连接器无法检查或读取这些秘密。正式签名只在 main 手动 [Android Stable Signed APK](https://github.com/Frica01/banyu/actions/workflows/android-stable.yml) 工作流，填写大于已发布 versionCode 的版本号（首版已交付，下一次需要构建时使用 2）。工作流从精确验收 SHA 构建、Frica 签名、验证、调用原导入脚本并将三件套一次性提交 main，无需下载后手工上传或额外导入工作流。保留 Actions artifact 供审计；任何校验失败或 main 已移动都阻止发布，禁止强推。仅正式 APK 发布，不触发生产部署。
+已有签名不使用 -Initialize；如果确实没有任何旧 key，由所有者初始化并备份一次。Secrets: FRICA_ANDROID_KEYSTORE、FRICA_ANDROID_KEY_PASSWORD；变量 FRICA_ANDROID_CERT_SHA256。仓库连接器无法检查或读取这些秘密。正式签名只在 main 手动 [Android Stable Signed APK](https://github.com/Frica01/banyu/actions/workflows/android-stable.yml) 工作流，填写大于已发布 versionCode 的版本号（正式 v3 已归档；本次修复候选后续若获授权，使用 4）。工作流从精确验收 SHA 构建、Frica 签名、验证、调用原导入脚本并将三件套一次性提交 main，无需下载后手工上传或额外导入工作流。保留 Actions artifact 供审计；任何校验失败或 main 已移动都阻止发布，禁止强推。仅正式 APK 发布，不触发生产部署。
 
 下方命令保留为离线人工应急工具，日常发布无需执行：
 ```bash

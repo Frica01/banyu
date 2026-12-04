@@ -17,13 +17,12 @@ import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.*;
 
-// HTTPS metadata is not a trust root. Only the installed package's signer is trusted;
+// HTTP/HTTPS metadata is not a trust root. Only the installed package's signer is trusted;
 // Android's package installer independently verifies the APK before replacement.
 final class ApkUpdater implements AutoCloseable {
     static final int UNKNOWN_SOURCES=72;
     static final long LIMIT=32L*1024*1024;
     private final Activity activity;
-    private final String base;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private boolean busy,closed;
     private Offer pending;
@@ -32,7 +31,7 @@ final class ApkUpdater implements AutoCloseable {
 
     ApkUpdater(Activity activity){
         this.activity=activity;
-        this.base="https://raw.githubusercontent.com/Frica01/banyu/main/downloads/";
+        // Same fixed game server as ROAD FURY XI. Never accept a URL from metadata.
     }
     static final class Offer {
         final long version,bytes;
@@ -55,35 +54,47 @@ final class ApkUpdater implements AutoCloseable {
         for(Signature sig:s)out.add(hex(MessageDigest.getInstance("SHA-256").digest(sig.toByteArray())));
         return out;
     }
-    private int flags(){return Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;}
+    static int flags(){return Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;}
     private PackageInfo installed() throws Exception{return activity.getPackageManager().getPackageInfo(activity.getPackageName(),flags());}
     private static String hex(byte[] bytes){StringBuilder b=new StringBuilder();for(byte x:bytes)b.append(String.format(Locale.ROOT,"%02x",x&255));return b.toString();}
-    private byte[] readMetadata() throws Exception {
+    static String updateBase(boolean debug){return GameEntry.startUrl(debug)+"downloads/";}
+    static byte[] readMetadata() throws Exception {
         HttpURLConnection c=connect("android-update.json");
         try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] b=new byte[2048]; int n;while((n=in.read(b))!=-1){if(out.size()+n>8192)throw new IOException("更新信息过大");out.write(b,0,n);}
             return out.toByteArray();
         }finally{c.disconnect();}
     }
-    private HttpURLConnection connect(String name) throws Exception{
+    private static HttpURLConnection connect(String name) throws Exception{
         // No server supplied URLs, redirects, file://, credentials or external hosts.
-        HttpURLConnection c=(HttpURLConnection)new URL(base+name).openConnection();
+        if(!"android-update.json".equals(name)&&!"BANYU.apk".equals(name))throw new IOException("不支持的更新文件");
+        HttpURLConnection c=(HttpURLConnection)new URL(updateBase(BuildConfig.DEBUG)+name).openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(12000);c.setUseCaches(false);
         c.setRequestProperty("Accept-Encoding","identity");
-        int status=c.getResponseCode();
-        if(status!=200){c.disconnect();throw new IOException(status==404?"服务器尚未提供新版 APK":"更新服务器返回 "+status);}
-        return c;
+        try{
+            int status=c.getResponseCode();
+            if(status!=200)throw new IOException(status==404?"服务器尚未提供新版 APK":"更新服务器返回 "+status);
+            return c;
+        }catch(Exception e){c.disconnect();throw e;}
     }
-    private void verify(File file,Offer offer) throws Exception{
+    // Package-private test seams exercise the very same HTTP, file and signer checks.
+    static void downloadTo(File file,Offer offer) throws Exception{
+        HttpURLConnection c=connect("BANYU.apk");
+        try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(file)){
+            byte[] b=new byte[8192];int n;long total=0;
+            while((n=in.read(b))!=-1){total+=n;if(total>offer.bytes||total>LIMIT)throw new IOException("安装包超出预期大小");out.write(b,0,n);}
+        }finally{c.disconnect();}
+    }
+    static void verifyFile(android.content.Context context,File file,Offer offer,PackageInfo old) throws Exception{
         if(file.length()!=offer.bytes)throw new IOException("安装包长度不符");
         MessageDigest digest=MessageDigest.getInstance("SHA-256");
         try(InputStream in=new FileInputStream(file)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)digest.update(b,0,n);}
         if(!hex(digest.digest()).equals(offer.sha))throw new IOException("SHA256 校验失败");
-        PackageInfo old=installed();
-        PackageInfo next=activity.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),flags());
+        PackageInfo next=context.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),flags());
         if(next==null||!old.packageName.equals(next.packageName)||version(next)!=offer.version||version(next)<=version(old))throw new IOException("包名或版本不兼容");
         if(!certificates(old).equals(certificates(next)))throw new IOException("签名不同，已阻止安装，原存档不会删除");
     }
+    private void verify(File file,Offer offer) throws Exception{verifyFile(activity,file,offer,installed());}
     private void ui(Runnable r){activity.runOnUiThread(()->{if(!closed&&!activity.isFinishing()&&!activity.isDestroyed())r.run();});}
     private void message(String title,String message){new AlertDialog.Builder(activity).setTitle(title).setMessage(message).setPositiveButton("确定",null).show();}
     private void startProgress(String s){busy=true;progress=new AlertDialog.Builder(activity).setTitle("伴屿 · 更新").setMessage(s).setCancelable(false).create();progress.show();}
@@ -101,7 +112,7 @@ final class ApkUpdater implements AutoCloseable {
                     new AlertDialog.Builder(activity).setTitle("发现新版 APK").setMessage("当前版本："+version(current)+"\n最新版本："+o.version+"\n下载 "+o.bytes+" 字节；仅接受同包名、同签名的新版本。网页游戏更新不需要重新安装。")
                         .setNegativeButton("稍后",null).setPositiveButton("下载并更新",(d,w)->download(o)).show();
                 });
-            }catch(Exception e){ui(()->{finishProgress();message("暂不能更新",e.getMessage()==null?"请稍后重试":e.getMessage());});}
+            }catch(Exception e){ui(()->{finishProgress();message("暂不能更新",e instanceof SocketTimeoutException?"检查更新超时，请检查游戏服务器网络后重试。":e.getMessage()==null?"请稍后重试":e.getMessage());});}
         });
     }
     private void download(Offer o){
@@ -113,16 +124,12 @@ final class ApkUpdater implements AutoCloseable {
                 File dir=new File(activity.getCacheDir(),"verified-updates");
                 if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("无法创建更新目录");
                 tmp=File.createTempFile("candidate-",".apk",dir);
-                HttpURLConnection c=connect("BANYU.apk");
-                try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(tmp)){
-                    byte[] b=new byte[8192];int n;long total=0;
-                    while((n=in.read(b))!=-1){total+=n;if(total>o.bytes||total>LIMIT)throw new IOException("安装包超出预期大小");out.write(b,0,n);}
-                }finally{c.disconnect();}
+                downloadTo(tmp,o);
                 verify(tmp,o);
                 File candidate=tmp;
                 ui(()->{finishProgress();if(verified!=null)verified.delete();verified=candidate;pending=o;requestInstall();});
                 tmp=null;
-            }catch(Exception e){ui(()->{finishProgress();message("已阻止更新",e.getMessage()==null?"下载或签名校验失败":e.getMessage());});}
+            }catch(Exception e){ui(()->{finishProgress();message("已阻止更新",e instanceof SocketTimeoutException?"更新下载超时，请检查游戏服务器网络后重试。":e.getMessage()==null?"下载或签名校验失败":e.getMessage());});}
             finally{if(tmp!=null)tmp.delete();}
         });
     }
