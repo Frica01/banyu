@@ -24,3 +24,10 @@
 执行入口：.github/ci/policy.json（精确路径、示例、入口清单），plan.cjs（累计 diff、FAST、自测、实际 checkout tree 收据），smart.sh（真实命令），.github/workflows/ci.yml（完整 FULL），release-gate.cjs（生产）。audio 是既有 FULL test 的音频逻辑断言独立 SMART 调用入口，原 FULL test 仍执行同一套断言；没有独立生产音频模块、实际浏览器播放、独立 Effects/Balance/Locale 专项，不宣称这些能力已完成。现有客户端及后端耦合需要保守 FULL/原门禁；只有另行授权才拆分。
 
 每轮实际成果 → 适用动漫概念演示（1–3 张，标明非实机；纯 CI/文档可省略）→ 实际验收与选择原因 → GitHub/版本/APK/部署/遗留 → 已规划下一阶段 2–4 项具体内容、轻量可行性预演及一键继续。无授权下一阶段或冻结则收官，不为排队反复点击，不把示意当证据；保留单/双人协议、旧存档、手机横屏、正式 APK 签名与版本。
+
+
+## ANDROID PRECISE CI · 精准验收（2026-12-04，候选）
+- 用户明确批准调整独立 Android 外壳分类及正式 APK 门禁；本轮优先解决简单外壳变更的过度全量验收，暂停 PR #40 RELEASE RELAY I 实验（其 Mobile 超时仍留原记录，不合并、不取消或覆盖失败）。已核实前序 main 47249760001 attempt 2 全部通过。
+- 新 policy.androidShellPaths 精确白名单：MainActivity、GameEntry、main/debug 网络安全 XML、AndroidShellTest、prefix_app fixture。此类变更运行 FAST + Android Shell Gate（真实原生模拟器、HTTP/WS、覆盖安装与 APK 下载 Docker/browser），不用额外 GPU/Visual/Journey/Audio/Balance；与其他已分类路径取并集，Android 已含 APK 时去重；未知、核心、Gradle/manifest/更新器/CI/正式三件套等不进入白名单，保守 FULL。原七个 FULL jobs、累计 diff 和正式网页/生产 release-gate 不变；新独立 gate 与 FULL 的原生和 APK job 文本必须一致，分类与证据自测覆盖混合及缺失作业。
+- APK 正式签名仍必须用户授权、精确 main SHA、原 Frica 密钥/证书/包名/递增版本/校验及原三件套归档检查。单一现有手动签名 workflow 先读独立 FULL CI（固定 ID 437829964、main workflow_dispatch、全部原七项实际成功，SMART/旧错树/缺证据不算），核实基线为当前祖先并核查累计 diff，仅白名单/纯 Markdown 或同 SHA 可进入 Android+APK 独立专项；任何非外壳差异须先对目标进行独立 FULL。首次本 CI 迁移本身仍需原 FULL 审查与一次独立 FULL 基线；后续纯外壳无需重复全量。签名工作流先真实跑两个专项（debug 候选版本与请求 version_code 一致），通过才进入原签名 job 并再次核对 main。调度接口缺失不通过 Issue 旁路、不降低门禁、不自动触发签名。
+- 本轮只改工程/文档，无游戏或 Android 运行时源码改动，无正式 APK 重打、游戏版本升级、生产部署或仓库权限修改。通用已安装 V4.2 本体不改；上述为用户明确批准的项目专用 APK 门禁，网页正式 FULL 保持原规。PR 尚待首次 FULL 与真实新专项验收。

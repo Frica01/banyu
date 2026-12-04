@@ -2,7 +2,7 @@
 // Narrow Android-only release gate; never authorizes a web/production release.
 const cp=require('node:child_process'),fs=require('node:fs'),assert=require('node:assert/strict');
 const cfg=JSON.parse(fs.readFileSync('.github/ci/policy.json','utf8'));
-const FULL_ID=437829964, SMART_ID=439475411;
+const FULL_ID=437829964;
 const repo=cfg.repository;
 const git=(...a)=>cp.execFileSync('git',a,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();
 const api=p=>JSON.parse(cp.execFileSync('gh',['api',p],{encoding:'utf8',maxBuffer:32*1024*1024}));
@@ -12,13 +12,13 @@ function scopeAllowed(paths){
 function runType(r){
  if(r.status!=='completed'||r.conclusion!=='success'||r.head_branch!=='main'||!r.head_sha||r.head_repository?.full_name!==repo)return null;
  if(r.workflow_id===FULL_ID&&r.event==='workflow_dispatch')return 'full';
- if(r.workflow_id===SMART_ID&&r.event==='push')return 'smart';
  return null;
 }
 function completeJobs(jobs,kind){
- const names=kind==='full'?cfg.fullJobs:['FAST CI',...cfg.fullJobs.map(n=>'FULL fallback / '+n)];
+ if(kind!=='full')return false;
+ const names=cfg.fullJobs;
  return names.every(n=>jobs.some(j=>j.name===n&&j.status==='completed'&&j.conclusion==='success')) &&
-  jobs.every(j=>j.status==='completed'&&(j.conclusion==='success'||(kind==='smart'&&j.conclusion==='skipped'&&j.name.startsWith('SMART '))));
+  jobs.every(j=>j.status==='completed'&&j.conclusion==='success');
 }
 function ancestor(a,b){try{git('merge-base','--is-ancestor',a,b);return true}catch{return false}}
 function diff(a,b){return cp.execFileSync('git',['diff','--name-only','--no-renames','-z',a,b],{encoding:'utf8',maxBuffer:32*1024*1024}).split('\0').filter(Boolean)}
@@ -28,10 +28,9 @@ function selftest(){
  const r={workflow_id:FULL_ID,status:'completed',conclusion:'success',head_branch:'main',head_sha:'a',head_repository:{full_name:repo},event:'workflow_dispatch'};
  const j=cfg.fullJobs.map(name=>({name,status:'completed',conclusion:'success'}));
  assert.equal(runType(r),'full');assert.equal(runType({...r,event:'pull_request'}),null);assert.equal(runType({...r,conclusion:'cancelled'}),null);
- assert.equal(runType({...r,workflow_id:SMART_ID,event:'push'}),'smart');assert.equal(runType({...r,head_repository:{full_name:'other/repo'}}),null);
+ assert.equal(runType({...r,workflow_id:439475411,event:'push'}),null);assert.equal(runType({...r,head_repository:{full_name:'other/repo'}}),null);
  assert(completeJobs(j,'full'));assert(!completeJobs(j.slice(1),'full'));assert(!completeJobs([{...j[0],conclusion:'failure'},...j.slice(1)],'full'));
- const smart=[{name:'FAST CI',status:'completed',conclusion:'success'},...j.map(x=>({...x,name:'FULL fallback / '+x.name}))];
- assert(completeJobs(smart,'smart'));assert(!completeJobs(smart.slice(1),'smart'));assert(!completeJobs([smart[0]],'smart'));
+ assert(!completeJobs(j,'smart'));
  console.log('PASS Android release scope, fixed workflow IDs, exact main history, complete job and negative cases');
 }
 selftest();
@@ -41,8 +40,8 @@ try{
  if(process.env.GITHUB_REPOSITORY!==repo||process.env.GITHUB_REF!=='refs/heads/main'||sha!==process.env.GITHUB_SHA)throw Error('exact main checkout required');
  if(git('ls-remote','origin','refs/heads/main').split(/\s+/)[0]!==sha)throw Error('main moved');
  const runs=[];
- // Fixed workflow IDs; only actual main FULL runs or complete main fallback runs qualify as game baseline.
- for(const id of [FULL_ID,SMART_ID]){
+ // Independent exact-main FULL only; no SMART fallback can establish a release baseline.
+ for(const id of [FULL_ID]){
   const page=api('repos/'+repo+'/actions/workflows/'+id+'/runs?branch=main&status=success&per_page=100');
   runs.push(...page.workflow_runs);
  }
