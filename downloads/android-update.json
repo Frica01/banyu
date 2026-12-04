@@ -1,7 +1,7 @@
 {
   "packageName": "com.frica.banyu.android",
-  "versionCode": 2,
+  "versionCode": 3,
   "size": 1680143,
-  "sha256": "7509b6b225b513256ada3a1dde4223af67a7b8bb4c2a4b8f4e3580aa99e4a0ab",
+  "sha256": "0b9aec43dc6116ebaad51c0b592086b7c957fa4d8ade4261ed5eb5369b61fa25",
   "signerSha256": "83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23"
 }
