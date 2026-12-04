@@ -1,6 +1,15 @@
 name: FULL CI
 on:
   workflow_dispatch:
+    inputs:
+      target_sha:
+        description: 'Optional exact commit SHA for controlled FULL correlation'
+        required: false
+        type: string
+      request_id:
+        description: 'Optional request correlation ID (not authorization)'
+        required: false
+        type: string
   workflow_call:
   push:
     tags: ['v*', 'release-*', 'candidate-*']
@@ -11,12 +20,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact checkout and optional FULL request correlation
+        env:
+          REQUEST_TARGET: ${{ github.event.inputs.target_sha || '' }}
+          REQUEST_ID: ${{ github.event.inputs.request_id || '' }}
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = "$GITHUB_SHA"
+          if [[ -n "$REQUEST_TARGET" || -n "$REQUEST_ID" ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            [[ "$REQUEST_TARGET" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$REQUEST_ID" =~ ^[a-z0-9][a-z0-9-]{7,63}$ ]]
+            test "$head" = "$REQUEST_TARGET"
+          fi
+          printf 'FULL checkout head=%s tree=%s request=%s\n' "$head" "$tree" "$REQUEST_ID"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: V4.2 non-production relay model checks (no API or secrets)
+        run: python .github/ci/test_release_relay_preview.py
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m unittest discover -s tests -p 'test_*.py'
       - run: node --check static/diorama.js && node --check static/engine.js
@@ -65,6 +92,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact checkout and optional FULL request correlation
+        env:
+          REQUEST_TARGET: ${{ github.event.inputs.target_sha || '' }}
+          REQUEST_ID: ${{ github.event.inputs.request_id || '' }}
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = "$GITHUB_SHA"
+          if [[ -n "$REQUEST_TARGET" || -n "$REQUEST_ID" ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            [[ "$REQUEST_TARGET" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$REQUEST_ID" =~ ^[a-z0-9][a-z0-9-]{7,63}$ ]]
+            test "$head" = "$REQUEST_TARGET"
+          fi
+          printf 'FULL checkout head=%s tree=%s request=%s\n' "$head" "$tree" "$REQUEST_ID"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -86,6 +129,22 @@ jobs:
     timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact checkout and optional FULL request correlation
+        env:
+          REQUEST_TARGET: ${{ github.event.inputs.target_sha || '' }}
+          REQUEST_ID: ${{ github.event.inputs.request_id || '' }}
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = "$GITHUB_SHA"
+          if [[ -n "$REQUEST_TARGET" || -n "$REQUEST_ID" ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            [[ "$REQUEST_TARGET" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$REQUEST_ID" =~ ^[a-z0-9][a-z0-9-]{7,63}$ ]]
+            test "$head" = "$REQUEST_TARGET"
+          fi
+          printf 'FULL checkout head=%s tree=%s request=%s\n' "$head" "$tree" "$REQUEST_ID"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -105,6 +164,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact checkout and optional FULL request correlation
+        env:
+          REQUEST_TARGET: ${{ github.event.inputs.target_sha || '' }}
+          REQUEST_ID: ${{ github.event.inputs.request_id || '' }}
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = "$GITHUB_SHA"
+          if [[ -n "$REQUEST_TARGET" || -n "$REQUEST_ID" ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            [[ "$REQUEST_TARGET" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$REQUEST_ID" =~ ^[a-z0-9][a-z0-9-]{7,63}$ ]]
+            test "$head" = "$REQUEST_TARGET"
+          fi
+          printf 'FULL checkout head=%s tree=%s request=%s\n' "$head" "$tree" "$REQUEST_ID"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -124,6 +199,22 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact checkout and optional FULL request correlation
+        env:
+          REQUEST_TARGET: ${{ github.event.inputs.target_sha || '' }}
+          REQUEST_ID: ${{ github.event.inputs.request_id || '' }}
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = "$GITHUB_SHA"
+          if [[ -n "$REQUEST_TARGET" || -n "$REQUEST_ID" ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            [[ "$REQUEST_TARGET" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$REQUEST_ID" =~ ^[a-z0-9][a-z0-9-]{7,63}$ ]]
+            test "$head" = "$REQUEST_TARGET"
+          fi
+          printf 'FULL checkout head=%s tree=%s request=%s\n' "$head" "$tree" "$REQUEST_ID"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -143,6 +234,22 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact checkout and optional FULL request correlation
+        env:
+          REQUEST_TARGET: ${{ github.event.inputs.target_sha || '' }}
+          REQUEST_ID: ${{ github.event.inputs.request_id || '' }}
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = "$GITHUB_SHA"
+          if [[ -n "$REQUEST_TARGET" || -n "$REQUEST_ID" ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            [[ "$REQUEST_TARGET" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$REQUEST_ID" =~ ^[a-z0-9][a-z0-9-]{7,63}$ ]]
+            test "$head" = "$REQUEST_TARGET"
+          fi
+          printf 'FULL checkout head=%s tree=%s request=%s\n' "$head" "$tree" "$REQUEST_ID"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -195,6 +302,22 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact checkout and optional FULL request correlation
+        env:
+          REQUEST_TARGET: ${{ github.event.inputs.target_sha || '' }}
+          REQUEST_ID: ${{ github.event.inputs.request_id || '' }}
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = "$GITHUB_SHA"
+          if [[ -n "$REQUEST_TARGET" || -n "$REQUEST_ID" ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            [[ "$REQUEST_TARGET" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$REQUEST_ID" =~ ^[a-z0-9][a-z0-9-]{7,63}$ ]]
+            test "$head" = "$REQUEST_TARGET"
+          fi
+          printf 'FULL checkout head=%s tree=%s request=%s\n' "$head" "$tree" "$REQUEST_ID"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
