@@ -1,5 +1,5 @@
 import {setupApkDownload} from './apk-download.js';
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=livingworld1';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=livingworld2';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -1707,6 +1707,7 @@ function showConversationTopics(){if(!conversation)return;writeConversationLine(
 }
 function renderConversationQuest(){if(!conversation)return;const n=state.atmosphere?.npcs?.find(x=>x.id===conversation.npc),q=state.atmosphere?.ecology?.quests?.find(x=>x.id===conversation.npc)||conversation.quest,p=me();
  if(!n||!p||p.scene!==conversation.scene||memoryBusy()||state.bond){$('#npcDialog').close();return;}
+ const title=conversation.title+(n.routineLabel?' · '+n.routineLabel:'');if($('#npcTitle').textContent!==title)$('#npcTitle').textContent=title;
  const near=Math.hypot(n.x-p.x,n.y-p.y)<=85, sig=JSON.stringify([q,near]);renderResidentStory(conversation.npc,near);if(sig===conversationQuestSig)return;conversationQuestSig=sig;
  const root=$('#npcQuest');root.replaceChildren();const text=document.createElement('div');text.textContent=`委托 · ${q.title} · ${q.status==='done'?'已完成':q.status==='active'?'进行中':'可接受'}：${q.need}`;root.append(text);
  if(q.status!=='done'){const b=conversationButton(q.status==='new'?'接受委托':q.ready?'交付委托':'尚未满足条件',()=>{if(send({type:'atmosphere',action:q.status==='new'?'quest_accept':'quest_complete',target:q.id})){b.disabled=true;conversationQuestSig='';}});b.disabled=!near||(q.status==='active'&&!q.ready);b.classList.add('npc-quest-action');root.append(b);if(!near){const hint=document.createElement('small');hint.textContent='居民已走远，靠近后再交接委托。';root.append(hint);}}
