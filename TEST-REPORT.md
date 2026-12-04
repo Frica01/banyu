@@ -243,3 +243,9 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 原生候选：参考 ROAD FURY XI 实际 MainActivity，只在 IME 可见时保留底部临时缩减，挖孔/强制手势/可见系统栏按各边 max 通过可信页单向有限数字 CSS 变量传入，按 WebView 物理宽与 innerWidth 换算一次，加载/尺寸/恢复刷新，画面铺满，控件/登录/弹窗安全区与浏览器 env 取 max。不增加 JavascriptInterface、不改 URL、HTTP 信任边界、包名/证书/签名、版本、更新器、玩法、存档、协议。旧 APK+新网页保留原 env/旧壳留边；新壳需配套新网页后才正式发布。
 - 保留原 mobile_live_r08.py 的实际普通远征双指 WS、取消和其他模式；追加真实塔防六键、四键中心坐标不漂移、各 HUD/按钮几何及真实命中、展开/选择炮塔/收起、模拟 native inset 与截图。AndroidShellTest 原三个测试不减，增加实际 WebView 与父容器尺寸相等、无非 IME padding、注入四边及 DOM 全屏验证，原横屏/IME/WS/返回/覆盖安装保持。模拟 CSS inset 不代表实体手机；待 GitHub 真实 CI 日志/截图，不报已通过。
 - 现行分类器（未迁移 #41）共享 diorama.js 与 MainActivity 原门禁 FULL；本次只用既有 PR 自动 SMART/FULL fallback，绝不扩大 CI 架构、额外触发签名或复活旧 PR。隔离 debug/unsigned 测试包按现有 Android 门禁允许；正式下载三件套保持 v2，不重打正式 APK、不升级版本、不部署、不自动合并高风险未验收候选。
+
+
+## MOBILE POLISH FINAL · 塔防视觉收尾（2026-12-04，候选）
+- PR #42 HEAD 7b2af8b309914b84f11b88f89e398a7cdc9926b8 / SMART 47263740251 attempt 1 的 FAST + 七项 FULL fallback 全部成功，实际 Android 15807964313、Mobile 15808860905 截图目视复核；旧留边消失，普通/塔防共用键位及原双指断言通过。实图仍见小屏设施第三行裁切、水晶与右侧技能重叠，故仅修此二项。
+- 设施展开保持原锚点及 148px 宽，四个真实操作改两行两列（40px 高），去掉重复标题占行，不滚动；保留原塔类型、物资、建/升/回收逻辑、键位、摇杆。仅移动端 defense 渲染取景适度拉远并向预留的设施栏/技能区反向构图，依实际演员/水晶坐标及视口计算，不移动任何世界/碰撞/服务器坐标，原生全屏不再改。缓存查询键 mobilepolish2，游戏/正式 APK 版本不变。
+- 原 Mobile 断言不减，追加真实展开四按钮可见、无滚动、命中及 Phaser 实际水晶 sprite+ring 投影与战斗 HUD 不重叠（展开/闭合、模拟 native inset）。待新 HEAD CI 与实际截图；未通过不合并，保留原门禁，不改 CI 架构、不恢复 #40/#41、不签名、不自动部署。

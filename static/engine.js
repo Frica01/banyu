@@ -974,7 +974,7 @@ export function createGame(readState, options = {}) {
     retryScenic64(){const key=this.loadingLandKey64;if(!key||this.pendingLand64)return;if(this.attemptLand64)this.attemptLand64[key]=0;if(this.retryLand64)this.retryLand64[key]=0;}
 
     update(ms, elapsed) {
-      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet, scenicView, viewZoom, viewAnchor,speechHud} = readState();
+      const {state, id, now, guideGarden, input, snapshotAge, nav, interaction, tap, tapMode, quiet, scenicView, viewZoom, viewAnchor,speechHud,defenseRightInset} = readState();
       if(!state){this.perfR05?.reset();this.retryScenic64();options.onSceneLoading?.(false);return;}this.quiet64=!!quiet;this.viewR03=!!scenicView&&!state.combat&&!state.party;
       let switched=false;
       const battle = state?.combat, mode = battle?.mode || (state?.players.find(p=>p.id===id)?.scene || 'home');
@@ -1058,9 +1058,27 @@ export function createGame(readState, options = {}) {
         if(anchoredManual){const f=anchoredCenterR09(viewAnchor,width,height,zoom);focusX=f.x;focusY=f.y;}
         const f=cameraBoundsR07(focusX,focusY,width,height,zoom,landBounds);focusX=f.x;focusY=f.y;
       }
-      const follow = switched||manual&&viewAnchor ? 1 : 1 - Math.exp(-dt * 8);
+      // Mobile defense only: frame the actual crystal and actors away from the fixed right-hand HUD.
+      // Reserve the expanded 148px facility panel too, so opening it does not jump the camera.
+      // All server/world positions and the full-size canvas remain unchanged.
+      const defenseFrame=tapMode&&battle?.mode==='defense';
+      if(defenseFrame){
+        const main=Math.max(60,Math.min(82,height*.20)),side=Math.max(44,Math.min(60,height*.145));
+        const pitchPx=Math.max(main,(main+side)/2+8),right=Math.max(8,defenseRightInset||0);
+        const panelLeft=width-right-3*pitchPx-6-148;
+        const points=actors.filter(a=>Number.isFinite(a.x)&&Number.isFinite(a.y));
+        const minX=Math.min(500,...points.map(a=>a.x)),maxX=Math.max(500,...points.map(a=>a.x));
+        const minY=Math.min(520*pitch,...points.map(a=>a.y*pitch)),maxY=Math.max(520*pitch,...points.map(a=>a.y*pitch));
+        zoom=Math.min(zoom,width/830,height/420,(height*.66)/Math.max(80,maxY-minY+80));
+        // The ring reaches 41 world units; 46 includes a conservative visible margin.
+        const targetX=Math.max(width*.18,Math.min(width*.43,panelLeft-10-46*zoom));
+        zoom=Math.max(.18,Math.min(zoom,(targetX-28)/Math.max(1,500-minX),(width-targetX-28)/Math.max(1,maxX-500)));
+        focusX=500+(width/2-targetX)/zoom;
+        focusY=(minY+maxY)/2-height*.07/zoom;
+      }
+      const follow = switched||manual&&viewAnchor||defenseFrame ? 1 : 1 - Math.exp(-dt * 8);
       let cx=Phaser.Math.Linear(camera.midPoint.x,focusX,follow),cy=Phaser.Math.Linear(camera.midPoint.y,focusY,follow);
-      if(manual||tapMode||compact&&height>width){const f=cameraBoundsR07(cx,cy,width,height,zoom,landBounds);cx=f.x;cy=f.y;}
+      if(!defenseFrame&&(manual||tapMode||compact&&height>width)){const f=cameraBoundsR07(cx,cy,width,height,zoom,landBounds);cx=f.x;cy=f.y;}
       camera.setZoom(zoom * pixelRatio).centerOn(cx,cy);
 
       if (battle) this.drawBattle(battle, now, t, dt, id);

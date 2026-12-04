@@ -1,5 +1,5 @@
 import {setupApkDownload} from './apk-download.js';
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=immersive1';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=mobilepolish2';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -112,7 +112,7 @@ function speechHudBounds(force=false){
   return [Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[0],c[0]),Math.max(a[1],c[1])];
  }).filter(b=>b[2]>b[0]&&b[3]>b[1]);return speechHudCache;
 }
-const readRenderState = () => ({state, id, now: now(), speechHud:state&&!state.combat&&!view476?speechHudBounds():[], nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:hybridControls(), tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,viewAnchor:viewAnchorR09,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
+const readRenderState = () => ({state, id, now: now(), speechHud:state&&!state.combat&&!view476?speechHudBounds():[], nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:hybridControls(), defenseRightInset:state?.combat?.mode==='defense'?Math.max(0,parseFloat(document.documentElement.style.getPropertyValue('--banyu-native-right'))||0):0, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,viewAnchor:viewAnchorR09,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
 let game=null,gameReady64=false,sceneLoading64=false,sceneLoadingFailed64=false;
 let quiet64=localStorage.getItem('banyu-quiet64')!=='off',view476=false;
 function setView476(value){
@@ -887,6 +887,16 @@ window.banyuAmbientSpeech=()=>{
   const b=v.getBounds(),kx=cam.zoom/cam.width,ky=cam.zoom/cam.height,l=(b.left-cam.midPoint.x)*kx+.5,r=(b.right-cam.midPoint.x)*kx+.5,t=(b.top-cam.midPoint.y)*ky+.5,bot=(b.bottom-cam.midPoint.y)*ky+.5;
   return {key,text:v.text,width:v.width,height:v.height,readable:l>=0&&r<=1&&t>=0&&bot<=1&&!hud.some(([hl,ht,hr,hb])=>r>hl&&l<hr&&bot>ht&&t<hb),bounds:[l,t,r,bot]};
  });
+};
+// Read-only projected sprite + maximum ring bounds, from the actual Phaser camera and canvas.
+window.banyuDefenseCrystalBounds=()=>{
+ if(state?.combat?.mode!=='defense')return null;
+ const sc=game?.scene?.getScenes(true)[0],cam=sc?.cameras?.main,sprite=sc?.entities?.get('crystal');
+ if(!cam||!sprite?.visible||!game.canvas)return null;
+ const b=sprite.getBounds(),r=game.canvas.getBoundingClientRect(),kx=cam.zoom/cam.width,ky=cam.zoom/cam.height;
+ const l=(Math.min(b.left,459)-cam.midPoint.x)*kx+.5,rr=(Math.max(b.right,541)-cam.midPoint.x)*kx+.5;
+ const t=(Math.min(b.top,520*.72-41*.72)-cam.midPoint.y)*ky+.5,bb=(Math.max(b.bottom,520*.72+41*.72)-cam.midPoint.y)*ky+.5;
+ return virtualLandscape()?{left:r.left+(1-bb)*r.width,right:r.left+(1-t)*r.width,top:r.top+l*r.height,bottom:r.top+rr*r.height}:{left:r.left+l*r.width,right:r.left+rr*r.width,top:r.top+t*r.height,bottom:r.top+bb*r.height};
 };
 window.banyuNameplates=()=>{const scene=game?.scene?.getScenes(true)[0];return [...(scene?.labels??[])].filter(([k,v])=>k.startsWith('traveler-')&&v.visible).map(([key,v])=>{const b=v.getBounds();return {key,text:v.text,left:b.left,right:b.right,top:b.top,bottom:b.bottom};});};
 window.banyuPerformance=()=>game?.scene?.getScenes(true)[0]?.performanceR05?.()??null;

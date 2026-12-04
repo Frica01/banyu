@@ -340,8 +340,17 @@ def verify_variant_modes(browser,label,w,h,touch):
                   return r.every((a,i)=>a.left>=-1&&a.top>=-1&&a.right<=innerWidth+1&&a.bottom<=innerHeight+1&&r.every((b,j)=>i===j||!overlap(a,b)))
                     &&items.filter(e=>e.matches('[data-act],#towerToggle')).every(e=>{const b=e.getBoundingClientRect();return b.width>=40&&b.height>=40&&e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))});
                 }"""),(label,'defense HUD overlap or blocked input')
+            def assert_crystal():
+                page.wait_for_function("""()=>{
+                  const a=window.banyuDefenseCrystalBounds?.();if(!a)return false;
+                  const visible=e=>e.getClientRects().length&&getComputedStyle(e).display!=='none';
+                  const hud=[...document.querySelectorAll('#controls .skills [data-act],#battle,#battleMap,#notice,#towerToggle,#towerActions')].filter(visible);
+                  const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+                  return a.left>=0&&a.top>=0&&a.right<=innerWidth+1&&a.bottom<=innerHeight+1&&hud.every(e=>!overlap(a,e.getBoundingClientRect()));
+                }""",timeout=10000)
             assert page.locator('#towerActions').is_hidden()
             assert_layout()
+            assert_crystal()
             page.screenshot(path=str(OUT/f'mobile-defense-fixed-{label}.png'),scale='css')
             page.locator('#towerToggle').click()
             assert page.locator('#towerActions').is_visible()
@@ -351,6 +360,14 @@ def verify_variant_modes(browser,label,w,h,touch):
             page.locator('#expeditionChoiceOptions [data-value="cannon"]').click()
             assert page.locator('#towerKind').input_value()=='cannon'
             assert page.locator('#build').inner_text().find('3 物资')>=0
+            assert page.locator('#towerActions').evaluate("""el=>{
+              const a=el.getBoundingClientRect();
+              const all=['#towerKindChoice','#build','#sellTower','#upgradeTower'].map(s=>document.querySelector(s));
+              return el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1&&all.every(e=>{
+                const r=e.getBoundingClientRect();return r.width>=40&&r.height>=39&&r.left>=a.left-1&&r.right<=a.right+1&&r.top>=a.top-1&&r.bottom<=a.bottom+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+              });
+            }"""),(label,'tower operations clipped or require scrolling')
+            assert_crystal()
             page.screenshot(path=str(OUT/f'mobile-defense-tools-{label}.png'),scale='css')
             page.locator('#towerToggle').click()
             assert page.locator('#towerActions').is_hidden()
@@ -358,6 +375,7 @@ def verify_variant_modes(browser,label,w,h,touch):
                 # Simulated native inset injection: geometry test, not a device/fullscreen claim.
                 page.evaluate("""()=>{const e=document.documentElement;e.dataset.banyuEdge='1';for(const [k,v] of Object.entries({left:40,right:12,top:0,bottom:16}))e.style.setProperty('--banyu-native-'+k,v+'px')}""")
                 assert_layout()
+                assert_crystal()
                 assert page.evaluate("""()=>{const w=document.querySelector('#world').getBoundingClientRect(),b=document.querySelector('#battle').getBoundingClientRect(),a=document.querySelector('[data-act=attack]').getBoundingClientRect();return Math.abs(w.width-innerWidth)<=1&&Math.abs(w.height-innerHeight)<=1&&b.left>=39&&a.right<=innerWidth-11&&a.bottom<=innerHeight-15}"""),(label,'native safety shrank world or missed HUD')
                 page.screenshot(path=str(OUT/f'mobile-defense-insets-{label}.png'),scale='css')
                 page.evaluate("""()=>{const e=document.documentElement;delete e.dataset.banyuEdge;for(const k of ['left','right','top','bottom'])e.style.removeProperty('--banyu-native-'+k)}""")
