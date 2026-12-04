@@ -1,16 +1,16 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-04，APK HOTFIX 候选分支快照；实际观察 main 6067e2ffe6fed5d09a1b8420f80f2b4c5142585e，签名 v3 已归档；新候选 HEAD/CI 待回读。实际加载 Game Dev Studio V4.5（含 V4.4 分层规范）。先读 AGENTS.md、项目 Skill、此文件，再核对实际 Git/CI 与本轮授权。非实时状态、发布凭证或授权。迁移提交自身 SHA/CI 生成前未知（pending-commit），以后实质变化回读，不为补号造提交。
+> 2026-12-04，APK HOTFIX FINAL 源码已验收并合并；main 53285d077066f03099d04c2ea7268fb0944dc5f9，归档提交自身 SHA 待回读。Game Dev Studio V4.5。先读 AGENTS.md、项目 Skill、本文件并核对真实 Git/CI/本轮授权。非实时发布凭证。
 
 ## 0. 快照
-- repo Frica01/banyu；观察 main `85ac72af087ad25f17e912b249e17a6c96dff16a`，tree 498ec9cbc8eab0d117302b9a9dde68a34604dbe0，SMART 47273980143 attempt 1 success，FAST 144843137845 success，full=false、groups=[]。最后代码合并 main 88d4dcfeda27aa66740eb85e020d7ca234b36237，tree 62ae628270872967708ddf63c45b7590e98d628d；之后仅 DEVELOPMENT.md。工作区/生产 SSH 未查询，unknown。
+- repo Frica01/banyu；观察 main 53285d077066f03099d04c2ea7268fb0944dc5f9，tree 8c59a723c2dd1966a9132a3b7b7a2ea73d5e7d97；SMART 47296374477 首次回查仍在运行，未宣称通过；#43 候选完整 fallback 成功。归档自身 SHA/CI 待回读。工作区/生产 SSH 未查询，unknown。
 - [DEVELOPMENT.md](DEVELOPMENT.md) 完整开发史，[TEST-REPORT.md](TEST-REPORT.md) 实测史，[CHANGELOG.md](CHANGELOG.md) 版本史，[项目 Skill](.agents/skills/game-development-workflow/SKILL.md) 实际合同。[原文件清单/迁移映射](docs/history/CONTEXT-MIGRATION-2026-12-04.md)、[原 AGENTS 全文](docs/history/AGENTS-before-context-2026-12-04.md)。原固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a。历史“当前”“候选”“最高优先级”按当时语境，不覆盖实时事实。
 
 ## 1. 产品、授权、版本
 - 温馨、养成、碎片化、同步/异步共同生活，单人或双人都有可玩路径；主线提供方向而非强制。不引入强制签到、连续登录、宠物死亡、衰减、付费抽卡、限时绝版、强制战斗；收藏不额外发经济奖励。Phaser 主线，Three.js 实验非维护目标，原创/授权素材。
-- limited_unfreeze：用户授权 APK HOTFIX · 一键更新，仅更新源与必要测试；不修改 #40/#41、玩法、网页版本、存档、协议、CI 架构、不自动部署；正式 v4 签名待另行授权。候选待验不提前合并；本文件在候选分支。
+- frozen（源码 HOTFIX 已验收并合并）：仅收尾文档与 main CI 核查；不新增玩法、改存档、协议、CI、版本、不签名、不自动部署；正式 v4 需另行授权及独立 FULL。#40/#41 保持暂停。
 - 网页 R15 / bugfix15，Beta 4.7.6 美术系列继承 6.0 Alpha 8 等底层功能，非降级；五分钟游戏昼夜与现实成长分开。资源查询 ui=mobilepolish2，不是版本升级。正式 APK 与网页版本独立。
 - APK applicationId com.frica.banyu.android、versionCode 3、1680143 bytes、SHA256 0b9aec43dc6116ebaad51c0b592086b7c957fa4d8ade4261ed5eb5369b61fa25、公开证书指纹 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23。downloads/BANYU.apk、BANYU-SHA256.txt、android-update.json；签名源 8a357469c6035905568cdc3803aabc3a01d02665，独立 FULL 47276403048 a2 7项成功，签名 47280210677 signed success，归档 6067e2ffe6fed5d09a1b8420f80f2b4c5142585e。用户报告已重新部署、网页下载成功、旧 APP 更新 timeout；实际线上版本/安装包字节及手机网络细节未知，不把归档当上线。
-- v3 已包含全屏修复；旧 v2 须覆盖安装。v3 更新器仍旧 GitHub Raw，候选改为游戏服务器 downloads；需要后续 v4 正式签名/覆盖安装一次，保留原数据。
+- v3 已包含全屏修复；旧 v2 须覆盖安装。v3 更新器仍旧 GitHub Raw，main 源码改为游戏服务器 downloads；需要后续 v4 正式签名/覆盖安装一次，保留原数据。
 
 ## 2. 实现导航与不变量
 - main.py FastAPI/Uvicorn、SQLite world JSON、WebSocket 房间锁、身份槽位、模拟/状态与持久化；/、/healthz、/ws/{code}。6–12位字母数字房间码，两槽共享世界，各自浏览器令牌、造型、私有回顾/心意；solo 等价路线。服务端权威校验位置、距离、解锁、金额、revision、重复奖励与重启恢复。保留旧 schema/衣装稳定 ID/房间/令牌/数据卷/协议；不重置存档、不伪造历史归属、不公开私人正文、不复制或清除身份。
@@ -18,7 +18,7 @@
 - REBIRTH：story_rebirth.py、coastfarm.py、region_journey.py、wildjourney.py、prosperity.py、navigation.py。首/第二卷主线、居民委托、探索清单、鸡鸭鱼自然成长/繁殖/品种/扩容、产物经济、竹林/遗迹/隐秘海湾、事件/宝匣/秘密图鉴、家园荣誉/熟练度/共同成就；单人等价、一次性权威奖励、不强迫刷材料。规划与已完成区分见 REBIRTH-PLAN 和 DEVELOPMENT。
 - combat.py/adventure.py/party.py：四室、塔防、无尽守护（12分钟上限、分档奖励）、首领试炼（5室）、秘境寻宝（4室、宝匣最终入账）；双人邀请/确认、全员集合过门、共同宝匣、断线重连/暂停、奖励幂等/重启存档；单/双人难度记录分开。技能语义/冷却/数值不因设备改变。
 - static/index.html、diorama.js/css、engine.js、renderer40.js、world25.js：Phaser 2.5D/2D、手机进入横屏（不可锁定时虚拟横屏）、全屏、统一游戏内横屏选择。生活点击移动/交互、单指拖镜头、双指/滚轮 75–300%；自动导航复用权威碰撞和过门，到 NPC/船边手动确认；阻塞弹窗暂停后恢复，明确停止/手动/断线/后台安全中断；战斗无持续自动托管，清场出口自动寻路仍需全员集合。回家≠退出登录，原生返回逐层。系统 IME/浏览器界面不保证可控。
-- Android MainActivity.java、GameEntry.java、network_security_config.xml、ApkUpdater.java、android/tests/emulator.sh、AndroidShellTest.java。Java WebView Android 8+、JDK17/AGP8.9.2/Gradle8.11.1；固定 HTTP http://www.xueshanshenjiu.com/banyu/ 自动启动、无服务器配置框；只指定域/入口、同域标准 HTTPS、SSL 错误取消，无 JS 权限桥/文件访问/通配明文；debug 10.0.2.2:8771/banyu/、.test 独立包。UA 非认证，正式 v3 固定 GitHub HTTPS 更新源；本候选改为固定游戏服务器 downloads，禁止重定向，原证书、包名、递增 versionCode、32MiB/SHA、用户确认安装。HTTP 非加密；HTTP/HTTPS、浏览器/微信/APK 的 localStorage 隔离，不承诺身份迁移，勿清数据。新版壳只 IME 暂时缩减画面，安全区数字传控件。
+- Android MainActivity.java、GameEntry.java、network_security_config.xml、ApkUpdater.java、android/tests/emulator.sh、AndroidShellTest.java。Java WebView Android 8+、JDK17/AGP8.9.2/Gradle8.11.1；固定 HTTP http://www.xueshanshenjiu.com/banyu/ 自动启动、无服务器配置框；只指定域/入口、同域标准 HTTPS、SSL 错误取消，无 JS 权限桥/文件访问/通配明文；debug 10.0.2.2:8771/banyu/、.test 独立包。UA 非认证，正式 v3 固定 GitHub HTTPS 更新源；main 源码已改为固定游戏服务器 downloads，禁止重定向，原证书、包名、递增 versionCode、32MiB/SHA、用户确认安装。HTTP 非加密；HTTP/HTTPS、浏览器/微信/APK 的 localStorage 隔离，不承诺身份迁移，勿清数据。新版壳只 IME 暂时缩减画面，安全区数字传控件。
 - Dockerfile/compose.yaml、deploy.bat/deploy.py/backup.py；生产 banyu-game/banyu-data/8000，预览 compose.preview.yaml 独立 isle-preview-game/isle-preview-data、127.0.0.1:18000。测试独立 GAME_DB/卷，不 down -v、不覆盖真实 .env、不挂生产库；先备份/验证恢复、固定 SHA、健康检查/回滚。HTTP 是用户明确壳入口选择，旧 HTTPS/WSS 文档是安全建议，不恢复强制 HTTPS。反代仍须原根资源/WS 和 /banyu/downloads/ 路由；下载子路径适配不是任意子路径部署支持。
 
 ## 3. 有效与废弃决策
@@ -26,7 +26,7 @@
 - DEC-02 active：普通远征四键、塔防六键共用固定中心，普攻最大、独立浮动摇杆/双指；设施两行四格、状态/雷达/提示避让、塔防镜头保证水晶净空。旧弧形/塔防 flex wrap、整 WebView padding 已被 #42 替代，旧正式包仍有留边；不改战斗坐标。
 - DEC-03 active：#39 固定 HTTP 替代 HTTPS 强制/手动地址；原签名/包名不变。独立 APK 下载模块同源预检 HEAD/GET、错误/重试、GitHub 备用、微信外部浏览器提示、原生隐藏；根与 /banyu/ 下载路径、Docker 三件套。不得恢复旧地址。
 - DEC-04 active：实际 CI III 滚动/精准分类与同树复用，历史每轮等 FULL/main 再全量 superseded；高风险、独立生产发布门禁仍有效。#40 Relay、#41 独立 Android 门禁 paused，未进入 main，禁止借迁移恢复。
-- DEC-05 candidate：固定同源更新（参照摩托实际 main 310667944dcbb9960c284cc9a08a71530cbe4988），替代 GitHub Raw；严格校验与安装确认不变。正式 v3 仍旧更新器；候选未合并。
+- DEC-05 active：固定同源更新（参照摩托实际 main 310667944dcbb9960c284cc9a08a71530cbe4988），替代 GitHub Raw；严格校验与安装确认不变。正式 v3 仍旧更新器；#43 源码已验收合并。
 
 ## 4. 真实反馈
 | ID | 来源、现象 | 状态 |
@@ -49,15 +49,18 @@
 | main 合并 | 88d4dcfeda27aa66740eb85e020d7ca234b36237 / 62ae628270872967708ddf63c45b7590e98d628d | 47273882738 a1 success，FAST+同树复用，不是独立 FULL |
 | 文档基线 | 85ac72af087ad25f17e912b249e17a6c96dff16a / 498ec9cbc8eab0d117302b9a9dde68a34604dbe0 | 47273980143 a1 success，FAST，groups=[]；迁移父提交 |
 
-CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/Frica01/banyu/pull/ + 编号。实际证据详 DEVELOPMENT「MOBILE POLISH FINAL · 正式冻结」。产物 ID 可过期；本轮重新查状态/收据，不重复下载未受影响的已验实图。
+| APK HOTFIX 最终 | b7cf7b91d6233fba9e79b6faad0b8fa0adf4c8af / 8c59a723c2dd1966a9132a3b7b7a2ea73d5e7d97 | #43 merged，47284816430 a3 8项 success；Android 15821959436 四图目视、3 tests、HTTP 更新及覆盖安装通过；Mobile 15820942535、Immersive 15820361973 已核验 |
+| APK HOTFIX main | 53285d077066f03099d04c2ea7268fb0944dc5f9 / 8c59a723c2dd1966a9132a3b7b7a2ea73d5e7d97 | 47296374477 首次回查仍在运行，未宣称通过，同树，不是独立 FULL |
+
+CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/Frica01/banyu/pull/ + 编号。实际证据详 DEVELOPMENT「MOBILE POLISH FINAL · 正式冻结」及「APK HOTFIX FINAL · 畅通无阻」。产物 ID 可过期；本轮重新查状态/收据，不重复下载未受影响的已验实图。
 - RISK-01 open：实体 iOS/微信/Android、两实体机、厂商输入法/挖孔/手势、长时间发热/内存/真实 GPU、公网网络、真实旧库副本升级/恢复与回滚、长期经济/留存仍未由模拟器证明。
-- RISK-02 open：v3 已正式交付，更新器仍 GitHub Raw；用户报告网页下载成功但 App timeout，候选尚未验收。旧版须从网页覆盖安装 v4 一次；正式签名、生产下载/元数据/真机需另行核验。
+- RISK-02 open：v3 已正式交付，更新器仍 GitHub Raw；用户报告网页下载成功但 App timeout，源码候选已验收合并；正式 v4 尚未签名。旧版须从网页覆盖安装 v4 一次；正式签名、生产下载/元数据/真机需另行核验。
 - RISK-03 paused：#40/#41 都基于旧 17c3be1597cde5af1644bc4d3fa3cfe865d45a32，候选失败/取消未关闭，且 main 已独立演进；不改其 HEAD，不自动合并或算作 main 已进入累计代码。恢复须新授权、真实累计 diff/冲突、原 FULL。
 - RISK-04 blocked：连接器可读写代码/Workflow、PR、查询/重跑，无新 workflow_dispatch 接口；main protected=false、rulesets=[]，历史详细保护 403。Relay 未启用、无保护跨 runner 账本/独立授权；不能同身份 Issue 冒充批准。不得扩大权限、泄露密钥；现有手动工作流或获授权 gh/Codex。
-- RISK-05 closed：文档迁移 main 8a357469c6035905568cdc3803aabc3a01d02665 / SMART 47275505470 success，后续独立 FULL 47276403048 a2 success。新候选原生改动按实际 FULL，CI pending；签名归档不当作新 SHA 的 FULL。
+- RISK-05 closed：文档迁移 main 8a357469c6035905568cdc3803aabc3a01d02665 / SMART 47275505470 success，后续独立 FULL 47276403048 a2 success。新候选原生改动 SMART FULL fallback a3 success；签名归档不当作新 SHA 的 FULL。
 
 ## 6. 下一步/接力
-当前仅授权 APK HOTFIX；下一步验收候选实际 FULL 与 HTTP updater 正负向日志、原生全屏截图，确认无签名/版本/存档回归后合并；正式 v4 需另行授权及精确 main 独立 FULL，禁止自动部署。新 Agent 先实时核实目标 repo/ref/HEAD/tree/PR/CI 和本轮授权，再展开相关历史。若要求 APK 全屏正式发布，须明确新授权、原签名/版本与精确门禁；若指定暂停候选验收，锁定其 SHA/CI 并保留未验风险。已持久化回读且目标唯一/已授权才用 V4.5 短指令，精确验收、发布/回滚仍保留必要 SHA/PR/CI；冻结不生成主动开发按钮。
+源码开发冻结，无下一开发阶段。main SMART 47296374477 首次回查仍在运行，未宣称通过，归档文档 CI 待回读；正式 v4 需要另行明确授权、精确最终 main 独立 FULL、原包名/证书/递增版本、真实发布产物、生产下载与实体机复验。不自动部署、不恢复暂停候选。旧 v2/v3 从网页覆盖安装一次，不卸载、不清数据。新 Agent 先核对实时 repo/ref/HEAD/tree/PR/CI 及授权。
 
 ## 7. 历史索引
 原 DEVELOPMENT.md 固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a 全文保留：
@@ -69,4 +72,4 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - HIST-06 MOBILE POLISH/FINAL/正式冻结：最终精确图/证据；HIST-07 暂停候选独有历史保存在各 HEAD 的原开发文档及专项 docs，见迁移索引。
 - HIST-08 本次 MEMORY REVOLUTION：DEVELOPMENT 末尾与 [迁移索引](docs/history/CONTEXT-MIGRATION-2026-12-04.md)；原 AGENTS 同 blob 归档。未测项不因摘要删除。
 
-- HIST-09 APK V3 / APK HOTFIX · 一键更新：DEVELOPMENT 最新章节；FB-05 实机报告已阻止更新 timeout，网页成功，源码已定位两条源不同，手机网络细节未确认，候选修复待验。
+- HIST-09 APK V3 / APK HOTFIX · 一键更新：DEVELOPMENT 最新章节；FB-05 实机报告已阻止更新 timeout，网页成功，源码已定位两条源不同，手机网络细节未确认，候选修复已验收合并，公网/实体机待正式 v4。
