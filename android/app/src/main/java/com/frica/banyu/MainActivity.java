@@ -32,6 +32,8 @@ public final class MainActivity extends Activity {
     private static final String GAME=GameEntry.startUrl(BuildConfig.DEBUG);
     private boolean ready, busyBack, destroyed, imeVisible, loadFailed;
     private int generation;
+    private int edgeLeft, edgeTop, edgeRight, edgeBottom;
+    private String lastEdgeInput="";
     private AlertDialog nativeDialog;
     private OnBackInvokedCallback modernBack;
     private ApkUpdater updater;
@@ -48,8 +50,13 @@ public final class MainActivity extends Activity {
         ViewCompat.setOnApplyWindowInsetsListener(root,(v,i)->{
             Insets cut=i.getInsets(WindowInsetsCompat.Type.displayCutout()),gest=i.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()),ime=i.getInsets(WindowInsetsCompat.Type.ime());
             boolean was=imeVisible;imeVisible=i.isVisible(WindowInsetsCompat.Type.ime());
-            // Safe cutout/gesture margins; IME alone temporarily reduces available height.
-            v.setPadding(Math.max(cut.left,gest.left),cut.top,Math.max(cut.right,gest.right),Math.max(cut.bottom,imeVisible?ime.bottom:gest.bottom));
+            // Edge-to-edge WebView: only the IME temporarily reduces height. Controls receive safe insets separately.
+            Insets bars=i.getInsets(WindowInsetsCompat.Type.systemBars());
+            edgeLeft=Math.max(cut.left,Math.max(gest.left,bars.left));edgeTop=Math.max(cut.top,Math.max(gest.top,bars.top));
+            edgeRight=Math.max(cut.right,Math.max(gest.right,bars.right));edgeBottom=Math.max(cut.bottom,Math.max(gest.bottom,bars.bottom));
+            v.setPadding(0,0,0,imeVisible?ime.bottom:0);
+            if(panel!=null)panel.setPadding(Math.max(20,edgeLeft),Math.max(12,edgeTop),Math.max(20,edgeRight),imeVisible?12:Math.max(12,edgeBottom));
+            pushEdgeInsets();
             if(was&&!imeVisible){if(ready&&current())web.evaluateJavascript("document.activeElement?.blur()",null);v.post(this::immersive);}
             return i;
         });
@@ -77,7 +84,7 @@ public final class MainActivity extends Activity {
                 Toast.makeText(MainActivity.this,"已阻止离开伴屿入口",Toast.LENGTH_SHORT).show();return true;
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
-                generation++;ready=false;loadFailed=false;
+                generation++;ready=false;loadFailed=false;lastEdgeInput="";
                 if(!allowed(Uri.parse(url))){v.stopLoading();failLoad("已阻止非游戏页面");}
                 else showPanel("正在前往伴屿…");
             }
@@ -89,7 +96,7 @@ public final class MainActivity extends Activity {
                 if(destroyed||loadFailed||g!=generation||!current())return;
                 v.evaluateJavascript("typeof window.banyuAndroidBack==='function'",value->{
                     if(destroyed||loadFailed||g!=generation||!current())return;
-                    if("true".equals(value)){ready=true;panel.setVisibility(View.GONE);immersive();}
+                    if("true".equals(value)){ready=true;pushEdgeInsets();panel.setVisibility(View.GONE);immersive();root.requestApplyInsets();}
                     else if(attempt<20)v.postDelayed(()->checkReady(v,g,attempt+1),250);
                     else failLoad("游戏网页尚未支持 Android 外壳，或未完整加载。请稍后重试，或检查更新。");
                 });
@@ -100,6 +107,7 @@ public final class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){root.removeView(v);v.destroy();web=null;finish();return true;}
         });
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        web.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)pushEdgeInsets();});
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setGravity(Gravity.CENTER);panel.setBackgroundColor(BG);panel.setPadding(20,12,20,12);
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_launcher);int dp=(int)(64*getResources().getDisplayMetrics().density);panel.addView(logo,new LinearLayout.LayoutParams(dp,dp));
         TextView title=new TextView(this);title.setText("伴屿 · 随身伴屿");title.setTextColor(0xfff9edd5);title.setTextSize(22);panel.addView(title);
@@ -119,6 +127,15 @@ public final class MainActivity extends Activity {
         else if(Build.VERSION.SDK_INT>=28)lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setAttributes(lp);getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if(Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
+    }
+    private void pushEdgeInsets(){
+        if(destroyed||!ready||!current()||web.getWidth()<=0||web.getHeight()<=0)return;
+        int w=web.getWidth(),h=web.getHeight();
+        String args=w+","+h+","+edgeLeft+","+edgeTop+","+edgeRight+","+(imeVisible?0:edgeBottom);
+        if(args.equals(lastEdgeInput))return;
+        lastEdgeInput=args;
+        // Trusted origin only, one-way numeric styles; no native JS interface.
+        web.evaluateJavascript("(function(w,h,l,t,r,b){requestAnimationFrame(()=>{const e=document.documentElement,k=innerWidth/w;if(!Number.isFinite(k)||k<=0)return;for(const [n,v,m] of [['left',l,w],['top',t,h],['right',r,w],['bottom',b,h]])e.style.setProperty('--banyu-native-'+n,Math.ceil(Math.max(0,Math.min(v,m/3))*k)+'px');e.dataset.banyuEdge='1';});})("+args+")",null);
     }
     private void immersive(){
         androidx.core.view.WindowInsetsControllerCompat c=WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView());
@@ -152,7 +169,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed(){gameBack();}
     @Override public void onWindowFocusChanged(boolean has){super.onWindowFocusChanged(has);if(has){immersive();if(root!=null)root.requestApplyInsets();}}
     @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);configureWindow();immersive();if(root!=null)root.requestApplyInsets();}
-    @Override protected void onResume(){super.onResume();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(web!=null){web.onResume();if(ready&&current())web.evaluateJavascript("window.banyuAndroidResume?.()",null);}immersive();if(root!=null)root.requestApplyInsets();}
+    @Override protected void onResume(){super.onResume();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(web!=null){web.onResume();if(ready&&current()){lastEdgeInput="";pushEdgeInsets();web.evaluateJavascript("window.banyuAndroidResume?.()",null);}}immersive();if(root!=null)root.requestApplyInsets();}
     @Override protected void onPause(){if(web!=null){if(ready&&current())web.evaluateJavascript("window.banyuAndroidPause?.()",null);web.onPause();}CookieManager.getInstance().flush();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);super.onPause();}
     @Override protected void onActivityResult(int req,int result,android.content.Intent data){super.onActivityResult(req,result,data);if(updater!=null)updater.onActivityResult(req);}
     @Override protected void onDestroy(){destroyed=true;if(updater!=null)updater.close();if(Build.VERSION.SDK_INT>=33&&modernBack!=null)getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(modernBack);if(web!=null){root.removeView(web);web.stopLoading();web.destroy();web=null;}super.onDestroy();}

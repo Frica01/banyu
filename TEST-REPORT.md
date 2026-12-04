@@ -235,3 +235,11 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 用户明确要求参考 ROAD FURY XI 固定 HTTP 网页壳，不要求 HTTPS，不输入服务器地址。生产固定 http://www.xueshanshenjiu.com/banyu/；仅该域允许明文，导航仅允许游戏入口，同域标准 HTTPS 升级可用，证书拒绝/无 JS 权限桥/签名更新源不变。启动、重试均自动连接，移除设置与旧地址读取，保留横屏沉浸、返回、WebSocket、存档及包名。HTTP 非加密，旧 HTTPS WebView 身份不同源；不迁移或删除服务器数据。
 - debug 仅用独立模拟器 /banyu/ HTTP 入口，真实 FastAPI 根资源和 WS 保留；新增固定 URL、拒绝恶意主机/端口/路径、旧配置忽略、自动启动无输入断言，原横屏/登录/连接/返回/替换安装门禁保留。上一轮 APK 子路径 CI 47184282959 成功。当前环境公网 DNS 无法解析生产域名，用户已确认网页 APK 下载成功，但不等同新 APK 公网启动验收。
 - 原生外壳变化按既有 FULL 门禁验收，不修改游戏运行时、数据、网页版本或现有正式三件套。候选通过后合并 main，再获取精确 main 独立 FULL 证据，原 Frica 签名 versionCode 2 发布三件套；不得用 debug 包代替正式包，不自动部署。尚未完成构建/模拟器/签名/真机，不报告通过。
+
+
+## MOBILE POLISH · 指尖随心（2026-12-04，候选）
+- 通用 Game Dev Studio V4.3 实际加载 craft-ui、craft-mobile-shell、craft-playtest 与权限预检/mobile-ci-matrix；以用户四张正式 APK v2 实机截图为基线（登录/观景/普通远征/塔防），深绿色左/下留边对应旧 MainActivity 对整个 root 的 cutout/mandatory gesture padding；塔防旧 flex wrap 侵入 HP 与操作区域。基线 main b48129b3ae8801a7e2a21873d63b611f18a9c663，正式签名 CI 47259533916 成功，源 SMART CI 47249760001 attempt 2 成功；#40/#41 未合并，暂停实验与迁移。
+- 网页候选：统一右侧 3×2 固定中心网格，普通/无尽/试炼/寻宝保持四键，塔防六键增加左列，不改技能含义、冷却、动作消息；普攻最大，圆形命中，保留原浮动摇杆/独立 pointerId，塔防设施独立展开/收起及返回优先关闭，原建造/升级/回收逻辑不变。状态左上、雷达右上、提示独立走廊、控制区右下；根据实际逻辑视口和安全边距避让，完整战斗世界保持可见。CSS/JS 资源查询键 ui=mobilepolish1 仅用于缓存一致性，游戏版本不变。
+- 原生候选：参考 ROAD FURY XI 实际 MainActivity，只在 IME 可见时保留底部临时缩减，挖孔/强制手势/可见系统栏按各边 max 通过可信页单向有限数字 CSS 变量传入，按 WebView 物理宽与 innerWidth 换算一次，加载/尺寸/恢复刷新，画面铺满，控件/登录/弹窗安全区与浏览器 env 取 max。不增加 JavascriptInterface、不改 URL、HTTP 信任边界、包名/证书/签名、版本、更新器、玩法、存档、协议。旧 APK+新网页保留原 env/旧壳留边；新壳需配套新网页后才正式发布。
+- 保留原 mobile_live_r08.py 的实际普通远征双指 WS、取消和其他模式；追加真实塔防六键、四键中心坐标不漂移、各 HUD/按钮几何及真实命中、展开/选择炮塔/收起、模拟 native inset 与截图。AndroidShellTest 原三个测试不减，增加实际 WebView 与父容器尺寸相等、无非 IME padding、注入四边及 DOM 全屏验证，原横屏/IME/WS/返回/覆盖安装保持。模拟 CSS inset 不代表实体手机；待 GitHub 真实 CI 日志/截图，不报已通过。
+- 现行分类器（未迁移 #41）共享 diorama.js 与 MainActivity 原门禁 FULL；本次只用既有 PR 自动 SMART/FULL fallback，绝不扩大 CI 架构、额外触发签名或复活旧 PR。隔离 debug/unsigned 测试包按现有 Android 门禁允许；正式下载三件套保持 v2，不重打正式 APK、不升级版本、不部署、不自动合并高风险未验收候选。

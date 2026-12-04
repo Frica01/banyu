@@ -288,6 +288,11 @@ def verify_variant_modes(browser,label,w,h,touch):
                 page.locator('#expeditionChoiceOptions [data-value="'+value+'"]').click()
             else:source.select_option(value)
             assert source.input_value()==value,(label,key,value)
+        common_centers=None
+        centers_js="""()=>Object.fromEntries(['attack','skill','ultimate','dash'].map(a=>{
+            const r=document.querySelector('[data-act='+a+']').getBoundingClientRect();
+            return [a,[r.x+r.width/2,r.y+r.height/2]];
+        }))"""
         for mode,title,first in [('endless','无尽守护','无尽守护'),('trial','首领试炼','铁壁领主'),('treasure','秘境寻宝','')]:
             handbook();choose('difficulty','casual');choose('expeditionRoute',mode)
             assert page.locator('#routeSpecialTitle').inner_text()==title
@@ -300,6 +305,9 @@ def verify_variant_modes(browser,label,w,h,touch):
             if first:assert first in page.locator('#battleTitle').inner_text()
             assert ('水晶' if mode=='endless' else '首领试炼' if mode=='trial' else '宝匣') in status.inner_text()
             if touch:
+                centers=page.evaluate(centers_js)
+                if common_centers is None:common_centers=centers
+                else:assert all(abs(centers[k][i]-common_centers[k][i])<=1 for k in centers for i in (0,1)),(label,mode,'shared combat centers shifted')
                 assert page.locator('#controls .skills [data-act]:visible').count()==4
                 assert page.locator('#controls .skills').evaluate("""el=>{
                   const buttons=[...el.querySelectorAll('[data-act]')].filter(b=>b.getClientRects().length&&getComputedStyle(b).display!=='none');
@@ -316,6 +324,46 @@ def verify_variant_modes(browser,label,w,h,touch):
             page.wait_for_function("banyuDiagnostics().zoomAllowed&&banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().connection.connected",timeout=30000)
             assert page.locator('#lobby').is_hidden()
             print('PASS actual expedition mode entry, four-key HUD and return:',mode,label,flush=True)
+        if touch:
+            handbook()
+            start=page.locator('[data-mode="defense"]');start.scroll_into_view_if_needed();start.click()
+            page.wait_for_function("document.body.dataset.scene==='defense'&&document.querySelector('#battle').dataset.phase==='playing'&&!document.querySelector('[data-act=attack]').disabled&&document.querySelector('#sceneLoading64').hidden",timeout=90000)
+            assert page.locator('#controls .skills [data-act]:visible').count()==6
+            centers=page.evaluate(centers_js)
+            assert all(abs(centers[k][i]-common_centers[k][i])<=1 for k in centers for i in (0,1)),(label,'defense moved shared keys')
+            def assert_layout():
+                assert page.evaluate("""()=>{
+                  const visible=e=>e&&e.getClientRects().length&&getComputedStyle(e).display!=='none';
+                  const items=[...document.querySelectorAll('#controls .skills [data-act]'),...document.querySelectorAll('#battle,#battleMap,#notice,#towerToggle,#joystickZone')].filter(visible);
+                  const r=items.map(e=>e.getBoundingClientRect());
+                  const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+                  return r.every((a,i)=>a.left>=-1&&a.top>=-1&&a.right<=innerWidth+1&&a.bottom<=innerHeight+1&&r.every((b,j)=>i===j||!overlap(a,b)))
+                    &&items.filter(e=>e.matches('[data-act],#towerToggle')).every(e=>{const b=e.getBoundingClientRect();return b.width>=40&&b.height>=40&&e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))});
+                }"""),(label,'defense HUD overlap or blocked input')
+            assert page.locator('#towerActions').is_hidden()
+            assert_layout()
+            page.screenshot(path=str(OUT/f'mobile-defense-fixed-{label}.png'),scale='css')
+            page.locator('#towerToggle').click()
+            assert page.locator('#towerActions').is_visible()
+            assert page.locator('#towerToggle').get_attribute('aria-expanded')=='true'
+            assert page.locator('#towerKindChoice').is_visible()
+            page.locator('#towerKindChoice').click()
+            page.locator('#expeditionChoiceOptions [data-value="cannon"]').click()
+            assert page.locator('#towerKind').input_value()=='cannon'
+            assert page.locator('#build').inner_text().find('3 物资')>=0
+            page.screenshot(path=str(OUT/f'mobile-defense-tools-{label}.png'),scale='css')
+            page.locator('#towerToggle').click()
+            assert page.locator('#towerActions').is_hidden()
+            if w>h:
+                # Simulated native inset injection: geometry test, not a device/fullscreen claim.
+                page.evaluate("""()=>{const e=document.documentElement;e.dataset.banyuEdge='1';for(const [k,v] of Object.entries({left:40,right:12,top:0,bottom:16}))e.style.setProperty('--banyu-native-'+k,v+'px')}""")
+                assert_layout()
+                assert page.evaluate("""()=>{const w=document.querySelector('#world').getBoundingClientRect(),b=document.querySelector('#battle').getBoundingClientRect(),a=document.querySelector('[data-act=attack]').getBoundingClientRect();return Math.abs(w.width-innerWidth)<=1&&Math.abs(w.height-innerHeight)<=1&&b.left>=39&&a.right<=innerWidth-11&&a.bottom<=innerHeight-15}"""),(label,'native safety shrank world or missed HUD')
+                page.screenshot(path=str(OUT/f'mobile-defense-insets-{label}.png'),scale='css')
+                page.evaluate("""()=>{const e=document.documentElement;delete e.dataset.banyuEdge;for(const k of ['left','right','top','bottom'])e.style.removeProperty('--banyu-native-'+k)}""")
+            page.locator('#battleHome').click()
+            page.wait_for_function("banyuDiagnostics().zoomAllowed&&banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().connection.connected",timeout=30000)
+            print('PASS defense shared centers, separate tower panel and safe HUD:',label,flush=True)
     finally:page.close()
 
 def run(browser,label,w,h,touch):
