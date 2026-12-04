@@ -1,5 +1,55 @@
 import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear, indoorFrameR02} from './world25.js?v=60.8-bugfix05';
 
+
+// BEGIN LIVING WORLD IV PURE
+const natureClues={
+ rabbit:['草叶间有轻轻的动静。','林兔就在草边，慢慢靠近。'],
+ bird:['山雀常在白天停留。','枝头传来轻快的鸟鸣。'],
+ firefly:['夜色落下，林间才会亮起微光。','营火附近有点点微光。'],
+ snail:['雨天再来，湿润的石边会有访客。','雨润过的石边有小小的身影。'],
+ bamboo_deer:['竹鹿白天活动，夜里也要休息。','竹影间有一抹白斑。'],
+ ruins_moth:['入夜后，石缝间才会出现月光蝶。','石缝旁有轻盈的蝶影。'],
+ bay_kingfisher:['晴天适合在海边寻找翠鸟。','海面掠过一道蓝色身影。'],
+ bamboo_bell:['竹叶间似有旧风铃的声音。','竹叶间似有旧风铃的声音。'],
+ bamboo_cache:['竹根旁露出一角旧木。','竹根旁露出一角旧木。'],
+ ruins_tablet:['石面似乎刻着古老的潮纹。','石面似乎刻着古老的潮纹。'],
+ ruins_cache:['遗迹深处有两颗石钮。','遗迹深处有两颗石钮。'],
+ bay_arch:['海浪把石岸雕成了拱门。','海浪把石岸雕成了拱门。'],
+ bay_cache:['沙石间藏着一处旧木匣。','沙石间藏着一处旧木匣。']
+};
+export function natureAnimalAction(q){
+ return q?.visible===true&&(q.kind==='animal'||q.condition!==undefined);
+}
+export function wildCanInteract(q){
+ return q?.visible===true&&(!q.found||q.kind==='animal');
+}
+export function natureActionLabel(q){
+ return q.kind==='animal'||q.condition!==undefined?(q.found||q.seen?'再次观察':'观察')+q.name:
+  q.kind==='treasure'&&!q.found?'调查隐秘线索':'调查'+q.name;
+}
+export function natureStatus(q){
+ if(!q?.visible)return q?.found||q?.seen?'已收录 · 暂未出现':'暂未出现 · 随缘再来';
+ return q.found||q.seen?'已收录 · 可再次观察':'可发现';
+}
+export function nearbyNatureClue(state,viewer,mode){
+ if(!viewer||!state||state.combat||state.party||state.activity||state.race||state.invite||state.bond||state.dates57?.active||state.navigation?.busy)return null;
+ let best=null;
+ const rows=[...(state.atmosphere?.ecology?.wildlife||[]),...(state.wildjourney?.targets||[])];
+ for(const q of rows){
+  if(q.scene!==mode||!natureClues[q.id]||!Array.isArray(q.point))continue;
+  const animal=q.kind==='animal'||q.condition!==undefined;
+  if(!animal&&(q.found||!q.visible))continue;
+  // Locked regions are not cues; old state still provides visibility.
+  if(mode==='mountain'&&!state.world?.unlocked?.includes('mountain'))continue;
+  const distance=Math.hypot(viewer.x-q.point[0],viewer.y-q.point[1]);
+  if(!Number.isFinite(distance)||distance>180||distance<72)continue;
+  const score=distance+(q.visible?0:38)+(q.found||q.seen?22:0);
+  if(!best||score<best.score||(score===best.score&&q.id<best.id))best={id:q.id,point:q.point,line:natureClues[q.id][q.visible?1:0],score};
+ }
+ return best;
+}
+// END LIVING WORLD IV PURE
+
 const Phaser = globalThis.Phaser;
 const pitch = .72;
 const annex60=mode=>['bedroom','kitchen60'].includes(mode);
@@ -1179,7 +1229,7 @@ export function createGame(readState, options = {}) {
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,...petMotion63('follow',v.moving,t,0,this.reducedMotion)});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
       if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.item==='yard_swing'?'一起荡秋千':actors[0].lifePose.item==='yard_bench'?'一起看风景':actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':actors.every(q=>q.lifePose.kind==='read')?'一起阅读':actors.every(q=>q.lifePose.kind==='rain')?(state.atmosphere?.weather==='rain'?'一起听雨':'一起休息'):actors.every(q=>q.lifePose.kind==='sleep')?'互道晚安':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+(mode==='yard60'?-4:12),'#f9db9f',12);}
       if(!battle&&!state?.party&&state?.dates57)this.drawDates(state,mode,t,actors,date,now);
-      if(!battle&&!state?.party&&state?.atmosphere){this.drawAtmosphere(state,mode,t,dt);this.drawUmbrellas(actors,state,mode);}
+      if(!battle&&!state?.party&&state?.atmosphere){this.drawAtmosphere(state,mode,t,dt);this.drawUmbrellas(actors,state,mode);const clue=nearbyNatureClue(state,me,mode);if(clue)this.ambientBubble('nature-clue',[clue.line],...clue.point,state.now||0,7);}
       else {this.land.clearTint();this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;}
       if(mode==='sea'&&me){const leader=actors.find(p=>p.id===state.bond?.leader);if(leader)this.label('boat-label','双人航行 · '+leader.name+' 掌舵',leader.x+11,leader.y*pitch-91,'#ffe5ad',12);}
       if(!battle&&me)this.applyOcclusion(actors,id,dt);
@@ -1451,7 +1501,7 @@ export function createGame(readState, options = {}) {
       }
       const eco=a.ecology;
       for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
-      for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen)this.landmark('eco-wild-'+v.id,v.name,x,y,'observe',{size:25,dx:15,lift:31,badge:true});}
+      for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen||this.viewer&&Math.hypot(this.viewer.x-x,this.viewer.y-y)<100)this.landmark('eco-wild-'+v.id,v.seen?'再次观察'+v.name:v.name,x,y,'observe',{size:v.seen?19:25,dx:15,lift:31,badge:true,sign:!v.seen});}
       for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,n.routine!=='rest'&&n.moving&&v.moving&&!reduce?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:n.moving&&v.moving&&!reduce?walkFrame(v.direction,v.stride):directionFrame(v.direction,false,0)});this.drawResidentActivity(n,v,t,reduce);const story=state.region_journey?.residents?.find(q=>q.id===n.id),quest=a.ecology?.quests?.find(q=>q.id===n.id),available=quest?.status==='new'||story&&(!story.heard||story.status==='new'||story.status==='active'&&story.ready);this.landmark('npc-'+n.id,(available?'! ':'')+n.name,n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});this.ambientBubble(n.id,n.routineLine?[n.routineLine]:['今天的风很舒服。','慢慢走，看看风景。',a.weather==='rain'?'听，雨落下来了。':'又是平静的一天。'],v.x,v.y,state.now||0,n.id.charCodeAt(0)%23);}
       const pet=a.pet;if(pet?.scene===mode){const v=this.smoothed('ambient-pet',pet,dt);const growth=state.world.life?.pet_affection||0,scale=growth>=30?1.12:growth>=10?1:growth>=3?.92:.84;this.shadow(v.x,v.y,27);this.sprite('ambient-pet',this.petAsset58(state,pet.mode==='rest'),v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,0,reduce)});if(pet.mode==='play'){const tx=v.x+26,ty=v.y*pitch-3;this.effects.fillStyle(0x608d7b,.25).fillEllipse(tx,ty+3,12,5);this.effects.fillStyle(0xc7a789,1).fillCircle(tx,ty,5);this.effects.lineStyle(1,0xf8ead3,1).lineBetween(tx-4,ty-2,tx+4,ty+2);}this.label('ambient-pet',`${state.world.life?.pet_name||'小橘'} · ${ {rest:'休息',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       for(const pet of a.pets60||[]){if(pet.scene!==mode)continue;const key='pet60-'+pet.id,v=this.smoothed(key,pet,dt),scale=pet.affection>=30?1.1:pet.affection>=10?1:pet.affection>=3?.92:.85,sleep=pet.mode==='rest'||pet.mode==='sun',suffix=sleep?'-sleep':'',asset='v58-pet-'+pet.accessory+'-'+pet.species+suffix;this.shadow(v.x,v.y,26);if(sleep)this.sprite(key+'-nest','v54-nest-'+pet.nest,v.x,v.y+3,22,{width:48,depth:v.y-3});this.sprite(key,this.textures.exists(asset)?asset:'v54-pet-'+pet.species+suffix,v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,Number(pet.id)||0,reduce)});if(pet.mode==='play')this.sprite(key+'-toy','v58-toy',v.x+24,v.y+4,17,{width:17});this.label(key,`${pet.gift?'♡ ':''}${pet.name} · ${{rest:'休息',sun:'晒太阳',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接',social:'一起玩'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
@@ -1830,7 +1880,7 @@ export function createGame(readState, options = {}) {
       for(const q of f.targets){if(q.scene!==mode||!q.visible)continue;const [x,y]=q.point,phase=this.reducedMotion?0:Math.sin(t*.8);
         if(q.kind==='animal')this.sprite(q.id,assets[q.id],x+phase*9,y+phase*3,q.id==='bamboo_deer'?54:29,{width:q.id==='bamboo_deer'?63:37});
         else {const special=q.id==='bamboo_bell'?'wild-pavilion':q.id==='bay_arch'?'wild-arch':null;this.sprite(q.id,special||(q.kind==='treasure'?'wild-chest':'wild-stone'),x,y,special?94:q.kind==='treasure'?42:64,{width:special?118:q.kind==='treasure'?58:54,alpha:q.found?.78:1});}
-        this.landmark(q.id,q.name+(q.found?' · 已发现':''),x,y,q.kind==='treasure'?'flag':q.kind==='animal'?'observe':'trail',{size:33,sign:true,muted:q.found});
+        const repeat=q.kind==='animal'&&q.found;this.landmark(q.id,q.kind==='treasure'&&!q.found?'隐秘线索':q.name+(repeat?' · 再次观察':q.found?' · 已发现':''),x,y,q.kind==='treasure'?'flag':q.kind==='animal'?'observe':'trail',{size:repeat?23:33,sign:!repeat,muted:q.found&&!repeat});
       }
       const event=f.event;if(event?.scene===mode&&!event.claimed){const [x,y]=event.point;this.landmark('wild-event-'+event.id,event.name,x,y,'flag',{size:43,sign:true});if(event.id==='merchant')this.sprite('wild-merchant',dailyOutfit('mystic-alt'),x,y,64);}
     }

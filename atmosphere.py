@@ -220,7 +220,9 @@ def ecology_handle(r,p,m,t):
         s,xy,name,condition=WILDLIFE[key]
         if scene!=s or not navigation.unlocked(w,s) or not life.close(p,xy,65):return '请走近观察地点'
         if not wildlife_visible(condition,clock(t)):return '动物暂未出现，随缘下次再来'
-        if key in d['observed']:return '图鉴已收录'+name
+        if key in d['observed']:
+            moment={'rabbit':'林兔在草边停留。','bird':'山雀在枝头停歇。','firefly':'点点微光照亮林间。','snail':'蜗牛沿湿润的石边慢慢前行。'}[key]
+            return '再次观察'+name+' · '+moment+'（已收录，无重复奖励）'
         d['observed'][key]=t;exploration.record(w,'wildlife','发现'+name,t,scene=s)
         return '共同图鉴收录'+name
     if action not in ('quest_accept','quest_complete') or key not in QUESTS:return '未知生态互动'

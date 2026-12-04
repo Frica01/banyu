@@ -949,6 +949,8 @@ def run(browser,label,w,h,touch):
         page.locator('[data-secret=bay_arch]').get_by_role('button',name='调查').click()
         page.locator('[data-secret=bay_arch][data-found=true]').wait_for(state='visible',timeout=10000)
         page.screenshot(path=str(OUT/f'rebirth-v-secret-{label}.png'))
+        assert page.locator('[data-secret=bay_arch]').get_by_role('button',name='调查').count()==0,(label,'claimed landmark still rewardable')
+        page.screenshot(path=str(OUT/f'living-world-iv-catalogue-{label}.png'))
         page.locator('#regionDialog .dialog-close-r10 button').click()
         page.locator('#worldMap').click();page.locator('#worldChart [aria-label="听风竹林"]').click();page.locator('#atlasAuto').click()
         page.wait_for_function("banyuDiagnostics().player?.scene==='bamboo'&&banyuDiagnostics().zoomAllowed",timeout=90000)

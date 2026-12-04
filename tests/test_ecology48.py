@@ -20,6 +20,16 @@ class EcologyTests(unittest.TestCase):
         self.p.update(x=520,y=475);self.assertIn('暂未',self.act(self.p,'observe','firefly',2550));self.assertIn('收录',self.act(self.p,'observe','firefly',2700));self.assertTrue(a.wildlife_visible('rain',{'phase':'day','weather':'rain'}));self.assertFalse(a.wildlife_visible('rain',{'phase':'night','weather':'clear'}))
     def test_observation_unique(self):
         self.p.update(x=755,y=295);self.q.update(x=755,y=295);self.act(self.p,'observe','rabbit');self.act(self.q,'observe','rabbit');self.assertEqual(len([v for v in self.w['exploration']['journal'] if v['kind']=='wildlife']),1)
+    def test_revisit_is_read_only(self):
+        import copy
+        self.p.update(x=755,y=295);self.q.update(x=755,y=295)
+        self.assertIn('收录',self.act(self.p,'observe','rabbit'))
+        before=copy.deepcopy(self.w)
+        self.assertIn('再次观察',self.act(self.q,'observe','rabbit'))
+        self.assertEqual(before,self.w)
+        self.q.update(x=980,y=500)
+        self.assertIn('走近',self.act(self.q,'observe','rabbit'))
+        self.assertEqual(before,self.w)
     def test_quest_shared_and_once(self):
         self.npc(self.p,'walker');self.assertIn('接受',self.act(self.p,'quest_accept','walker'));self.npc(self.q,'walker');self.assertIn('尚未',self.act(self.q,'quest_complete','walker'));self.p.update(scene='forest',x=755,y=295);self.act(self.p,'observe','rabbit');self.npc(self.q,'walker');self.assertIn('完成',self.act(self.q,'quest_complete','walker'));self.assertEqual((self.w['coins'],self.w['materials']),(4,1));self.npc(self.p,'walker');self.act(self.p,'quest_complete','walker');self.assertEqual(self.w['coins'],4)
     def test_stock_consumption_and_busy(self):

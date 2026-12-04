@@ -54,3 +54,34 @@ test('living world story projection and explicit actions preserve authoritative 
  s.region_journey.chapter.current=null;assert.equal(storyProjection(s),null);
  assert.equal(storyClaimMessage(null),null);
 });
+
+test('living world nature clues are local, bounded, condition aware and read only',()=>{
+ const source=readFileSync(new URL('../static/engine.js',import.meta.url),'utf8');
+ const block=source.split('// BEGIN LIVING WORLD IV PURE\n')[1].split('// END LIVING WORLD IV PURE')[0].replace(/export function /g,'function ');
+ const {natureAnimalAction,wildCanInteract,natureActionLabel,natureStatus,nearbyNatureClue}=new Function(block+'\nreturn {natureAnimalAction,wildCanInteract,natureActionLabel,natureStatus,nearbyNatureClue};')();
+ const eco={id:'firefly',scene:'forest',point:[520,475],name:'萤火虫',condition:'night',visible:false,seen:false};
+ const deer={id:'bamboo_deer',scene:'bamboo',point:[810,410],name:'白斑竹鹿',kind:'animal',visible:true,found:true};
+ const chest={id:'bamboo_cache',scene:'bamboo',point:[550,480],name:'竹根木匣',kind:'treasure',visible:true,found:false};
+ const state={world:{unlocked:[]},atmosphere:{ecology:{wildlife:[eco]}},wildjourney:{targets:[deer,chest]}};
+ const before=JSON.stringify(state);
+ assert.equal(natureAnimalAction(eco),false);
+ assert.equal(natureAnimalAction({...eco,visible:true,seen:true}),true);
+ assert.equal(wildCanInteract(deer),true);
+ assert.equal(wildCanInteract({...deer,visible:false}),false);
+ assert.equal(wildCanInteract({...chest,found:true}),false);
+ assert.equal(wildCanInteract(chest),true);
+ assert.equal(natureActionLabel(deer),'再次观察白斑竹鹿');
+ assert.equal(natureActionLabel(chest),'调查隐秘线索');
+ assert.match(natureStatus({...deer,visible:false}),/暂未出现/);
+ assert.match(natureStatus(deer),/再次观察/);
+ assert.equal(nearbyNatureClue(state,{x:420,y:475},'forest').id,'firefly');
+ assert.match(nearbyNatureClue(state,{x:420,y:475},'forest').line,/夜色/);
+ assert.equal(nearbyNatureClue(state,{x:520,y:475},'forest'),null);
+ assert.equal(nearbyNatureClue(state,{x:300,y:475},'forest'),null);
+ assert.equal(nearbyNatureClue(state,{x:420,y:475},'home'),null);
+ assert.equal(nearbyNatureClue(state,{x:660,y:480},'bamboo').id,'bamboo_cache');
+ for(const busy of [{combat:{}},{party:{}},{activity:{}},{race:{}},{invite:{}},{bond:{}},{dates57:{active:true}},{navigation:{busy:true}}])assert.equal(nearbyNatureClue({...state,...busy},{x:420,y:475},'forest'),null);
+ assert.equal(nearbyNatureClue({wildjourney:{targets:[{...chest,found:true}]}},{x:650,y:480},'bamboo'),null);
+ assert.equal(nearbyNatureClue({world:{unlocked:[]},atmosphere:{ecology:{wildlife:[{id:'bird',scene:'mountain',point:[550,220],visible:false,condition:'day'}]}}},{x:450,y:220},'mountain'),null);
+ assert.equal(JSON.stringify(state),before);
+});

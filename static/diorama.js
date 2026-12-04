@@ -1,5 +1,5 @@
 import {setupApkDownload} from './apk-download.js';
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=livingworld2';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07, natureAnimalAction, wildCanInteract, natureActionLabel, natureStatus} from './engine.js?v=60.8-rebirth-final&ui=livingworld4';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -237,6 +237,7 @@ function connect(reconnecting=false) {
     lastPacket=performance.now();
     if(message.type==='pong')return;
     if(message.type==='memory60_page'||message.type==='memory60_result'||message.type==='memory60_export'){receiveMemory60(message);return;}
+    if(message.type==='atmosphere_repeat'){if(message.message)notice(message.message);return;}
     if(message.type==='hearth60_result'){if(message.message)notice(message.message);return;}
     if(message.type==='pets60_result'){if(message.message)notice(message.message);return;}
     if(message.type==='appearance60_result'){if(!message.ok){wardrobeWaiting60=false;renderWardrobeCustom60();}if(message.message)notice(message.message);return;}
@@ -331,7 +332,7 @@ function nearby() {
   const event=state.secrets?.event;if(event&&!event.claimed&&event.scene===own.scene&&Math.hypot(own.x-event.point[0],own.y-event.point[1])<=70)return {key:'encounter',label:event.name,type:'secret',point:event.point};
   const eco=state.atmosphere?.ecology;
   const collectible=state.collections58?.catalog?.find(q=>q.category==='nature'&&q.scene===own.scene&&q.point&&q.unlocked&&!state.world.collection58?.owned?.[q.id]&&Math.hypot(own.x-q.point[0],own.y-q.point[1])<=65);if(collectible&&!state.navigation?.busy)return {key:collectible.id,label:'收录'+collectible.name,type:'collection58',point:collectible.point};
-  const nature=[...(eco?.resources||[]).filter(q=>q.readyAt<=state.now).map(q=>({...q,action:'gather',label:'采集'+q.name})),...(eco?.wildlife||[]).filter(q=>q.visible&&!q.seen).map(q=>({...q,action:'observe',label:'观察'+q.name}))].filter(q=>q.scene===own.scene&&Math.hypot(own.x-q.point[0],own.y-q.point[1])<=65).sort((a,b)=>Math.hypot(own.x-a.point[0],own.y-a.point[1])-Math.hypot(own.x-b.point[0],own.y-b.point[1]))[0];
+  const nature=[...(eco?.resources||[]).filter(q=>q.readyAt<=state.now).map(q=>({...q,action:'gather',label:'采集'+q.name})),...(eco?.wildlife||[]).filter(natureAnimalAction).map(q=>({...q,action:'observe',label:natureActionLabel(q)}))].filter(q=>q.scene===own.scene&&Math.hypot(own.x-q.point[0],own.y-q.point[1])<=65).sort((a,b)=>Math.hypot(own.x-a.point[0],own.y-a.point[1])-Math.hypot(own.x-b.point[0],own.y-b.point[1]))[0];
   if(nature&&!state.navigation?.busy)return {key:nature.id,label:nature.label,type:'ecology',action:nature.action,point:nature.point};
   const newPet=(state.atmosphere?.pets60||[]).find(v=>v.scene===own.scene&&nearLife(v.x,v.y,90));if(newPet&&!state.navigation?.busy)return {key:'pets60',label:'陪伴'+newPet.name,type:'pet60',point:[newPet.x,newPet.y],slot:newPet.id};
   if(petNear54()&&!state.navigation?.busy){const v=state.atmosphere.pet;return {key:'pet',label:'陪伴'+(state.world.life?.pet_name||'小伙伴'),type:'life',point:[v.x,v.y]};}
@@ -730,14 +731,14 @@ function tapTargets(){
   const ev=state.secrets?.event;if(ev?.scene===scene&&!ev.claimed)add('encounter',ev.name,'secret',ev.point,70);
   const eco=state.atmosphere?.ecology;
   for(const q of eco?.resources||[])if(q.scene===scene&&q.readyAt<=state.now)add(q.id,'采集'+q.name,'ecology',q.point,65,{action:'gather'});
-  for(const q of eco?.wildlife||[])if(q.scene===scene&&q.visible&&!q.seen)add(q.id,'观察'+q.name,'ecology',q.point,65,{action:'observe'});
+  for(const q of eco?.wildlife||[])if(q.scene===scene&&natureAnimalAction(q))add(q.id,natureActionLabel(q),'ecology',q.point,65,{action:'observe'});
   for(const q of state.atmosphere?.npcs||[])if(q.scene===scene)add(q.id,'与'+q.name+'交谈','npc',[q.x,q.y],65);
   const scenic=state.atmosphere?.scenic?.[scene];if(scenic)add('scenic',scenic.name,'atmosphere',[scenic.x,scenic.y],65);
   for(const pet of state.atmosphere?.pets60||[])if(pet.scene===scene)add('pet60-'+pet.id,'陪伴'+pet.name,'pet60',[pet.x,pet.y],90,{slot:pet.id});
   const pet=state.atmosphere?.pet;if(pet?.scene===scene)add('pet','陪伴宠物','life',[pet.x,pet.y],85);
   const partner=state.players.find(p=>p.id!==id&&(p.scene||'home')===scene);
   if(partner&&!state.bond&&['home','interior','bedroom','kitchen60','town','forest','mountain','island','cave','yard60','coastfarm','bamboo','lostruins','hiddenbay'].includes(scene))add('partner','伙伴互动','companion',[partner.x,partner.y],85,{player:partner.id});
-  for(const q of state.wildjourney?.targets||[])if(q.scene===scene&&q.visible&&!q.found)add(q.id,(q.kind==='animal'?'观察':'调查')+q.name,'wildjourney',q.point,65,{action:'discover'});
+  for(const q of state.wildjourney?.targets||[])if(q.scene===scene&&wildCanInteract(q))add(q.id,natureActionLabel(q),'wildjourney',q.point,65,{action:'discover'});
   const wildEvent=state.wildjourney?.event;if(wildEvent?.scene===scene&&!wildEvent.claimed)add(wildEvent.id,wildEvent.name,'wildjourney',wildEvent.point,65,{action:'event',cycle:wildEvent.cycle});
   if(scene==='coastfarm'){for(const q of state.coastfarm?.targets||[])add(q.id,q.name,'coastfarm',q.point,65,{action:q.kind==='discovery'?'discover':q.kind});}
   if(scene==='home'){
@@ -1530,8 +1531,8 @@ function renderLife(){
   function questCard(v){const n=npcFor(v),close=isNear(v);text(`${v.npc} · ${v.title} · ${v.status==='done'?'已完成':v.status==='active'?'进行中':'可接受'}：${v.need} · 奖励 ${v.coins}金币${v.materials?' + '+v.materials+'材料':''}`);if(close){text(n.line);row(button('交谈',()=>send({type:'atmosphere',action:'talk',npc:n.id}),busy),...(v.status==='new'?[button('接受委托',()=>act('quest_accept',v.id),busy)]:v.status==='active'?[button('完成委托',()=>act('quest_complete',v.id),busy||!v.ready)]:[]));}else if(v.status!=='done')text('交接：'+placeName(v.scene));}
   const closeQuests=quests.filter(isNear);if(closeQuests.length){text('身边的居民').className='eco-heading';closeQuests.forEach(questCard);}
   const seen=(e.wildlife||[]).filter(v=>v.seen).length;text(`自然图鉴 ${seen}/${(e.wildlife||[]).length}`).className='eco-heading';
-  const conditions={always:'全天',day:'白天',night:'夜晚',rain:'雨天'};
-  for(const v of e.wildlife||[]){const label=v.seen?'已收录':v.visible?'可观察':'暂未出现';text(`${v.name} · ${placeName(v.scene)} · ${conditions[v.condition]} · ${label}`);if(!v.seen&&v.visible&&p?.scene===v.scene&&nearLife(...v.point,65))row(button('观察'+v.name,()=>act('observe',v.id),busy));}
+  const conditions={always:'全天',day:'清晨、白昼或黄昏',night:'夜晚',rain:'雨天'};
+  for(const v of e.wildlife||[]){const label=natureStatus(v);text(`${v.name} · ${placeName(v.scene)} · ${conditions[v.condition]} · ${label}`);if(natureAnimalAction(v)&&p?.scene===v.scene&&nearLife(...v.point,65))row(button(natureActionLabel(v),()=>act('observe',v.id),busy));}
   text('自然资源 · 共享恢复 120 秒').className='eco-heading';for(const v of e.resources||[]){const left=Math.max(0,Math.ceil(v.readyAt-(state.now||0)));text(`${v.name} · ${placeName(v.scene)} · ${left?`恢复中 ${left}秒`:'可采集'} · +${v.amount}`);if(p?.scene===v.scene&&nearLife(...v.point,65))row(button('采集'+v.name,()=>act('gather',v.id),busy||left>0));}
   text(`居民委托 ${quests.filter(v=>v.status==='done').length}/${quests.length}`).className='eco-heading';quests.filter(v=>!isNear(v)).forEach(questCard);
  }else if(lifeMode==='journal'){
@@ -2796,16 +2797,16 @@ function renderResidentStory(key,near){
 function renderWildJourney(root,busy){
  const f=state.wildjourney;if(!f)return;
  const known=f.catalogue.filter(q=>q.found).length;
- regionCard(root,'秘密图鉴 · '+known+'/'+f.catalogue.length,'竹林、遗迹、海湾的发现与偶遇。稀有生物随昼夜和天气出现；事件会轮换，不必签到。');
+ regionCard(root,'秘密图鉴 · '+known+'/'+f.catalogue.length,'竹林、遗迹、海湾的发现与偶遇。随缘寻找，已收录的动物仍可再次观察，不重复奖励；偶遇会轮换，不必签到。');
  const ev=f.event,near=me()?.scene===ev.scene&&nearLife(...ev.point,65);
  regionCard(root,'当前偶遇 · '+ev.name,placeName(ev.scene)+' · '+(ev.claimed?'本轮已记录':'可前往调查'),[regionButton('自动前往',()=>regionNavigate({scene:ev.scene,point:ev.point,label:ev.name}),busy||ev.claimed||near),regionButton('记录偶遇',()=>send({type:'wildjourney',action:'event',target:ev.id,cycle:ev.cycle}),busy||ev.claimed||!near)]);
  for(const item of f.catalogue){
   const q=f.targets.find(x=>x.id===item.id),actions=[];
-  if(q&&!item.found){const close=me()?.scene===q.scene&&nearLife(...q.point,65);
-   actions.push(regionButton('寻找线索',()=>regionNavigate({scene:q.scene,point:q.point,label:item.name}),busy||close));
-   actions.push(regionButton(q.kind==='animal'?'观察':'调查',()=>send({type:'wildjourney',action:'discover',target:q.id}),busy||!close||!q.visible));
+  if(q&&(!item.found||q.kind==='animal')){const close=me()?.scene===q.scene&&nearLife(...q.point,65);
+   actions.push(regionButton('寻找线索',()=>regionNavigate({scene:q.scene,point:q.point,label:item.name}),busy||close||(q.kind==='animal'&&!q.visible)));
+   actions.push(regionButton(q.kind==='animal'?(q.found?'再次观察':'观察'):'调查',()=>send({type:'wildjourney',action:'discover',target:q.id}),busy||!close||!q.visible));
   }
-  const card=regionCard(root,(item.found?'✓ ':'○ ')+item.name,placeName(item.scene)+' · '+item.hint+(q?.shared?' · 双人房间共同开启':''),actions);
+  const card=regionCard(root,(item.found?'✓ ':'○ ')+item.name,placeName(item.scene)+' · '+item.hint+(q?.kind==='animal'?' · '+natureStatus(q):'')+(q?.shared?' · 双人房间共同开启':''),actions);
   card.dataset.secret=item.id;card.dataset.found=String(item.found);
  }
 }
