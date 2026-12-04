@@ -33,8 +33,19 @@ public class AndroidShellTest {
     private String js(ActivityScenario<MainActivity> sc,String expression) throws Exception {
         CountDownLatch done=new CountDownLatch(1);
         AtomicReference<String> value=new AtomicReference<>();
+        long started=android.os.SystemClock.elapsedRealtime();
         sc.onActivity(a->web(a).evaluateJavascript(expression,v->{value.set(v);done.countDown();}));
-        assertTrue("Javascript response timed out",done.await(8,TimeUnit.SECONDS));
+        boolean returned=done.await(8,TimeUnit.SECONDS);
+        long elapsed=android.os.SystemClock.elapsedRealtime()-started;
+        if(expression.contains("banyuDiagnostics().ready")||!returned||elapsed>=1000)
+            android.util.Log.i("BANYU_DIAG","JS elapsed="+elapsed+"ms returned="+returned+" expression="+expression+" value="+value.get());
+        if(!returned){
+            try{
+                Bitmap image=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+                if(image!=null){try(FileOutputStream out=InstrumentationRegistry.getInstrumentation().getTargetContext().openFileOutput("android-js-timeout.png",0)){image.compress(Bitmap.CompressFormat.PNG,100,out);}finally{image.recycle();}}
+            }catch(Exception e){android.util.Log.w("BANYU_DIAG","timeout capture failed",e);}
+        }
+        assertTrue("Javascript response timed out",returned);
         return value.get();
     }
     private void await(ActivityScenario<MainActivity> sc,String expression,long seconds) throws Exception {

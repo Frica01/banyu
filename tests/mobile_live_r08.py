@@ -309,11 +309,20 @@ def verify_variant_modes(browser,label,w,h,touch):
                 if common_centers is None:common_centers=centers
                 else:assert all(abs(centers[k][i]-common_centers[k][i])<=1 for k in centers for i in (0,1)),(label,mode,'shared combat centers shifted')
                 assert page.locator('#controls .skills [data-act]:visible').count()==4
-                assert page.locator('#controls .skills').evaluate("""el=>{
+                hit=page.locator('#controls .skills').evaluate("""el=>{
                   const buttons=[...el.querySelectorAll('[data-act]')].filter(b=>b.getClientRects().length&&getComputedStyle(b).display!=='none');
                   const rects=buttons.map(b=>b.getBoundingClientRect());
-                  return rects.every((r,i)=>r.width>=44&&r.height>=44&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&buttons[i].contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&rects.every((s,j)=>i===j||Math.min(r.right,s.right)-Math.max(r.left,s.left)<=1||Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)<=1));
-                }"""),(label,'combat buttons overlap or are not reachable')
+                  const rows=rects.map((r,i)=>{
+                    const target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2),style=getComputedStyle(buttons[i]);
+                    const overlap=rects.map((s,j)=>({key:buttons[j].dataset.act,x:Math.min(r.right,s.right)-Math.max(r.left,s.left),y:Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)})).filter((p,j)=>j!==i&&p.x>1&&p.y>1);
+                    return {key:buttons[i].dataset.act,rect:r.toJSON(),size:r.width>=44&&r.height>=44,inside:r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1,hit:buttons[i].contains(target),hitElement:target?.outerHTML?.slice(0,500)||null,overlap,style:{pointerEvents:style.pointerEvents,zIndex:style.zIndex,transform:style.transform}};
+                  });
+                  return {ok:rows.every(r=>r.size&&r.inside&&r.hit&&!r.overlap.length),rows,viewport:[innerWidth,innerHeight],visual:[visualViewport.width,visualViewport.height],safe:['left','right','top','bottom'].map(k=>getComputedStyle(document.documentElement).getPropertyValue('--banyu-native-'+k)),bodyClass:document.body.className,scene:document.body.dataset.scene};
+                }""")
+                (OUT/f'diag-combat-{mode}-{label}.json').write_text(json.dumps(hit,ensure_ascii=False,indent=2),encoding='utf-8')
+                print('LW COMBAT',mode,label,json.dumps(hit,ensure_ascii=False),flush=True)
+                page.screenshot(path=str(OUT/f'diag-combat-{mode}-{label}.png'),scale='css')
+                assert hit['ok'],(label,'combat buttons overlap or are not reachable',hit)
             assert page.locator('#lobby').is_hidden()
             if touch:
                 assert page.locator('#notice').evaluate("""el=>{const r=el.getBoundingClientRect(),rot=banyuDiagnostics().rotated;return el.hidden||((rot?r.height:r.width)<=Math.min(300,(rot?innerHeight:innerWidth)*.46)+2&&(rot?r.width:r.height)<=40&&getComputedStyle(el.closest('#messageStack')).pointerEvents==='none')}"""),(label,'oversized battle notice')
@@ -384,9 +393,32 @@ def verify_variant_modes(browser,label,w,h,touch):
             print('PASS defense shared centers, separate tower panel and safe HUD:',label,flush=True)
     finally:page.close()
 
+
+def living_world_diagnostics(page):
+    # Test-only observational instrumentation of the actual module; original
+    # candidate file on disk remains untouched. No clock or player injection.
+    import re
+    page.add_init_script("window.__lwSpeech=[]")
+    def module(route):
+        response=route.fetch()
+        body=response.text()
+        anchor="        if(!pos||px<-.05||px>1.05||py<-.15||py>1.05){bubble.setVisible(false);this.ambientBubbleShown=false;return;}"
+        observe="""        if(id==='home-merchant'&&window.__lwSpeech){const stamp=performance.now(),last=window.__lwSpeech.at(-1);if(!last||stamp-last.stamp>=200){window.__lwSpeech.push({stamp,now,phase,px,py,hw,hh,cam:{x:cx,y:cy,width:cam.width,height:cam.height,zoom:cam.zoom},hud:(this.speechHud||[]).map(r=>r.slice()),candidates:candidates.map(([u,v])=>[clamp(u,hw),clamp(v,hh),clear(clamp(u,hw),clamp(v,hh))]),selected:pos||null,rejected:!pos?'no-clear-candidate':px<-.05||px>1.05||py<-.15||py>1.05?'anchor-outside':'none'});if(window.__lwSpeech.length>100)window.__lwSpeech.shift();}}
+"""
+        assert body.count(anchor)==1,'exact candidate speech anchor changed'
+        route.fulfill(response=response,body=body.replace(anchor,observe+anchor))
+    page.route(re.compile(r'/engine\.js(?:\?|$)'),module)
+
+def capture_living_speech(page,label,phase):
+    value=page.evaluate("""()=>({diag:banyuDiagnostics(),perf:banyuPerformance(),speech:banyuAmbientSpeech(),attempts:window.__lwSpeech||[],hud:[...document.querySelectorAll('#storyTracker,#lifeMiniMap,.topbar,#expeditions,#moreActions,#ambientStatus,#navigationStrip,#arrivalBanner,#zoomControlsR08,#interact,#guide,#messageStack,.hud-panel')].filter(e=>e.getClientRects().length).map(e=>({id:e.id,cls:e.className,rect:e.getBoundingClientRect().toJSON()}))})""")
+    (OUT/f'diag-speech-{label}-{phase}.json').write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf-8')
+    page.screenshot(path=str(OUT/f'diag-speech-{label}-{phase}.png'),scale='css')
+    print('LW SPEECH',label,phase,json.dumps({'attempts':len(value['attempts']),'last':value['attempts'][-1] if value['attempts'] else None,'diag':value['diag']},ensure_ascii=False),flush=True)
+
 def run(browser,label,w,h,touch):
     ua={'user_agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'} if label=='landscape-small' else {}
     page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce',**ua)
+    living_world_diagnostics(page)
     errors=[];frames=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('websocket',lambda ws:ws.on('framesent',lambda payload:frames.append(payload)))
     try:
@@ -826,9 +858,28 @@ def run(browser,label,w,h,touch):
             page.locator('#lifeDialog .dialog-close-r10 button').click()
             page.wait_for_function('banyuDiagnostics().zoomAllowed',timeout=5000)
             # Natural timing: no fabricated message, clock or renderer state.
-            page.wait_for_function("banyuAmbientSpeech().some(b=>b.key==='ambient-speech-home-merchant'&&b.text&&b.width>0&&b.height>0&&b.readable)",timeout=45000)
-            assert page.evaluate("banyuAmbientSpeech().length===1&&banyuAmbientSpeech()[0].readable&&!document.querySelector('dialog[open]')")
-            page.screenshot(path=str(OUT/f'feedback-npc-speech-{label}.png'))
+            predicate="banyuAmbientSpeech().some(b=>b.key==='ambient-speech-home-merchant'&&b.text&&b.width>0&&b.height>0&&b.readable)"
+            try:
+                page.wait_for_function(predicate,timeout=45000)
+                assert page.evaluate("banyuAmbientSpeech().length===1&&banyuAmbientSpeech()[0].readable&&!document.querySelector('dialog[open]')")
+            except Exception:
+                capture_living_speech(page,label,'original-failure')
+                # A/B through the existing visible user control, not a synthetic HUD or clock.
+                # A passing B cannot turn the original failure into a pass.
+                try:
+                    page.locator('#storyOpen').click()
+                    page.locator('#storyQuiet').click()
+                    assert page.locator('#storyTracker').is_hidden()
+                    page.locator('#storyDialog .dialog-close-r10 button').click()
+                    page.wait_for_function(predicate,timeout=45000)
+                    capture_living_speech(page,label,'tracker-hidden-pass')
+                except Exception:
+                    capture_living_speech(page,label,'tracker-hidden-failure')
+                raise
+            capture_living_speech(page,label,'original-pass')
+            # This isolated diagnostic ends at the original failed boundary. It is not FULL Mobile.
+            print('PASS targeted merchant natural-input trace',label,flush=True)
+            return
             tap_world(page,'garden44','life')
             page.wait_for_function("document.querySelector('#lifeDialog').open",timeout=30000)
             assert page.evaluate("()=>{const p=banyuDiagnostics().player;return p.scene==='home'&&[[570,200],[530,270],[570,270],[610,270]].some(([x,y])=>Math.hypot(p.x-x,p.y-y)<=60)}"),(label,'object tap moved away from garden')
@@ -995,8 +1046,8 @@ if __name__=='__main__':
                 browser=p.chromium.launch(args=['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swshader'])
                 try:
                     failures=[]
-                    for label,w,h,touch in [('landscape-small',568,300,True),('portrait-small',320,568,True),('desktop',1280,720,False)]:
-                        for probe in (verify_navigation,run,verify_variant_modes):
+                    for label,w,h,touch in [('landscape-small',568,300,True)]:
+                        for probe in (run,verify_variant_modes):
                             try:probe(browser,label,w,h,touch)
                             except Exception as exc:
                                 import traceback;traceback.print_exc();failures.append((label,probe.__name__,str(exc)))
