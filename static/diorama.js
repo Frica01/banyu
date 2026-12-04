@@ -1,5 +1,5 @@
 import {setupApkDownload} from './apk-download.js';
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=immersive1';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07} from './engine.js?v=60.8-rebirth-final&ui=mobilepolish2';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -112,7 +112,7 @@ function speechHudBounds(force=false){
   return [Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[0],c[0]),Math.max(a[1],c[1])];
  }).filter(b=>b[2]>b[0]&&b[3]>b[1]);return speechHudCache;
 }
-const readRenderState = () => ({state, id, now: now(), speechHud:state&&!state.combat&&!view476?speechHudBounds():[], nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:hybridControls(), tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,viewAnchor:viewAnchorR09,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
+const readRenderState = () => ({state, id, now: now(), speechHud:state&&!state.combat&&!view476?speechHudBounds():[], nav: navStep(), guideGarden: guideMode === 'garden', input:movementInput(), tapMode:hybridControls(), defenseRightInset:state?.combat?.mode==='defense'?Math.max(0,parseFloat(document.documentElement.style.getPropertyValue('--banyu-native-right'))||0):0, tap:tapGoal?{point:tapGoal.end,route:tapGoal.path.slice(tapGoal.index),label:tapGoal.target?.label}:tapFlash&&performance.now()-tapFlash.at<600?tapFlash:null, interaction: connected?visualInteraction():null, quiet:quiet64||view476,scenicView:view476,viewZoom:viewZoomR07,viewAnchor:viewAnchorR09,snapshotAge: Math.max(0,(performance.now()-(stateAt||performance.now()))/1000)});
 let game=null,gameReady64=false,sceneLoading64=false,sceneLoadingFailed64=false;
 let quiet64=localStorage.getItem('banyu-quiet64')!=='off',view476=false;
 function setView476(value){
@@ -508,7 +508,7 @@ function renderStatus() {
   document.body.dataset.scene = combat?.mode || current;
   $('#homeIndex').hidden=!!(combat||state.party||state.activity||state.race)||current==='home';
   $('#homeIndex').disabled=!!state.invite||!!state.navigation?.busy;
-  $('#battleHome').hidden=!(combat?.mode==='dungeon'&&hybridControls()&&combat.phase==='playing');
+  $('#battleHome').hidden=!(combat&&hybridControls()&&combat.phase==='playing');
   $('#battleHome').disabled=!!state.invite;
   $('#battleHome').textContent=state.invite?.kind==='leave'?'等待确认':'回家';
   document.body.classList.toggle('battle-mobile',!!combat);
@@ -569,6 +569,8 @@ function renderStatus() {
   const canFight = connected && combat?.phase === 'playing' && !combat.pausedAt && actor?.hp > 0;
   $('#aimPad').hidden = true;
   const defense = combat?.mode === 'defense';
+  $('#towerTools').hidden=!defense;
+  if(!defense||terminal)setTowerTools(false);
   $('#build').hidden = $('#upgradeTower').hidden = $('#towerPicker').hidden = $('#sellTower').hidden = !defense;
   if (defense) {
     const cost=$('#towerKind').value==='cannon'?3:2;
@@ -886,6 +888,16 @@ window.banyuAmbientSpeech=()=>{
   return {key,text:v.text,width:v.width,height:v.height,readable:l>=0&&r<=1&&t>=0&&bot<=1&&!hud.some(([hl,ht,hr,hb])=>r>hl&&l<hr&&bot>ht&&t<hb),bounds:[l,t,r,bot]};
  });
 };
+// Read-only projected sprite + maximum ring bounds, from the actual Phaser camera and canvas.
+window.banyuDefenseCrystalBounds=()=>{
+ if(state?.combat?.mode!=='defense')return null;
+ const sc=game?.scene?.getScenes(true)[0],cam=sc?.cameras?.main,sprite=sc?.entities?.get('crystal');
+ if(!cam||!sprite?.visible||!game.canvas)return null;
+ const b=sprite.getBounds(),r=game.canvas.getBoundingClientRect(),kx=cam.zoom/cam.width,ky=cam.zoom/cam.height;
+ const l=(Math.min(b.left,459)-cam.midPoint.x)*kx+.5,rr=(Math.max(b.right,541)-cam.midPoint.x)*kx+.5;
+ const t=(Math.min(b.top,520*.72-41*.72)-cam.midPoint.y)*ky+.5,bb=(Math.max(b.bottom,520*.72+41*.72)-cam.midPoint.y)*ky+.5;
+ return virtualLandscape()?{left:r.left+(1-bb)*r.width,right:r.left+(1-t)*r.width,top:r.top+l*r.height,bottom:r.top+rr*r.height}:{left:r.left+l*r.width,right:r.left+rr*r.width,top:r.top+t*r.height,bottom:r.top+bb*r.height};
+};
 window.banyuNameplates=()=>{const scene=game?.scene?.getScenes(true)[0];return [...(scene?.labels??[])].filter(([k,v])=>k.startsWith('traveler-')&&v.visible).map(([key,v])=>{const b=v.getBounds();return {key,text:v.text,left:b.left,right:b.right,top:b.top,bottom:b.bottom};});};
 window.banyuPerformance=()=>game?.scene?.getScenes(true)[0]?.performanceR05?.()??null;
 // A single contact either taps or pans; once it crosses the tap threshold
@@ -918,7 +930,7 @@ const pointerTouchR10=typeof window.PointerEvent==='function';
 const inputTraceR10={down:0,move:0,up:0,cancel:0,accepted:0,zoom:0,layoutReset:0};
 const inputEventsR11=[];
 function traceDownR11(e,reason){if(e.pointerType!=='touch')return;inputEventsR11.push({reason,button:e.button,primary:e.isPrimary,target:e.target?.id||e.target?.tagName||'',x:Math.round(e.clientX),y:Math.round(e.clientY)});if(inputEventsR11.length>12)inputEventsR11.shift();}
-function sceneEventR08(e){const target=e.target;return !!(target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#joystickZone,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#ambientStatus,#menuBody,#moreActions,#navigationStrip,#storyTracker,#messageStack,#arrivalBanner,#zoomControlsR08,.topbar')&&(target.closest('#world')||target.closest('#hud')));}
+function sceneEventR08(e){const target=e.target;return !!(target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#joystickZone,#aimPad,#towerTools,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#ambientStatus,#menuBody,#moreActions,#navigationStrip,#storyTracker,#messageStack,#arrivalBanner,#zoomControlsR08,.topbar')&&(target.closest('#world')||target.closest('#hud')));}
 function worldInputR07(){return connected&&!orientationBlocked&&!document.hidden&&!sceneLoading64&&!all('dialog[open]').length;}
 document.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch')inputTraceR10.down++;
@@ -931,7 +943,7 @@ document.addEventListener('pointerdown',e=>{
   // Once a scene gesture has started, accept a second touch over the canvas
   // even if the browser retargets it to a noninteractive overlay. Never steal
   // a joystick, explicit button, input or modal.
-  const additional=e.pointerType==='touch'&&pinchR07.active&&inside&&target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#joystickZone,#aimPad,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#menuBody,#moreActions,#navigationStrip,#storyTracker,#messageStack,#arrivalBanner,#zoomControlsR08,.topbar');
+  const additional=e.pointerType==='touch'&&pinchR07.active&&inside&&target instanceof Element&&!target.closest('button,input,select,textarea,a,dialog,#joystick,#joystickZone,#aimPad,#towerTools,#connectionPanel,#sceneLoading64,#assetLoading64,.hud-panel,#menuBody,#moreActions,#navigationStrip,#storyTracker,#messageStack,#arrivalBanner,#zoomControlsR08,.topbar');
   if(!sceneHit&&!additional){traceDownR11(e,'hit-rejected');return;}
   if(e.pointerType==='touch'){inputTraceR10.accepted++;traceDownR11(e,sceneHit?'scene':'additional');}
   if(e.pointerType==='mouse'&&!hybridControls()){if(state?.combat){mouseHeld=true;mouseDirection(e);send({type:'combat_attack',...aimMessage()});}else if(navAuto)touchTapR07(e);return;}
@@ -1186,6 +1198,12 @@ $('#trailCheck').onclick = () => send({type:'trail_check'});
 function leaveExpedition(){if(!connected||!state?.combat||state.invite)return;resetInput();send({type:'combat_leave'});}
 $('#leave').onclick = $('#battleHome').onclick = leaveExpedition;
 $('#homeIndex').onclick=()=>{if(!connected||!state||state.combat||state.invite)return;setNavigation('home');beginAutoNavigation();};
+function setTowerTools(open){
+ const toggle=$('#towerToggle');if(toggle.getAttribute('aria-expanded')===String(open))return;toggle.setAttribute('aria-expanded',String(open));
+ toggle.textContent=open?'收起设施 ▾':'防御设施 ▴';
+ $('#towerTools').classList.toggle('open',open);
+}
+$('#towerToggle').onclick=()=>setTowerTools($('#towerToggle').getAttribute('aria-expanded')!=='true');
 $('#towerKind').onchange=()=>renderStatus();
 $('#build').onclick = () => send({type:'combat_build',kind:$('#towerKind').value});
 $('#sellTower').onclick=()=>send({type:'combat_sell_tower'});
@@ -2150,6 +2168,7 @@ function backLayer(){
   }
   d.close();return 'dialog';
  }
+ if(!$('#towerTools').hidden&&$('#towerTools').classList.contains('open')){setTowerTools(false);return 'menu';}
  if(document.body.classList.contains('more-open')){$('#moreToggle').click();return 'menu';}
  if($('#expeditions').classList.contains('open')){$('#menu').click();return 'menu';}
  if(!$('#companionPanel').hidden){$('#companionClose').click();return 'menu';}
@@ -2394,7 +2413,7 @@ $('#memory60Dialog').addEventListener('close',()=>{resetForDialog();clearTimeout
 // existing element IDs, forms, event listeners and invite consent semantics.
 // Mobile-first scrolling: one native TouchEvent path for all scrollable UI,
 // including rotated top-layer dialogs and nested lists. Never capture world gestures.
-const scrollRootMobile='#mapScrollR09,.dialog-scroll-r11,#inviteDialog,#menuBody,.hud-panel,#lobby,#moreActions';
+const scrollRootMobile='#mapScrollR09,.dialog-scroll-r11,#inviteDialog,#menuBody,.hud-panel,#lobby,#moreActions,#towerActions';
 // Text editors and selects share tap-to-edit / drag-to-scroll semantics.
 // Preserve date/time/color/file pickers, sliders and custom editable surfaces.
 const scrollExcludeMobile='input[type=range],input[type=color],input[type=file],input[type=date],input[type=time],[contenteditable],.design53-plan';

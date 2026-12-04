@@ -87,11 +87,17 @@ public class AndroidShellTest {
             assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,out));
         }finally{image.recycle();}
     }
-    private void verifyLandscape(ActivityScenario<MainActivity> sc){
+    private void verifyLandscape(ActivityScenario<MainActivity> sc) throws Exception{
         sc.onActivity(a->{
             WebView w=web(a);
             assertTrue(w.getWidth()>w.getHeight());
             assertTrue(w.getWidth()>0&&w.getHeight()>0);
+            FrameLayout parent=(FrameLayout)w.getParent();
+            assertEquals("WebView fills root width",parent.getWidth(),w.getWidth());
+            assertEquals("WebView fills root height without IME",parent.getHeight(),w.getHeight());
+            assertEquals(0,parent.getPaddingLeft());assertEquals(0,parent.getPaddingTop());
+            assertEquals(0,parent.getPaddingRight());assertEquals(0,parent.getPaddingBottom());
+            assertEquals(0,w.getLeft());assertEquals(0,w.getTop());
             assertTrue(w.getSettings().getUserAgentString().contains("BanyuAndroid/"));
             assertFalse(w.getSettings().getAllowFileAccess());
             if(Build.VERSION.SDK_INT>=30){
@@ -101,6 +107,8 @@ public class AndroidShellTest {
                 assertFalse(in.isVisible(WindowInsets.Type.navigationBars()));
             }
         });
+        await(sc,"document.documentElement.dataset.banyuEdge==='1'&&['left','right','top','bottom'].every(k=>/^\\d+px$/.test(document.documentElement.style.getPropertyValue('--banyu-native-'+k)))",15);
+        assertEquals("true",js(sc,"(()=>{const e=document.documentElement;const lobby=document.querySelector('#lobby'),world=document.querySelector('#world');const v=lobby.hidden?world:lobby,b=v.getBoundingClientRect();return Math.abs(b.width-innerWidth)<=2&&Math.abs(b.height-innerHeight)<=2})()"));
     }
     @Test public void fixedEntryAndStrictNavigation(){
         assertEquals("http://www.xueshanshenjiu.com/banyu/",GameEntry.startUrl(false));
