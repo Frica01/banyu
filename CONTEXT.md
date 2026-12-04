@@ -18,7 +18,7 @@
 - REBIRTH：story_rebirth.py、coastfarm.py、region_journey.py、wildjourney.py、prosperity.py、navigation.py。首/第二卷主线、居民委托、探索清单、鸡鸭鱼自然成长/繁殖/品种/扩容、产物经济、竹林/遗迹/隐秘海湾、事件/宝匣/秘密图鉴、家园荣誉/熟练度/共同成就；单人等价、一次性权威奖励、不强迫刷材料。规划与已完成区分见 REBIRTH-PLAN 和 DEVELOPMENT。
 - combat.py/adventure.py/party.py：四室、塔防、无尽守护（12分钟上限、分档奖励）、首领试炼（5室）、秘境寻宝（4室、宝匣最终入账）；双人邀请/确认、全员集合过门、共同宝匣、断线重连/暂停、奖励幂等/重启存档；单/双人难度记录分开。技能语义/冷却/数值不因设备改变。
 - static/index.html、diorama.js/css、engine.js、renderer40.js、world25.js：Phaser 2.5D/2D、手机进入横屏（不可锁定时虚拟横屏）、全屏、统一游戏内横屏选择。生活点击移动/交互、单指拖镜头、双指/滚轮 75–300%；自动导航复用权威碰撞和过门，到 NPC/船边手动确认；阻塞弹窗暂停后恢复，明确停止/手动/断线/后台安全中断；战斗无持续自动托管，清场出口自动寻路仍需全员集合。回家≠退出登录，原生返回逐层。系统 IME/浏览器界面不保证可控。
-- Android MainActivity.java、GameEntry.java、network_security_config.xml、ApkUpdater.java、android/tests/emulator.sh、AndroidShellTest.java。Java WebView Android 8+、JDK17/AGP8.9.2/Gradle8.11.1；本独立候选固定 HTTPS https://www.frica01.com/banyu/ 自动启动、无服务器配置框；只允许该精确域/入口与标准 HTTPS 端口、生产禁止明文、SSL 错误取消，无 JS 权限桥/文件访问/通配明文；debug 10.0.2.2:8771/banyu/、.test 独立包。UA 非认证，正式 v3 固定 GitHub HTTPS 更新源；main 源码已改为固定游戏服务器 downloads，禁止重定向，原证书、包名、递增 versionCode、32MiB/SHA、用户确认安装。浏览器/微信/APK 与不同 origin 的 localStorage 隔离；用户确认旧服务/存档已删除，明确不迁移历史身份。新版壳只 IME 暂时缩减画面，安全区数字传控件。
+- Android MainActivity.java、GameEntry.java、network_security_config.xml、ApkUpdater.java、android/tests/emulator.sh、AndroidShellTest.java。Java WebView Android 8+、JDK17/AGP8.9.2/Gradle8.11.1；本独立候选固定 HTTPS https://www.frica01.cn/banyu/ 自动启动、无服务器配置框；只允许该精确域/入口与标准 HTTPS 端口、生产禁止明文、SSL 错误取消，无 JS 权限桥/文件访问/通配明文；debug 10.0.2.2:8771/banyu/、.test 独立包。UA 非认证，正式 v3 固定 GitHub HTTPS 更新源；main 源码已改为固定游戏服务器 downloads，禁止重定向，原证书、包名、递增 versionCode、32MiB/SHA、用户确认安装。浏览器/微信/APK 与不同 origin 的 localStorage 隔离；用户确认旧服务/存档已删除，明确不迁移历史身份。新版壳只 IME 暂时缩减画面，安全区数字传控件。
 - Dockerfile/compose.yaml、deploy.bat/deploy.py/backup.py；生产 banyu-game/banyu-data/8000，预览 compose.preview.yaml 独立 isle-preview-game/isle-preview-data、127.0.0.1:18000。测试独立 GAME_DB/卷，不 down -v、不覆盖真实 .env、不挂生产库；先备份/验证恢复、固定 SHA、健康检查/回滚。用户本轮明确生产 HTTPS 替代历史 HTTP 决策；debug HTTP 保留。反代仍须原根资源/WS 和 /banyu/downloads/ 路由；下载子路径适配不是任意子路径部署支持。
 
 ## 3. 有效与废弃决策
@@ -60,7 +60,7 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - RISK-05 closed：文档迁移 main 8a357469c6035905568cdc3803aabc3a01d02665 / SMART 47275505470 success，后续独立 FULL 47276403048 a2 success。新候选原生改动 SMART FULL fallback a3 success；签名归档不当作新 SHA 的 FULL。
 
 ## 6. 下一步/接力
-独立候选完成轻量检查后停止，不合并、不启动 CI、不签名、不部署。当前主线累计门禁仍未通过，正式 APK 保留精确 SHA 独立 FULL 及原签名/递增版本/真机门禁；下一步须另行授权。公网 DNS 探针在执行环境解析失败，未验证线上 TLS/WSS/下载。新域新身份从零开始，无旧存档迁移。
+独立候选完成轻量检查后停止，不合并、不启动 CI、不签名、不部署。当前主线累计门禁仍未通过，正式 APK 保留精确 SHA 独立 FULL 及原签名/递增版本/真机门禁；下一步须另行授权。更正后的 .cn 公网 curl HEAD 在执行环境 DNS 解析失败，未验证线上 TLS/WSS/下载。新域新身份从零开始，无旧存档迁移。
 
 ## 7. 历史索引
 原 DEVELOPMENT.md 固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a 全文保留：
@@ -73,3 +73,5 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - HIST-08 本次 MEMORY REVOLUTION：DEVELOPMENT 末尾与 [迁移索引](docs/history/CONTEXT-MIGRATION-2026-12-04.md)；原 AGENTS 同 blob 归档。未测项不因摘要删除。
 
 - HIST-09 APK V3 / APK HOTFIX · 一键更新：DEVELOPMENT 最新章节；FB-05 实机报告已阻止更新 timeout，网页成功，源码已定位两条源不同，手机网络细节未确认，候选修复已验收合并，公网/实体机待正式 v4。
+
+- HIST-10：用户更正 .cn 替代 .com；见 DEVELOPMENT「DOMAIN MIGRATION · 域名更正」。独立候选 26 项 Java 地址断言通过，公网/完整 Android 未验，不执行远端 CI。

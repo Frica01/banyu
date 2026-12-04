@@ -1081,3 +1081,8 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - GameEntry 固定 HTTPS www.frica01.com，默认/443 端口、原三个合法入口，拒绝旧域、HTTP、其他主机、路径及凭据；生产 network security 全域禁止明文；debug 原样。ApkUpdater 现有 updateBase 继承新域 downloads，不修改下载/签名逻辑。同步两原生测试断言及文档。无网页、GPU、玩法、数值、数据库、CI、版本、下载三件套变化。
 - 轻量验证：JDK17 编译真实候选 GameEntry，31 项 URL/更新基址断言通过；XML 解析生产禁明文；6 项原后端 origin_allowed 函数断言通过（提取纯函数）；原测试替换锚点核验。公网探针 DNS gaierror -3，未验证线上 HTTPS/WSS/三件套；Android SDK/Gradle/模拟器/instrumentation、FULL 未执行。反代保留同源根静态资源、根 /ws/ 与 /banyu/downloads/ 三件套 200 不跳转；若设置 GAME_ALLOWED_ORIGINS 包含 https://www.frica01.com。新身份从零开始，不读取或复制旧令牌。
 - 不升级、不正式签名、不部署，正式 APK 仍 v3，独立候选不是正式包；未来正式发布需另行授权、精确 SHA 独立 FULL 及原签名、真机门禁。候选提交自身 SHA 以实际回读为准；不主动开启额外开发。
+
+
+## DOMAIN MIGRATION · 域名更正（2026-12-04）
+- 用户明确更正生产入口为 https://www.frica01.cn/banyu/，替代上一独立提交 8b023f9acb5ff8675ddecd3f68c59b6d129b9c0c 中误用的 .com；生产仅允许 www.frica01.cn HTTPS，拒绝 .com、旧域、HTTP 和非授权路径/端口。更新器自动继承新入口；生产禁明文 XML、debug、签名/包名不变。若配置 GAME_ALLOWED_ORIGINS，包含 https://www.frica01.cn。
+- 实际本地 javac 21 编译更正后的 GameEntry，26 项地址/基址正负向断言通过；公网 curl HEAD 失败（DNS 无法解析），TLS/WSS/downloads/真机/完整 Android 编译未验。保持独立分支，不触发远端 CI、不创建 PR、不合并 main、不升级、不正式签名、不自动部署；原正式 FULL 门禁及主线失败记录保留。自身 SHA 待回读。
