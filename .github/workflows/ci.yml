@@ -6,6 +6,8 @@ on:
     tags: ['v*', 'release-*', 'candidate-*']
 permissions:
   contents: read
+env:
+  ANDROID_CANDIDATE_CODE: '2'
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -163,11 +165,13 @@ jobs:
           gradle -p android --no-daemon :app:assembleDebug :app:assembleRelease
           cp android/app/build/outputs/apk/debug/app-debug.apk android-evidence/previous.apk
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk android-evidence/BANYU-unsigned.apk
-          gradle -p android --no-daemon -PandroidVersionCode=2 :app:assembleDebug :app:assembleDebugAndroidTest
+          [[ "$ANDROID_CANDIDATE_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
+          test "$ANDROID_CANDIDATE_CODE" -ge 2 && test "$ANDROID_CANDIDATE_CODE" -le 2100000000
+          gradle -p android --no-daemon -PandroidVersionCode="$ANDROID_CANDIDATE_CODE" :app:assembleDebug :app:assembleDebugAndroidTest
           cp android/app/build/outputs/apk/debug/app-debug.apk android-evidence/BANYU-test.apk
           cp android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk android-evidence/instrumentation.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs android-evidence/BANYU-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android-evidence/BANYU-test.apk | grep "package: name='com.frica.banyu.android.test' versionCode='2'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android-evidence/BANYU-test.apk | grep "package: name='com.frica.banyu.android.test' versionCode='$ANDROID_CANDIDATE_CODE'"
       - name: Start isolated real game backend and enable KVM
         run: |
           set -euo pipefail

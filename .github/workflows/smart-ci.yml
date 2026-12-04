@@ -18,6 +18,7 @@ jobs:
     outputs:
       full: ${{ steps.plan.outputs.full }}
       groups: ${{ steps.plan.outputs.groups }}
+      android: ${{ steps.plan.outputs.android }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -74,6 +75,11 @@ jobs:
           name: smart-${{ matrix.group }}-evidence
           path: screenshots/v64rebirth/
           if-no-files-found: ignore
+  android:
+    name: SMART android
+    needs: fast
+    if: ${{ needs.fast.outputs.full == 'false' && needs.fast.outputs.android == 'true' }}
+    uses: ./.github/workflows/android-shell.yml
   full:
     name: FULL fallback
     needs: fast

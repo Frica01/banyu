@@ -14,7 +14,30 @@ concurrency:
   group: banyu-android-stable
   cancel-in-progress: false
 jobs:
+  scope:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Frica01/banyu'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verify complete game baseline and cumulative Android-only scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/ci/android-release-scope.cjs
+  checks:
+    needs: scope
+    uses: ./.github/workflows/android-shell.yml
+    with:
+      version_code: ${{ inputs.version_code }}
+    permissions:
+      contents: read
   signed:
+    needs: [scope, checks]
     if: github.ref == 'refs/heads/main' && github.repository == 'Frica01/banyu'
     permissions:
       contents: write
@@ -25,26 +48,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Require successful exact-main full build and emulator evidence
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Recheck exact main after scoped Android and APK gates
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-          python - <<'PY'
-          import json,os,subprocess
-          repo=os.environ['GITHUB_REPOSITORY']; sha=os.environ['GITHUB_SHA']
-          def api(path):return json.loads(subprocess.check_output(['gh','api',path]))
-          names=json.load(open('.github/ci/policy.json'))['fullJobs']
-          runs=api(f'repos/{repo}/actions/runs?head_sha={sha}&status=success&per_page=100')['workflow_runs']
-          for r in runs:
-              if r['head_sha']!=sha or r['name'] not in ('FULL CI','SMART CI') or r['conclusion']!='success':continue
-              jobs=api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100")['jobs']
-              expected=names if r['name']=='FULL CI' else ['FULL fallback / '+n for n in names]
-              if all(any(j['name']==n and j['conclusion']=='success' for j in jobs) for n in expected):
-                  print('Accepted exact-main full APK source:',r['html_url']);break
-          else:raise SystemExit('No successful exact-main FULL gate including Android emulator; do not sign.')
-          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
