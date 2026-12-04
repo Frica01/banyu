@@ -1031,3 +1031,9 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 ## APK HOTFIX · 路径适配（2026-12-04）
 - 用户反馈生产入口使用 /banyu，实际下载应为 /banyu/downloads/BANYU.apk；旧登录下载模块从域名根路径 HEAD，缺少部署前缀。仅在独立 static/apk-download.js 中按当前页面路径计算同源下载 URL，兼容 /、/index.html、/banyu、/banyu/、/banyu/index.html（忽略查询参数及片段），HEAD 成功后真实下载锚点采用完全相同 URL。保留 MIME/长度/超时/错误重试、固定 GitHub 备用及原生隐藏，不改共享 HTML、游戏运行逻辑或正式包。
 - APK 专项保留原根路径和错误检查，增加真实本地 HTTP 前缀反代（转发至实际 Docker 服务，根 /downloads/ 故意返回 404），检查三种 /banyu 入口真实 HEAD/GET/哈希，原 immersive 保留共享断言。只选 FAST + apk（不新增 GPU/游戏旅程或模拟器），按用户授权低风险改动直接提交 main。生产反代实际配置及公网下载未独立验；CI 以本次 main 日志为准。不升级、不重打正式 APK、不自动部署、不解除玩法冻结。
+
+
+## ANDROID HOTFIX · 一键登岛（2026-12-04，候选）
+- 用户明确要求参考 ROAD FURY XI 固定 HTTP 网页壳，不要求 HTTPS，不输入服务器地址。生产固定 http://www.xueshanshenjiu.com/banyu/；仅该域允许明文，导航仅允许游戏入口，同域标准 HTTPS 升级可用，证书拒绝/无 JS 权限桥/签名更新源不变。启动、重试均自动连接，移除设置与旧地址读取，保留横屏沉浸、返回、WebSocket、存档及包名。HTTP 非加密，旧 HTTPS WebView 身份不同源；不迁移或删除服务器数据。
+- debug 仅用独立模拟器 /banyu/ HTTP 入口，真实 FastAPI 根资源和 WS 保留；新增固定 URL、拒绝恶意主机/端口/路径、旧配置忽略、自动启动无输入断言，原横屏/登录/连接/返回/替换安装门禁保留。上一轮 APK 子路径 CI 47184282959 成功。当前环境公网 DNS 无法解析生产域名，用户已确认网页 APK 下载成功，但不等同新 APK 公网启动验收。
+- 原生外壳变化按既有 FULL 门禁验收，不修改游戏运行时、数据、网页版本或现有正式三件套。候选通过后合并 main，再获取精确 main 独立 FULL 证据，原 Frica 签名 versionCode 2 发布三件套；不得用 debug 包代替正式包，不自动部署。尚未完成构建/模拟器/签名/真机，不报告通过。

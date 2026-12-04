@@ -274,3 +274,6 @@
 
 ## CI REVOLUTION III · 恰到好处（工程候选，游戏版本不变）
 - 同步固定 Game Development Workflow 3.0，独立音频逻辑测试路由、实际入口审计、共享测试与部署打包依赖覆盖及阶段接力。原 FULL 发布门禁保留。
+
+
+- ANDROID HOTFIX 候选：固定 /banyu/ HTTP 入口，取消首次手动配置，保留原安全校验与更新；正式 versionCode 2 待验收签名。

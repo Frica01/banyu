@@ -102,21 +102,35 @@ public class AndroidShellTest {
             }
         });
     }
-    @Test public void strictOriginConfiguration(){
-        assertEquals("https://example.com/",MainActivity.normalizeServer(" HTTPS://Example.COM "));
-        assertEquals("https://example.com:8443/",MainActivity.normalizeServer("https://example.com:8443"));
-        for(String s:new String[]{"http://example.com/","file:///tmp/a","https://example.com/game","https://user@example.com/","https://example.com/?x=1","https://example.com/#x","javascript:alert(1)"})
-            assertNull(s,MainActivity.normalizeServer(s));
+    @Test public void fixedEntryAndStrictNavigation(){
+        assertEquals("http://www.xueshanshenjiu.com/banyu/",GameEntry.startUrl(false));
+        assertEquals("http://10.0.2.2:8771/banyu/",GameEntry.startUrl(true));
+        for(String s:new String[]{GameEntry.PRODUCTION,"http://www.xueshanshenjiu.com/banyu","https://www.xueshanshenjiu.com/banyu/index.html?room=demo#login"})
+            assertTrue(s,GameEntry.allowed(s,false));
+        for(String s:new String[]{"http://www.xueshanshenjiu.com/","http://www.xueshanshenjiu.com/road-fury-xi/","http://www.xueshanshenjiu.com.evil.test/banyu/","http://www.xueshanshenjiu.com:8080/banyu/","http://user@www.xueshanshenjiu.com/banyu/","http://www.xueshanshenjiu.com/banyu/../","http://www.xueshanshenjiu.com/banyu/%2e%2e/","file:///banyu/","javascript:alert(1)",GameEntry.DEBUG})
+            assertFalse(s,GameEntry.allowed(s,false));
+        assertTrue(GameEntry.allowed(GameEntry.DEBUG,true));
+        assertFalse(GameEntry.allowed(GameEntry.PRODUCTION,true));
+        assertFalse(GameEntry.allowed("http://10.0.2.2:8771/",true));
+        assertTrue(android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("10.0.2.2"));
+        assertFalse(android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("example.com"));
     }
     @Test public void realWebViewLandscapeBackAndResume() throws Exception{
         UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
         AccessibilityServiceInfo info=automation.getServiceInfo();
         info.flags|=AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS|AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
         automation.setServiceInfo(info);
+        // A stale v1 server setting must not block or redirect automatic startup.
+        InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("MainActivity",0)
+            .edit().putString("gameOrigin","https://example.com/").commit();
         try(ActivityScenario<MainActivity> sc=ActivityScenario.launch(MainActivity.class)){
-            sc.onActivity(a->a.getPreferences(0).edit().putString("gameOrigin","http://10.0.2.2:8771/").commit());
-            sc.recreate();
             await(sc,"typeof window.banyuAndroidBack==='function'&&typeof banyuDiagnostics==='function'",120);
+            assertEquals("\"http://10.0.2.2:8771/banyu/\"",js(sc,"location.href"));
+            sc.onActivity(a->{
+                java.util.ArrayList<View> matches=new java.util.ArrayList<>();
+                a.findViewById(android.R.id.content).findViewsWithText(matches,"游戏地址",View.FIND_VIEWS_WITH_TEXT);
+                assertTrue("No manual server configuration",matches.isEmpty());
+            });
             await(sc,"banyuImmersiveDiagnostics().mode==='android-shell'&&!banyuImmersiveDiagnostics().rotated&&document.querySelector('#fullscreen').hidden",30);
             for(int orientation:new int[]{ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE}){
                 sc.onActivity(a->a.setRequestedOrientation(orientation));
