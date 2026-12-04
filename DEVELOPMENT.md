@@ -1093,3 +1093,10 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 分类与执行分离：原 FULL 风险判定保留，SMART 自动执行独立专项；FULL-required 不自动调用原 FULL，改为短时精确独立 FULL 收据门禁，缺证据明确失败。适用 android-config 仅诊断；新增真实 host 脚本纳入原 FULL Android 步骤，不删除测试/不改 release-gate/签名。
 - 本地实际 Node 22 selection 模块 10 个测试场景（fixture 路由表）；JDK21 --release 17 编译经 Git blob SHA 核验的实际 GameEntry、真实断言/更新基址方法片段和生产/调试 XML，32 项 Java 断言通过。完整仓库 clone 因 DNS 不可用，未运行整个 plan.cjs audit、GitHub Actions、Android SDK/模拟器、独立 FULL 或公网。测试不等于迁移放行；完整远端集成尚待授权并验证。
 - 独立 ci-smart-manual-full，基于 d98f75cb，main 不变，不建 PR、不触发远端 CI、不升级、不正式签名、不部署。新规则必须首次原 FULL 及新增专项验证通过后才启用；不擅自合并。
+
+
+## APK PIPELINE · 一键成包（2026-12-04，独立候选）
+- main b0ca881ed337d04d46750bfeaf513f065ead5aa5 已包含正确生产域 https://www.frica01.cn/banyu/ 和 CI IV。实际 SMART 47315577798 completed failure：FAST 144981627063 success、Android Config 144981753767 success（日志 32 actual Java assertions、生产/调试 XML）、FULL evidence required 144981753821 failure（无精确 SHA 独立 FULL），没有自动重型测试；历史失败不注销。
+- android-stable.yml 默认 auto 或空字符串读取正式三件套 versionCode+1，保留手工严格递增正整数；三件套缺失/哈希、大小、固定证书、旧包实际 v2 签名/包名/版本/非debug不符一律阻塞。旧版必须存在，避免版本重置。统一调用原 release-gate.cjs 精确 clean main SHA 独立 FULL（有效证据复用，不调度），再执行现有 host 域名/更新基址/XML 检查。解析输出只传递给 build/verify/archive 三步骤，原密钥、包名、Gradle/签名/归档脚本不变；推送前仍复查 main，不强推，不部署。
+- 本地实测内嵌 Python 版本解析 28/28 夹具用例（mock apksigner/aapt，模拟 APK 字节；实际 SHA/大小/元数据校验、auto V3→V4、手动 4/9、边界/回退/坏签名/旧包信息/缺失拒绝）。不等于真实 APK 签名验证；实际远端 host 证据来自上述 main 运行，而不是本候选执行。当前正式 downloads 版本仍 3；Secrets、真实 SDK/APK 构建/签名/公网/真机/独立 FULL 未执行。工作流仅手动；未发起运行。
+- 独立分支 apk-pipeline-auto-version，未合并 main、不建 PR、不触发远端 CI、不升级版本、不正式打包/签名、不自动部署。正式发布必须另行授权及最终精确 SHA 独立 FULL；不绕过首次迁移门禁。自身提交 SHA 以实际回读为准。

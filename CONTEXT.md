@@ -1,16 +1,16 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-04，CI REVOLUTION IV · 智能验收，独立候选 ci-smart-manual-full，继承域名更正 d98f75cb90d758c3a52e9a990dc7319ab4b02cd9；尚未启用/合并，完整门禁未通过。
+> 2026-12-04，APK PIPELINE · 一键成包，独立候选 apk-pipeline-auto-version，基于 main b0ca881ed337d04d46750bfeaf513f065ead5aa5；CI IV 和正确 .cn 域名已合并，当前正式 APK 仍 v3。候选自身 SHA 待回读，不签名不部署。
 
 ## 0. 快照
-- repo Frica01/banyu；基线 main 673e937c9aa03d4b6d0188f166c765fb6cbba59d / tree 2cc9971ec090dfa6e531d3727d8c7df52b7f1377；main SMART 47296526912 a2 failure（Android WebView 初始化超时），此前 47296374477 cancelled；#43 候选 47284816430 a3 8项成功。保留主线未过门禁，不重跑。用户报告新服务已部署、旧服务及所有存档已删除；生产未实测，unknown。
+- repo Frica01/banyu；本轮 main b0ca881ed337d04d46750bfeaf513f065ead5aa5 / tree e16d506175a782d053457a40bfd539b81f738f2c；SMART 47315577798 已结束：FAST、android-config success（日志 32 actual Java assertions + XML）；FULL evidence required (manual) failure（精确 SHA 无独立 FULL），未自动启动重型作业。历史 47296526912 a2 failure、47296374477 cancelled 保留；#43 候选 47284816430 a3 8项 success 非当前发布证据。用户报告新服务已部署、旧服务与存档已删除；公网未验。
 - [DEVELOPMENT.md](DEVELOPMENT.md) 完整开发史，[TEST-REPORT.md](TEST-REPORT.md) 实测史，[CHANGELOG.md](CHANGELOG.md) 版本史，[项目 Skill](.agents/skills/game-development-workflow/SKILL.md) 实际合同。[原文件清单/迁移映射](docs/history/CONTEXT-MIGRATION-2026-12-04.md)、[原 AGENTS 全文](docs/history/AGENTS-before-context-2026-12-04.md)。原固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a。历史“当前”“候选”“最高优先级”按当时语境，不覆盖实时事实。
 
 ## 1. 产品、授权、版本
 - 温馨、养成、碎片化、同步/异步共同生活，单人或双人都有可玩路径；主线提供方向而非强制。不引入强制签到、连续登录、宠物死亡、衰减、付费抽卡、限时绝版、强制战斗；收藏不额外发经济奖励。Phaser 主线，Three.js 实验非维护目标，原创/授权素材。
-- limited_unfreeze：用户授权 CI 精准化候选，仅调整分类/自动调度/轻量入口与文档，不改游戏或 Android 生产代码、不升级、不签名、不部署。此前独立分支无 PR/无远端 CI、main 不变；首次迁移仍须原独立 FULL 实际通过方能启用。#40/#41 暂停。
+- limited_unfreeze：仅打包工作流和文档，自动 versionCode、统一独立 FULL gate、原签名和三件套校验；不改游戏/Android 生产代码/CI 调度、不启动 FULL、不正式打包/签名/升级/部署。本轮独立候选，不建 PR、不推 main；#40/#41 保持暂停。
 - 网页 R15 / bugfix15，Beta 4.7.6 美术系列继承 6.0 Alpha 8 等底层功能，非降级；五分钟游戏昼夜与现实成长分开。资源查询 ui=mobilepolish2，不是版本升级。正式 APK 与网页版本独立。
 - APK applicationId com.frica.banyu.android、versionCode 3、1680143 bytes、SHA256 0b9aec43dc6116ebaad51c0b592086b7c957fa4d8ade4261ed5eb5369b61fa25、公开证书指纹 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23。downloads/BANYU.apk、BANYU-SHA256.txt、android-update.json；签名源 8a357469c6035905568cdc3803aabc3a01d02665，独立 FULL 47276403048 a2 7项成功，签名 47280210677 signed success，归档 6067e2ffe6fed5d09a1b8420f80f2b4c5142585e。用户报告已重新部署、网页下载成功、旧 APP 更新 timeout；实际线上版本/安装包字节及手机网络细节未知，不把归档当上线。
-- v3 已包含全屏修复；旧 v2 须覆盖安装。v3 更新器仍旧 GitHub Raw，main 源码改为游戏服务器 downloads；本独立候选改为新 HTTPS 域名，正式 v3 仍旧入口。未来获授权正式签名后从新网页覆盖安装，开始新环境。
+- v3 已包含全屏修复；旧 v2 须覆盖安装。v3 更新器仍旧 GitHub Raw，main 源码改为游戏服务器 downloads；main 已改为新 HTTPS 域名，正式 v3 仍旧入口。未来获授权正式签名后从新网页覆盖安装，开始新环境。
 
 ## 2. 实现导航与不变量
 - main.py FastAPI/Uvicorn、SQLite world JSON、WebSocket 房间锁、身份槽位、模拟/状态与持久化；/、/healthz、/ws/{code}。6–12位字母数字房间码，两槽共享世界，各自浏览器令牌、造型、私有回顾/心意；solo 等价路线。服务端权威校验位置、距离、解锁、金额、revision、重复奖励与重启恢复。保留旧 schema/衣装稳定 ID/房间/令牌/数据卷/协议；不重置存档、不伪造历史归属、不公开私人正文、不复制或清除身份。
@@ -60,7 +60,7 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - RISK-05 closed：文档迁移 main 8a357469c6035905568cdc3803aabc3a01d02665 / SMART 47275505470 success，后续独立 FULL 47276403048 a2 success。新候选原生改动 SMART FULL fallback a3 success；签名归档不当作新 SHA 的 FULL。
 
 ## 6. 下一步/接力
-CI IV 候选未合并、未启用；保持独立冻结，用户另行授权首次迁移独立 FULL。自动 SMART 设计为 FAST + 已独立专项；若累计范围 FULL-required，仅短时精确 FULL 收据检查（缺证据失败）与适用 android-config 诊断，不自动启动重型测试。历史 Android 失败保留；正式签名仍精确独立 FULL，不修改版本、不部署。公网 TLS/WSS/下载尚未实测。
+main CI IV 已合并且 FAST/android-config 实际通过，独立 FULL 收据缺失故发布仍阻塞；无自动 FULL。APK PIPELINE 独立候选支持 auto/manual 版本，候选未合并；用户另行授权合并/正式发布，后者保留精确最终 SHA 独立 FULL、原证书/包名/设备及手动批准。当前 v3 未变化，公网 TLS/WSS/下载未验。旧服务/存档已删除，不做迁移。停止主动开发，不自动部署。
 
 ## 7. 历史索引
 原 DEVELOPMENT.md 固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a 全文保留：
@@ -77,3 +77,5 @@ CI IV 候选未合并、未启用；保持独立冻结，用户另行授权首�
 - HIST-10：用户更正 .cn 替代 .com；见 DEVELOPMENT「DOMAIN MIGRATION · 域名更正」。独立候选 26 项 Java 地址断言通过，公网/完整 Android 未验，不执行远端 CI。
 
 - HIST-11：CI IV 自动调度/手动 FULL 门禁候选；见 DEVELOPMENT 最新章节、docs/CI-REVOLUTION-III.md 附录。未完成迁移验收，不视为 main 已启用。
+
+- HIST-12：APK PIPELINE 独立候选，详 DEVELOPMENT 最新章节；历史 CI IV 已于 b0ca881 合并，实际 FAST/Android Config 成功，FULL 证据阻塞。

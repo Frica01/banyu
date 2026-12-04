@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: 'Android shell versionCode (strictly increases; does not change game version)'
-        required: true
-        default: '2'
+        description: 'auto = current official versionCode + 1; or enter a strictly greater integer (Android shell only)'
+        required: false
+        default: 'auto'
         type: string
 permissions:
   contents: read
@@ -25,30 +25,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Require successful exact-main full build and emulator evidence
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Require exact-main independent FULL evidence (reuse, never launch)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-          python - <<'PY'
-          import json,os,subprocess
-          repo=os.environ['GITHUB_REPOSITORY']; sha=os.environ['GITHUB_SHA']
-          def api(path):return json.loads(subprocess.check_output(['gh','api',path]))
-          names=json.load(open('.github/ci/policy.json'))['fullJobs']
-          runs=api(f'repos/{repo}/actions/runs?head_sha={sha}&status=success&per_page=100')['workflow_runs']
-          for r in runs:
-              if r['head_sha']!=sha or r['name'] not in ('FULL CI','SMART CI') or r['conclusion']!='success':continue
-              jobs=api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100")['jobs']
-              expected=names if r['name']=='FULL CI' else ['FULL fallback / '+n for n in names]
-              if all(any(j['name']==n and j['conclusion']=='success' for j in jobs) for n in expected):
-                  print('Accepted exact-main full APK source:',r['html_url']);break
-          else:raise SystemExit('No successful exact-main FULL gate including Android emulator; do not sign.')
-          PY
+          node .github/ci/release-gate.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify HTTPS production entry and update base (host-only)
+        run: python3 android/tests/check_entry.py
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
@@ -57,33 +50,51 @@ jobs:
           set -euo pipefail
           SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
-      - name: Validate version and signing prerequisites
+      - name: Resolve version and verify previous signed release
+        id: version
         env:
-          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_REQUEST: ${{ inputs.version_code }}
           FRICA_CERT: ${{ vars.FRICA_ANDROID_CERT_SHA256 }}
         run: |
           set -euo pipefail
-          tools="$ANDROID_HOME/build-tools/35.0.0"
-          python - <<'PY'
+          python3 - <<'PY'
           import json,os,re,pathlib,subprocess,hashlib
-          v=os.environ['VERSION_CODE']; cert=os.environ['FRICA_CERT']
-          assert re.fullmatch(r'[1-9][0-9]{0,9}',v) and 1<=int(v)<=2100000000
-          assert re.fullmatch(r'[0-9a-f]{64}',cert), 'Configure the Frica signing certificate first'
+
+          def require(condition,message):
+              if not condition:raise SystemExit(message)
+
+          request=os.environ['VERSION_REQUEST'].strip()
+          cert=os.environ['FRICA_CERT']
+          require(re.fullmatch(r'[0-9a-f]{64}',cert),'Configure the Frica signing certificate first')
           root=pathlib.Path('downloads'); old=root/'android-update.json'; apk=root/'BANYU.apk'
           checksum=root/'BANYU-SHA256.txt'
-          assert old.exists()==apk.exists()==checksum.exists(), 'Incomplete previous release'
-          if old.exists():
-              m=json.loads(old.read_text())
-              out=subprocess.check_output([str(pathlib.Path(os.environ['ANDROID_HOME'])/'build-tools/35.0.0/apksigner'),'verify','--print-certs',str(apk)],text=True)
-              signers=re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})',out)
-              assert len(signers)==1 and signers[0].lower()==cert==m['signerSha256']
-              assert m['packageName']=='com.frica.banyu.android' and int(v)>m['versionCode']
-              assert hashlib.sha256(apk.read_bytes()).hexdigest()==m['sha256'] and apk.stat().st_size==m['size']
-              assert checksum.read_text().split()==[m['sha256'],'BANYU.apk']
+          require(all(p.is_file() for p in (old,apk,checksum)),'Missing or incomplete previous release; do not reset version history')
+          m=json.loads(old.read_text())
+          previous=m['versionCode']
+          require(m['packageName']=='com.frica.banyu.android' and type(previous) is int and 1<=previous<=2100000000,'Invalid previous package/version')
+          require(m['signerSha256']==cert,'Previous certificate differs from pinned certificate')
+          require(type(m['size']) is int and 0<m['size']<=32*1024*1024 and apk.stat().st_size==m['size'],'Invalid previous APK size')
+          require(hashlib.sha256(apk.read_bytes()).hexdigest()==m['sha256'],'Previous APK hash mismatch')
+          require(checksum.read_text().split()==[m['sha256'],'BANYU.apk'],'Previous checksum mismatch')
+          tools=pathlib.Path(os.environ['ANDROID_HOME'])/'build-tools/35.0.0'
+          out=subprocess.check_output([str(tools/'apksigner'),'verify','--verbose','--print-certs',str(apk)],text=True)
+          signers=re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})',out)
+          require(len(signers)==1 and signers[0].lower()==cert,'Previous APK signing certificate mismatch')
+          require('Verified using v2 scheme (APK Signature Scheme v2): true' in out,'Previous APK v2 signature missing')
+          badging=subprocess.check_output([str(tools/'aapt'),'dump','badging',str(apk)],text=True)
+          require(f"package: name='com.frica.banyu.android' versionCode='{previous}'" in badging and 'application-debuggable' not in badging,'Previous APK package/version/build type mismatch')
+          if request in ('','auto'):
+              version=previous+1
+          else:
+              require(re.fullmatch(r'[1-9][0-9]{0,9}',request),'Use auto or an explicit positive integer versionCode')
+              version=int(request)
+          require(previous<version<=2100000000,'versionCode must increase and remain within Android limit')
+          with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as f:f.write(f'version_code={version}\n')
+          print(f'Verified previous release; resolved versionCode {previous} -> {version}')
           PY
       - name: Build unsigned release APK
         env:
-          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: gradle -p android --no-daemon -PandroidVersionCode="$VERSION_CODE" :app:assembleRelease
       - name: Sign with the Frica Android key
         env:
@@ -103,7 +114,7 @@ jobs:
             --out signed/BANYU.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Verify signed release and write download metadata
         env:
-          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
           FRICA_CERT: ${{ vars.FRICA_ANDROID_CERT_SHA256 }}
         run: |
           set -euo pipefail
@@ -132,7 +143,7 @@ jobs:
           if-no-files-found: error
       - name: Publish the verified signed APK directly to main
         env:
-          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
           FRICA_CERT: ${{ vars.FRICA_ANDROID_CERT_SHA256 }}
         run: |
           set -euo pipefail
