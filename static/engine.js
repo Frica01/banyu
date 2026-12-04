@@ -50,6 +50,30 @@ export function nearbyNatureClue(state,viewer,mode){
 }
 // END LIVING WORLD IV PURE
 
+// BEGIN LW SPEECH FALLBACK PURE
+// Keep the existing placements first. Only if all fail, look at the actual
+// HUD edges, expanded by the measured text bounds and existing safety margin.
+function speechFallbackPosition(px,py,hw,hh,width,height,hud){
+  if(![px,py,hw,hh,width,height].every(Number.isFinite)||width<=0||height<=0||hw<=0||hh<=0||hw+.012>=.5||hh+.012>=.5||px<-.05||px>1.05||py<-.15||py>1.05)return undefined;
+  const margin=.012,pad=.009;
+  const clamp=(v,h)=>Math.max(h+margin,Math.min(1-h-margin,v));
+  const xs=[clamp(px,hw),hw+margin,1-hw-margin],ys=[clamp(py,hh),hh+margin,1-hh-margin];
+  for(const [l,t,r,b] of hud){
+    xs.push(clamp(l-hw-pad,hw),clamp(r+hw+pad,hw));
+    ys.push(clamp(t-hh-pad,hh),clamp(b+hh+pad,hh));
+  }
+  // Nearest unobstructed center. Do not move a speech bubble across the scene.
+  let best,score=Infinity;const limit=.35*Math.min(width,height);
+  for(const x of new Set(xs))for(const y of new Set(ys)){
+    const d=Math.hypot((x-px)*width,(y-py)*height);
+    if(d>limit||d>=score||hud.some(([l,t,r,b])=>x+hw+.008>l&&x-hw-.008<r&&y+hh+.008>t&&y-hh-.008<b))continue;
+    best=[x,y];score=d;
+  }
+  return best;
+}
+// END LW SPEECH FALLBACK PURE
+
+
 const Phaser = globalThis.Phaser;
 const pitch = .72;
 const annex60=mode=>['bedroom','kitchen60'].includes(mode);
@@ -972,6 +996,7 @@ export function createGame(readState, options = {}) {
         const candidates=[[px,py],[px,py+hh*2.6],[px,py+hh*4.2],[px-hw*1.5,py],[px+hw*1.5,py]];
         for(const dy of [0,hh*2.6,hh*4.2,-hh*2.4,hh*6])for(const dx of [-hw*2.6,hw*2.6,-hw*4.2,hw*4.2])candidates.push([px+dx,py+dy]);
         let pos=candidates.map(([u,v])=>[clamp(u,hw),clamp(v,hh)]).filter(([u,v])=>clear(u,v)).sort((a,b)=>Math.hypot((a[0]-px)*cam.width,(a[1]-py)*cam.height)-Math.hypot((b[0]-px)*cam.width,(b[1]-py)*cam.height))[0];
+        if(!pos)pos=speechFallbackPosition(px,py,hw,hh,cam.width,cam.height,this.speechHud||[]);
         if(!pos||px<-.05||px>1.05||py<-.15||py>1.05){bubble.setVisible(false);this.ambientBubbleShown=false;return;}
         bubble.setPosition(cx+(pos[0]-.5)/kx,cy+(pos[1]-.5)/ky);
         const box=bubble.getBounds(),g=this.effects,headY=y*pitch-68;

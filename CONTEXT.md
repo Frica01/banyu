@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-04，LIVING WORLD IV · 野有生趣，独立 PR #44；I/II/III/IV 候选代码，实际累计验收待完成。正式 main 和 APK V4 不变。
+> 2026-12-04，LIVING WORLD FINAL · 精准诊断，PR44 仅修确认气泡布局问题；正式 main 和 APK V4 不变。
 
 ## 0. 快照
 - repo Frica01/banyu；本阶段实际 main 2e138d23c40d9d1689002351c704db416f307f60 / tree c6561dc56f1e4fe5bda50696448854b0332ffe86；APK V4 专项 47319366253 三项 success，正式签名 47330051255 success，归档 main 2e138d23c40d9d1689002351c704db416f307f60。旧整游戏 SMART 47319366322 failure（独立 FULL 收据缺失），本次单次 V4 例外已结束，不用于新玩法/整游戏发布。公网/实体机未独立验收。
@@ -60,7 +60,7 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - RISK-05 closed：文档迁移 main 8a357469c6035905568cdc3803aabc3a01d02665 / SMART 47275505470 success，后续独立 FULL 47276403048 a2 success。新候选原生改动 SMART FULL fallback a3 success；签名归档不当作新 SHA 的 FULL。
 
 ## 6. 下一步/接力
-LIVING WORLD FINAL · 流连山海：恢复 PR44 最新 HEAD、docs/LIVING-WORLD.md，复查 IV SMART 及 I–III 累计证据；47360188826 FAST/android-config success、FULL 收据缺失。冻结新增玩法/美术；实际独立累计 FULL 验证当前精确 SHA、真实 Phaser/三视口截图、五居民与双人 WebSocket、两卷11目标十分钟旅程、生态重复观察和双星宝匣、性能与 Docker。只修确认失败，不降低门禁；不合并 main、不升级、不打包、不部署。若无法触发/下载实际 CI，明确阻塞，不冒称验收。
+原 FULL 47364438536 a2 5/7；独立诊断 47369250625 已确认气泡候选不足，原 Android Launcher ANR 与首次 WebView 超时不能混为一谈，按钮未复现。只修气泡 HUD 边缘 fallback，真实样本回放通过。复查实际精准回归、原 44px 与气泡断言，保留新精确 SHA 原独立 FULL 门禁；不得复用旧 SHA 收据或盲目重跑，不合并、不升级、不签名、不部署。
 
 ## 7. 历史索引
 原 DEVELOPMENT.md 固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a 全文保留：
