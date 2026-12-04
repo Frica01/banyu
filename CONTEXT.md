@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-04，APK PIPELINE · 一键成包，独立候选 apk-pipeline-auto-version，基于 main b0ca881ed337d04d46750bfeaf513f065ead5aa5；CI IV 和正确 .cn 域名已合并，当前正式 APK 仍 v3。候选自身 SHA 待回读，不签名不部署。
+> 2026-12-04，APK V4 · 最小化 CI；用户授权单次项目例外，父提交 dda4bb8efc0377480cba73a78afa88b080d6f6db，实际 SHA/run 待回读；正式 APK V3。
 
 ## 0. 快照
 - repo Frica01/banyu；本轮 main b0ca881ed337d04d46750bfeaf513f065ead5aa5 / tree e16d506175a782d053457a40bfd539b81f738f2c；SMART 47315577798 已结束：FAST、android-config success（日志 32 actual Java assertions + XML）；FULL evidence required (manual) failure（精确 SHA 无独立 FULL），未自动启动重型作业。历史 47296526912 a2 failure、47296374477 cancelled 保留；#43 候选 47284816430 a3 8项 success 非当前发布证据。用户报告新服务已部署、旧服务与存档已删除；公网未验。
@@ -7,7 +7,7 @@
 
 ## 1. 产品、授权、版本
 - 温馨、养成、碎片化、同步/异步共同生活，单人或双人都有可玩路径；主线提供方向而非强制。不引入强制签到、连续登录、宠物死亡、衰减、付费抽卡、限时绝版、强制战斗；收藏不额外发经济奖励。Phaser 主线，Three.js 实验非维护目标，原创/授权素材。
-- limited_unfreeze：仅打包工作流和文档，自动 versionCode、统一独立 FULL gate、原签名和三件套校验；不改游戏/Android 生产代码/CI 调度、不启动 FULL、不正式打包/签名/升级/部署。本轮独立候选，不建 PR、不推 main；#40/#41 保持暂停。
+- limited_unfreeze：仅本次 V4 专项 CI/单次签名门禁及文档，授权合并，不改游戏/Android 生产代码、原 FULL/整游戏发布门禁，不自动签名或部署；#40/#41 暂停。
 - 网页 R15 / bugfix15，Beta 4.7.6 美术系列继承 6.0 Alpha 8 等底层功能，非降级；五分钟游戏昼夜与现实成长分开。资源查询 ui=mobilepolish2，不是版本升级。正式 APK 与网页版本独立。
 - APK applicationId com.frica.banyu.android、versionCode 3、1680143 bytes、SHA256 0b9aec43dc6116ebaad51c0b592086b7c957fa4d8ade4261ed5eb5369b61fa25、公开证书指纹 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23。downloads/BANYU.apk、BANYU-SHA256.txt、android-update.json；签名源 8a357469c6035905568cdc3803aabc3a01d02665，独立 FULL 47276403048 a2 7项成功，签名 47280210677 signed success，归档 6067e2ffe6fed5d09a1b8420f80f2b4c5142585e。用户报告已重新部署、网页下载成功、旧 APP 更新 timeout；实际线上版本/安装包字节及手机网络细节未知，不把归档当上线。
 - v3 已包含全屏修复；旧 v2 须覆盖安装。v3 更新器仍旧 GitHub Raw，main 源码改为游戏服务器 downloads；main 已改为新 HTTPS 域名，正式 v3 仍旧入口。未来获授权正式签名后从新网页覆盖安装，开始新环境。
@@ -60,7 +60,7 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - RISK-05 closed：文档迁移 main 8a357469c6035905568cdc3803aabc3a01d02665 / SMART 47275505470 success，后续独立 FULL 47276403048 a2 success。新候选原生改动 SMART FULL fallback a3 success；签名归档不当作新 SHA 的 FULL。
 
 ## 6. 下一步/接力
-main CI IV 已合并且 FAST/android-config 实际通过，独立 FULL 收据缺失故发布仍阻塞；无自动 FULL。APK PIPELINE 独立候选支持 auto/manual 版本，候选未合并；用户另行授权合并/正式发布，后者保留精确最终 SHA 独立 FULL、原证书/包名/设备及手动批准。当前 v3 未变化，公网 TLS/WSS/下载未验。旧服务/存档已删除，不做迁移。停止主动开发，不自动部署。
+合并固定候选后只查 APK V4 Scoped CI 的 scope/android/apk 实际结果；全部成功才手动签名 auto V4，原证书/包名/三件套不变；不自动部署。固定单次例外不能跨新提交；旧全站 FULL 收据仍缺失，不声称整游戏发布通过。公网/真机未验。停止额外开发，不为写文档造提交。
 
 ## 7. 历史索引
 原 DEVELOPMENT.md 固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a 全文保留：
@@ -79,3 +79,5 @@ main CI IV 已合并且 FAST/android-config 实际通过，独立 FULL 收据缺
 - HIST-11：CI IV 自动调度/手动 FULL 门禁候选；见 DEVELOPMENT 最新章节、docs/CI-REVOLUTION-III.md 附录。未完成迁移验收，不视为 main 已启用。
 
 - HIST-12：APK PIPELINE 独立候选，详 DEVELOPMENT 最新章节；历史 CI IV 已于 b0ca881 合并，实际 FAST/Android Config 成功，FULL 证据阻塞。
+
+- HIST-13：APK V4 最小化 CI，单次项目例外；详 DEVELOPMENT 最新章节。

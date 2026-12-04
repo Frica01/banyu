@@ -1100,3 +1100,11 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - android-stable.yml 默认 auto 或空字符串读取正式三件套 versionCode+1，保留手工严格递增正整数；三件套缺失/哈希、大小、固定证书、旧包实际 v2 签名/包名/版本/非debug不符一律阻塞。旧版必须存在，避免版本重置。统一调用原 release-gate.cjs 精确 clean main SHA 独立 FULL（有效证据复用，不调度），再执行现有 host 域名/更新基址/XML 检查。解析输出只传递给 build/verify/archive 三步骤，原密钥、包名、Gradle/签名/归档脚本不变；推送前仍复查 main，不强推，不部署。
 - 本地实测内嵌 Python 版本解析 28/28 夹具用例（mock apksigner/aapt，模拟 APK 字节；实际 SHA/大小/元数据校验、auto V3→V4、手动 4/9、边界/回退/坏签名/旧包信息/缺失拒绝）。不等于真实 APK 签名验证；实际远端 host 证据来自上述 main 运行，而不是本候选执行。当前正式 downloads 版本仍 3；Secrets、真实 SDK/APK 构建/签名/公网/真机/独立 FULL 未执行。工作流仅手动；未发起运行。
 - 独立分支 apk-pipeline-auto-version，未合并 main、不建 PR、不触发远端 CI、不升级版本、不正式打包/签名、不自动部署。正式发布必须另行授权及最终精确 SHA 独立 FULL；不绕过首次迁移门禁。自身提交 SHA 以实际回读为准。
+
+
+## APK V4 · 最小化 CI（2026-12-04，用户授权单次项目例外）
+- 实际最新通用 Game Dev Studio V4.7 仍要求正式签名及首次迁移精确 SHA 独立 FULL。用户针对本轮调整要求最小 CI；新增一次性 V4 APK 项目例外，不是通用 Skill V4.8、不声称完成 V4.7 指纹迁移。原 FULL、SMART、全站 release-gate、未来版本不变。
+- 固定历史 FULL 47276403048 a2 / 8a357469c6035905568cdc3803aabc3a01d02665 七项实际通过；后续 47296526912 a2 六项成功、Android 失败。main dda4bb8efc0377480cba73a78afa88b080d6f6db 的 FAST/Android Config 成功、独立 FULL 收据缺失；累计实际 24 路径仅 CI/文档/Android 入口更新器和测试/V3 下载归档，游戏运行时、GPU、玩法未改。例外只允许该固定 main 的单一直接子提交、精确 8 路径；任意后续提交、其他路径或非 V4 版本阻塞，固定 V3 元数据和历史 FULL 作业重新查真实 API。
+- APK V4 Scoped CI 特定 main push 或手动启动：scope 实际分类自测与基线核查，再原 FULL 的 android、apk 两项完整执行（仅增加 needs: scope），保留 debug/unsigned 构建、模拟器真实 WebView/安装/更新链路/错误证书、截图、Docker/HTTP 下载与校验。没有另外的 GPU/Visual/Mobile/Journey/Immersive 全量作业。SMART 仍可能因整游戏 FULL 收据不足而红灯，不能视为整游戏放行。
+- 正式签名先检查原精确 FULL；仅缺失时接受该精确 main 最新可信 APK V4 Scoped CI scope/android/apk 三项全部真实成功，检查 repo/workflow/path/SHA/attempt/jobs、原基线与 main 未移动；限定 auto/空/4，旧版仍须 V3；不接受失败、缺失、运行中或错误范围。原包名、Frica 证书、版本递增、签名和三件套归档保留。正式签名仍为手动，不自动部署。
+- 提交前实际执行门禁源码 28 项断言（JS 隔离、模拟 API 数据），对照两个真实工作流作业与原 FULL 除依赖 scope 外完全一致。实际 GitHub 专项、实体机、公网及正式签名尚未验证。用户已授权合并；真实 SHA/run 以回读为准，禁止为补文档制造新提交使单次例外失效。正式 APK 仍 V3。

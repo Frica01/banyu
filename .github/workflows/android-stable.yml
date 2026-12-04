@@ -25,17 +25,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Require exact-main independent FULL evidence (reuse, never launch)
+      - name: Require exact FULL or explicit one-time V4 scoped evidence
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_REQUEST: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-          node .github/ci/release-gate.cjs
+          if ! node .github/ci/release-gate.cjs; then
+            node .github/ci/apk-v4-gate.cjs --verify
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

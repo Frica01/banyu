@@ -11,3 +11,5 @@
 - CI IV 已合并 main：自动 SMART 不启动 FULL，只验证精确独立 FULL 证据并在缺失时失败；新增 android-config host 诊断，原高风险/正式/首次迁移 FULL 不降级。47315577798 FAST/android-config 实际成功，FULL 收据阻塞，尚未正式放行；禁止擅自远端 CI。
 
 - APK PIPELINE 独立候选：正式工作流 auto 版本从已验证归档三件套递增，可手工指定更大值；复用精确独立 FULL gate，不主动运行；当前 v3 不变。未合并、未打包/签名/部署。
+
+- 本次 V4 单次发布例外见 DEVELOPMENT 最新章节，仅固定候选/三项真实成功/auto V4；原全站门禁和通用 V4.7 未改。
