@@ -63,7 +63,9 @@ class Living52(unittest.TestCase):
                         self.p['x']=n['x']+200
                         self.assertIn('error',a.conversation(self.r,self.p,n['id'],t))
         self.assertEqual(self.w,before)
-        self.r['mode']='solo';self.r['players']={'a':self.p}
+        # life.solo reads the persisted world mode, not a room presentation flag.
+        self.w['mode']='solo';self.r['mode']='solo';self.r['players']={'a':self.p}
+        before=copy.deepcopy(self.w)
         n=next(n for n in a.npc_positions(120) if n['id']=='fisher')
         self.p.update(scene=n['scene'],x=n['x'],y=n['y'])
         solo=a.conversation(self.r,self.p,'fisher',120)
