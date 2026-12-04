@@ -26,7 +26,7 @@ public class ApkUpdaterTest {
  }
  // Keep the existing instrumentation count and all native fullscreen/input tests.
  private void realHttpDownloadAndVerification() throws Exception {
-  assertEquals("http://www.xueshanshenjiu.com/banyu/downloads/",ApkUpdater.updateBase(false));
+  assertEquals("https://www.frica01.com/banyu/downloads/",ApkUpdater.updateBase(false));
   assertEquals("http://10.0.2.2:8771/banyu/downloads/",ApkUpdater.updateBase(true));
   Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
   File next=File.createTempFile("next-",".apk",c.getCacheDir());

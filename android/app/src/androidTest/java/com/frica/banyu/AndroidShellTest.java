@@ -111,17 +111,19 @@ public class AndroidShellTest {
         assertEquals("true",js(sc,"(()=>{const e=document.documentElement;const lobby=document.querySelector('#lobby'),world=document.querySelector('#world');const v=lobby.hidden?world:lobby,b=v.getBoundingClientRect();return Math.abs(b.width-innerWidth)<=2&&Math.abs(b.height-innerHeight)<=2})()"));
     }
     @Test public void fixedEntryAndStrictNavigation(){
-        assertEquals("http://www.xueshanshenjiu.com/banyu/",GameEntry.startUrl(false));
+        assertEquals("https://www.frica01.com/banyu/",GameEntry.startUrl(false));
         assertEquals("http://10.0.2.2:8771/banyu/",GameEntry.startUrl(true));
-        for(String s:new String[]{GameEntry.PRODUCTION,"http://www.xueshanshenjiu.com/banyu","https://www.xueshanshenjiu.com/banyu/index.html?room=demo#login"})
+        for(String s:new String[]{GameEntry.PRODUCTION,"https://www.frica01.com/banyu","https://www.frica01.com/banyu/index.html?room=demo#login","https://www.frica01.com:443/banyu/"})
             assertTrue(s,GameEntry.allowed(s,false));
-        for(String s:new String[]{"http://www.xueshanshenjiu.com/","http://www.xueshanshenjiu.com/road-fury-xi/","http://www.xueshanshenjiu.com.evil.test/banyu/","http://www.xueshanshenjiu.com:8080/banyu/","http://user@www.xueshanshenjiu.com/banyu/","http://www.xueshanshenjiu.com/banyu/../","http://www.xueshanshenjiu.com/banyu/%2e%2e/","file:///banyu/","javascript:alert(1)",GameEntry.DEBUG})
+        for(String s:new String[]{"https://www.frica01.com/","https://www.frica01.com/road-fury-xi/","https://www.frica01.com.evil.test/banyu/","https://www.frica01.com:8080/banyu/","https://user@www.frica01.com/banyu/","https://www.frica01.com/banyu/../","https://www.frica01.com/banyu/%2e%2e/","http://www.frica01.com/banyu/","https://frica01.com/banyu/","https://www.frica01.cn/banyu/","https://www.xueshanshenjiu.com/banyu/","http://www.xueshanshenjiu.com/banyu/","https://www.frica01.com:/banyu/","file:///banyu/","javascript:alert(1)",GameEntry.DEBUG})
             assertFalse(s,GameEntry.allowed(s,false));
         assertTrue(GameEntry.allowed(GameEntry.DEBUG,true));
         assertFalse(GameEntry.allowed(GameEntry.PRODUCTION,true));
         assertFalse(GameEntry.allowed("http://10.0.2.2:8771/",true));
         assertTrue(android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("10.0.2.2"));
         assertFalse(android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("example.com"));
+        assertFalse(android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("www.frica01.com"));
+        assertFalse(android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("www.xueshanshenjiu.com"));
     }
     @Test public void realWebViewLandscapeBackAndResume() throws Exception{
         UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();

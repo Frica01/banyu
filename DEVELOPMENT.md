@@ -1074,3 +1074,10 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - Android instrumentation OK (3 tests)，186.657s；server.log 实际 /banyu/downloads/ 元数据与 APK HTTP 请求，same-certificate replacement preserved app data；ApkUpdaterTest 真实下载及签名/版本/长度/SHA256 负向门禁通过。四张 2400×1080 原生登录、家园、返回确认、退出/检查更新截图已下载目视检查，画面铺满、控件可见；非公网/实体手机、非正式签名安装证据。
 - 已合并 main 53285d077066f03099d04c2ea7268fb0944dc5f9，tree 8c59a723c2dd1966a9132a3b7b7a2ea73d5e7d97 与候选相同；main SMART 47296374477 首次回查仍在运行，未宣称通过。本次仅归档文档，后续累计 SMART 按实际运行状态核验，文档提交自身 SHA 待回读；不以同树/SMART 替代精确 main 独立 FULL。
 - 源码 HOTFIX 验收完成，停止主动开发。正式下载仍为 v3，未正式签名/升级网页或 APK/部署，用户 v2/v3 需在另行授权、精确 main 独立 FULL、原签名 v4 构建归档并部署后，从网页覆盖安装一次；不卸载、不清数据。公网 HTTP/真机及正式发布门禁仍未验。#40/#41 保持暂停，无新开发阶段。
+
+
+## DOMAIN MIGRATION · 轻装启航（2026-12-04，独立候选）
+- 用户确认旧服务及全部存档已删除，新域 https://www.frica01.com/banyu/，无需历史兼容。基线 main 673e937c9aa03d4b6d0188f166c765fb6cbba59d；独立 domain-migration-https，不建 PR、不合并 main、不触发 CI。实际工作流检查：SMART 仅 main push/目标 main PR；FULL 手动/调用/指定 tag；签名仅手动。main 47296526912 a2 failure（Android WebView 初始化），47296374477 cancelled，保留未验门禁。
+- GameEntry 固定 HTTPS www.frica01.com，默认/443 端口、原三个合法入口，拒绝旧域、HTTP、其他主机、路径及凭据；生产 network security 全域禁止明文；debug 原样。ApkUpdater 现有 updateBase 继承新域 downloads，不修改下载/签名逻辑。同步两原生测试断言及文档。无网页、GPU、玩法、数值、数据库、CI、版本、下载三件套变化。
+- 轻量验证：JDK17 编译真实候选 GameEntry，31 项 URL/更新基址断言通过；XML 解析生产禁明文；6 项原后端 origin_allowed 函数断言通过（提取纯函数）；原测试替换锚点核验。公网探针 DNS gaierror -3，未验证线上 HTTPS/WSS/三件套；Android SDK/Gradle/模拟器/instrumentation、FULL 未执行。反代保留同源根静态资源、根 /ws/ 与 /banyu/downloads/ 三件套 200 不跳转；若设置 GAME_ALLOWED_ORIGINS 包含 https://www.frica01.com。新身份从零开始，不读取或复制旧令牌。
+- 不升级、不正式签名、不部署，正式 APK 仍 v3，独立候选不是正式包；未来正式发布需另行授权、精确 SHA 独立 FULL 及原签名、真机门禁。候选提交自身 SHA 以实际回读为准；不主动开启额外开发。
