@@ -1,0 +1,70 @@
+# 《伴屿》· 当前开发上下文
+> 2026-12-04，main 快照，核对当日 05:27:32Z 完成的文档 CI。实际加载 Game Dev Studio V4.5（含 V4.4 分层规范）。先读 AGENTS.md、项目 Skill、此文件，再核对实际 Git/CI 与本轮授权。非实时状态、发布凭证或授权。迁移提交自身 SHA/CI 生成前未知（pending-commit），以后实质变化回读，不为补号造提交。
+
+## 0. 快照
+- repo Frica01/banyu；观察 main `85ac72af087ad25f17e912b249e17a6c96dff16a`，tree 498ec9cbc8eab0d117302b9a9dde68a34604dbe0，SMART 47273980143 attempt 1 success，FAST 144843137845 success，full=false、groups=[]。最后代码合并 main 88d4dcfeda27aa66740eb85e020d7ca234b36237，tree 62ae628270872967708ddf63c45b7590e98d628d；之后仅 DEVELOPMENT.md。工作区/生产 SSH 未查询，unknown。
+- [DEVELOPMENT.md](DEVELOPMENT.md) 完整开发史，[TEST-REPORT.md](TEST-REPORT.md) 实测史，[CHANGELOG.md](CHANGELOG.md) 版本史，[项目 Skill](.agents/skills/game-development-workflow/SKILL.md) 实际合同。[原文件清单/迁移映射](docs/history/CONTEXT-MIGRATION-2026-12-04.md)、[原 AGENTS 全文](docs/history/AGENTS-before-context-2026-12-04.md)。原固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a。历史“当前”“候选”“最高优先级”按当时语境，不覆盖实时事实。
+
+## 1. 产品、授权、版本
+- 温馨、养成、碎片化、同步/异步共同生活，单人或双人都有可玩路径；主线提供方向而非强制。不引入强制签到、连续登录、宠物死亡、衰减、付费抽卡、限时绝版、强制战斗；收藏不额外发经济奖励。Phaser 主线，Three.js 实验非维护目标，原创/授权素材。
+- frozen：MOBILE POLISH FINAL 已收官，本轮仅用户授权 MEMORY REVOLUTION 文档迁移。禁止修改待验候选、玩法、运行时代码、数值、协议、存档、版本、CI 架构；不重打/签名 APK、不自动部署、不恢复 #40/#41。无已授权下一开发阶段。新开发/发布/部署另行授权。
+- 网页 R15 / bugfix15，Beta 4.7.6 美术系列继承 6.0 Alpha 8 等底层功能，非降级；五分钟游戏昼夜与现实成长分开。资源查询 ui=mobilepolish2，不是版本升级。正式 APK 与网页版本独立。
+- APK applicationId com.frica.banyu.android、versionCode 2、1680143 bytes、SHA256 7509b6b225b513256ada3a1dde4223af67a7b8bb4c2a4b8f4e3580aa99e4a0ab、公开证书指纹 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23。downloads/BANYU.apk、BANYU-SHA256.txt、android-update.json；签名源 17c3be1597cde5af1644bc4d3fa3cfe865d45a32，Android Stable Signed APK 47259533916 a1 signed success，归档 b48129b3ae8801a7e2a21873d63b611f18a9c663。用户曾确认发布并提供旧 v2 四张实机图；最新网页/新壳生产部署、真实下载与实体机复验 unknown，不把归档当上线。
+- 新全屏源码已进 main，正式 v2 仍旧壳。旧 APK 留边只能另行授权重打解决；网页 HUD 在用户部署最新网页后生效，不需重装。
+
+## 2. 实现导航与不变量
+- main.py FastAPI/Uvicorn、SQLite world JSON、WebSocket 房间锁、身份槽位、模拟/状态与持久化；/、/healthz、/ws/{code}。6–12位字母数字房间码，两槽共享世界，各自浏览器令牌、造型、私有回顾/心意；solo 等价路线。服务端权威校验位置、距离、解锁、金额、revision、重复奖励与重启恢复。保留旧 schema/衣装稳定 ID/房间/令牌/数据卷/协议；不重置存档、不伪造历史归属、不公开私人正文、不复制或清除身份。
+- life.py、house60.py、decor60.py、yard60.py、appearance60.py、pets60.py、hearth60.py、memories60.py：住宅/卧室/厨房/庭院、穿搭、宠物、花卉、料理、时间轴/纪念册/时光信；homecoming.py、dates57.py、together59.py、collections58.py：错峰回顾、心意、约会卡、共享留言、小约定、永久图鉴。回忆 JSON 导出不是完整备份/导入，不含时光信/令牌；时光信服务端权限隔离非端到端加密，容量/隐私/持久化合同详见原 A7/A8。
+- REBIRTH：story_rebirth.py、coastfarm.py、region_journey.py、wildjourney.py、prosperity.py、navigation.py。首/第二卷主线、居民委托、探索清单、鸡鸭鱼自然成长/繁殖/品种/扩容、产物经济、竹林/遗迹/隐秘海湾、事件/宝匣/秘密图鉴、家园荣誉/熟练度/共同成就；单人等价、一次性权威奖励、不强迫刷材料。规划与已完成区分见 REBIRTH-PLAN 和 DEVELOPMENT。
+- combat.py/adventure.py/party.py：四室、塔防、无尽守护（12分钟上限、分档奖励）、首领试炼（5室）、秘境寻宝（4室、宝匣最终入账）；双人邀请/确认、全员集合过门、共同宝匣、断线重连/暂停、奖励幂等/重启存档；单/双人难度记录分开。技能语义/冷却/数值不因设备改变。
+- static/index.html、diorama.js/css、engine.js、renderer40.js、world25.js：Phaser 2.5D/2D、手机进入横屏（不可锁定时虚拟横屏）、全屏、统一游戏内横屏选择。生活点击移动/交互、单指拖镜头、双指/滚轮 75–300%；自动导航复用权威碰撞和过门，到 NPC/船边手动确认；阻塞弹窗暂停后恢复，明确停止/手动/断线/后台安全中断；战斗无持续自动托管，清场出口自动寻路仍需全员集合。回家≠退出登录，原生返回逐层。系统 IME/浏览器界面不保证可控。
+- Android MainActivity.java、GameEntry.java、network_security_config.xml、ApkUpdater.java、android/tests/emulator.sh、AndroidShellTest.java。Java WebView Android 8+、JDK17/AGP8.9.2/Gradle8.11.1；固定 HTTP http://www.xueshanshenjiu.com/banyu/ 自动启动、无服务器配置框；只指定域/入口、同域标准 HTTPS、SSL 错误取消，无 JS 权限桥/文件访问/通配明文；debug 10.0.2.2:8771/banyu/、.test 独立包。UA 非认证，固定 GitHub HTTPS 更新源，原证书、包名、递增 versionCode、32MiB/SHA、用户确认安装。HTTP 非加密；HTTP/HTTPS、浏览器/微信/APK 的 localStorage 隔离，不承诺身份迁移，勿清数据。新版壳只 IME 暂时缩减画面，安全区数字传控件。
+- Dockerfile/compose.yaml、deploy.bat/deploy.py/backup.py；生产 banyu-game/banyu-data/8000，预览 compose.preview.yaml 独立 isle-preview-game/isle-preview-data、127.0.0.1:18000。测试独立 GAME_DB/卷，不 down -v、不覆盖真实 .env、不挂生产库；先备份/验证恢复、固定 SHA、健康检查/回滚。HTTP 是用户明确壳入口选择，旧 HTTPS/WSS 文档是安全建议，不恢复强制 HTTPS。反代仍须原根资源/WS 和 /banyu/downloads/ 路由；下载子路径适配不是任意子路径部署支持。
+
+## 3. 有效与废弃决策
+- DEC-01 active：Phaser、温馨养成/单双人，参考 PRODUCT-DIRECTION 与 REBIRTH；早期 Three.js 实验、低龄空旷/仅闲逛不是当前维护目标。
+- DEC-02 active：普通远征四键、塔防六键共用固定中心，普攻最大、独立浮动摇杆/双指；设施两行四格、状态/雷达/提示避让、塔防镜头保证水晶净空。旧弧形/塔防 flex wrap、整 WebView padding 已被 #42 替代，旧正式包仍有留边；不改战斗坐标。
+- DEC-03 active：#39 固定 HTTP 替代 HTTPS 强制/手动地址；原签名/包名不变。独立 APK 下载模块同源预检 HEAD/GET、错误/重试、GitHub 备用、微信外部浏览器提示、原生隐藏；根与 /banyu/ 下载路径、Docker 三件套。不得恢复旧地址。
+- DEC-04 active：实际 CI III 滚动/精准分类与同树复用，历史每轮等 FULL/main 再全量 superseded；高风险、独立生产发布门禁仍有效。#40 Relay、#41 独立 Android 门禁 paused，未进入 main，禁止借迁移恢复。
+- 最近已合并成果 #42 MOBILE POLISH FINAL；本轮仅 MEMORY REVOLUTION 文档，不增加玩家功能。
+
+## 4. 真实反馈
+| ID | 来源、现象 | 状态 |
+|---|---|---|
+| FB-01 | REBIRTH-PLAN 新手缺方向、入口深、初始图小、导航逐段；此前交流亦提及低龄/过家家 | reported→已做主线、牧场、探索成长、导航、美术纠偏；人类新手长期评价/留存未复验 |
+| FB-02 | DEVELOPMENT 手机选项/结算遮挡、摇杆、出口寻路、暂停导航、地图拖缩、回家与退出混淆 | 历史自动化验收，真实设备限制保留，见 R07–R15/MOBILE/FINAL PATCH/MOBILE UX |
+| FB-03 | 用户旧 v2 APK 登录/观景/普通远征/塔防四图：左下留边、技能及提示/HP遮挡 | reproduced：root padding/旧塔防布局；#42 源码 verified（浏览器/模拟器），旧包未换，真机 pending |
+| FB-04 | #42 首轮实图：设施第三行裁切、水晶被技能遮挡 | verified：最终两行四格、实际 sprite+ring 投影净空，横屏/旋转竖屏/模拟 inset 通过 |
+
+## 5. CI、证据、累计风险
+现行 .github/ci/policy.json、plan.cjs、smart.sh，SMART main push/PR 按最近可信成功 main 祖先累计 diff，覆盖失败/取消；Markdown（根/docs/.agents）无累计代码仅 FAST，未知、共享核心、原生、依赖、CI、正式 downloads FULL；混合取并集。组 backend/client/visual/mobile/journey/immersive/docker/apk/audio。APK 仅独立下载模块与测试；audio 仅独立测试文件，生产音频耦合 diorama.js。共享 index/css=apk+immersive+mobile+visual，diorama/engine FULL，不虚构 Android 独立组或 Effects/Balance/Locale。FULL 七作业 test/visual/mobile/journey/immersive/android/apk；入口 tests/mobile_live_r08.py、render64rebirth.py、player_live_r15.py、journey_final.py、immersive_live.py、apk_download_live.py、network_expedition_variants.py、audio_rc7.test.mjs、android/tests/emulator.sh，详见 docs/CI-REVOLUTION-III.md。Python unittest/Node/真实 HTTP/WS/Docker。正式生产固定干净 SHA 独立 FULL + release-gate.cjs + 真机/备份/回滚/批准；现有 android-stable.yml 实际接受精确 main FULL 或完整 SMART fallback，非同树复用/纯文档 FAST；不得将 APK 签名凭证等同独立生产 FULL。
+
+| 阶段 | 精确 HEAD / tree | PR、run/attempt、状态 |
+|---|---|---|
+| HTTP 壳 | 17c3be1597cde5af1644bc4d3fa3cfe865d45a32 | #39 merged，SMART 47249760001 a1 Journey cancelled、a2 全8项 success；签名 47259533916 a1 success |
+| Relay | 975d092308413f0b1e0555371ef800d3dd3582d2 / dd17ad849b1260fdf01631f163d9bdafac820881 | #40 draft open，release-relay-i-preview；47255085791 a1 failure，Mobile failure，其余有效组成功；非生产模型，无真实调度/保护账本，未合并 |
+| Android 精准 | 79477e052a7e5204a31491c04df1cf7d3b6b3062 / e50b1370104f05bb4a9109825d6287c2fe0317c4 | #41 open，android-precise-ci；47258433191 a1 failure，Android ANR、Mobile cancelled；独立专项未实测，未合并 |
+| Mobile 首候选 | 7b2af8b309914b84f11b88f89e398a7cdc9926b8 | #42 47263740251 a1 8项 success，人工 FB-04 未通过，后续替代 |
+| Mobile 最终 | 88cc37138cf69a4d3417434849451382b075afd4 / 62ae628270872967708ddf63c45b7590e98d628d | #42 merged，47270421308 a1 8项 success；Mobile job 144831474603/Android 144831474522；artifacts 15811629389/15810468480 已下载目视；568×300、320×568、1280×720，Android 2400×1080；三原生测试、同证书覆盖安装数据保留、双指 WS、90s soak、各远征入口/返回通过 |
+| main 合并 | 88d4dcfeda27aa66740eb85e020d7ca234b36237 / 62ae628270872967708ddf63c45b7590e98d628d | 47273882738 a1 success，FAST+同树复用，不是独立 FULL |
+| 文档基线 | 85ac72af087ad25f17e912b249e17a6c96dff16a / 498ec9cbc8eab0d117302b9a9dde68a34604dbe0 | 47273980143 a1 success，FAST，groups=[]；迁移父提交 |
+
+CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/Frica01/banyu/pull/ + 编号。实际证据详 DEVELOPMENT「MOBILE POLISH FINAL · 正式冻结」。产物 ID 可过期；本轮重新查状态/收据，不重复下载未受影响的已验实图。
+- RISK-01 open：实体 iOS/微信/Android、两实体机、厂商输入法/挖孔/手势、长时间发热/内存/真实 GPU、公网网络、真实旧库副本升级/恢复与回滚、长期经济/留存仍未由模拟器证明。
+- RISK-02 open：正式 v2 旧壳，新源码未打正式包，需另行授权、递增版本、精确门禁、实体机；实际部署 SHA/线上 HTTP/WS/下载未知。
+- RISK-03 paused：#40/#41 都基于旧 17c3be1597cde5af1644bc4d3fa3cfe865d45a32，候选失败/取消未关闭，且 main 已独立演进；不改其 HEAD，不自动合并或算作 main 已进入累计代码。恢复须新授权、真实累计 diff/冲突、原 FULL。
+- RISK-04 blocked：连接器可读写代码/Workflow、PR、查询/重跑，无新 workflow_dispatch 接口；main protected=false、rulesets=[]，历史详细保护 403。Relay 未启用、无保护跨 runner 账本/独立授权；不能同身份 Issue 冒充批准。不得扩大权限、泄露密钥；现有手动工作流或获授权 gh/Codex。
+- RISK-05 migration：父 main 成功，迁移仅 Markdown，预计 FAST 但新提交/CI 待回读；累计门禁保持，不能把预计写作通过。
+
+## 6. 下一步/接力
+冻结，无下一开发阶段，等待真实反馈及明确解冻。新 Agent 先实时核实目标 repo/ref/HEAD/tree/PR/CI 和本轮授权，再展开相关历史。若要求 APK 全屏正式发布，须明确新授权、原签名/版本与精确门禁；若指定暂停候选验收，锁定其 SHA/CI 并保留未验风险。已持久化回读且目标唯一/已授权才用 V4.5 短指令，精确验收、发布/回滚仍保留必要 SHA/PR/CI；冻结不生成主动开发按钮。
+
+## 7. 历史索引
+原 DEVELOPMENT.md 固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a 全文保留：
+- HIST-01 §1–8、§10–Alpha8：产品/工程/数据流、收藏/陪伴、住宅/庭院/外观/宠物/料理/岁月。
+- HIST-02 Beta3–4.7.6、RELEASE02–06、R07–R15、STABLE01：动作、美术、性能、实测及旧失败。
+- HIST-03 MOBILE II–FINAL、玩家实机反馈、FINAL PATCH、全量横屏选项：手机/双指/导航/结算。
+- HIST-04 REBIRTH I–FINAL、MOBILE UX、EXPEDITION I–FINAL、PLAYER FEEDBACK/IMMERSIVE：真实反馈、任务/养殖/探索/成长、联机全屏；REBIRTH-PLAN.md。
+- HIST-05 CI REVOLUTION I–III、ANDROID FINAL、APK DELIVERY PATCH、APK HOTFIX/DOWNLOAD II/路径适配、一键登岛：发布、签名、下载、HTTP/分类。
+- HIST-06 MOBILE POLISH/FINAL/正式冻结：最终精确图/证据；HIST-07 暂停候选独有历史保存在各 HEAD 的原开发文档及专项 docs，见迁移索引。
+- HIST-08 本次 MEMORY REVOLUTION：DEVELOPMENT 末尾与 [迁移索引](docs/history/CONTEXT-MIGRATION-2026-12-04.md)；原 AGENTS 同 blob 归档。未测项不因摘要删除。

@@ -102,3 +102,8 @@ description: 游戏项目的版本迭代、AI 接力、测试、GitHub 交付与
 - 先读 [项目 CI 矩阵](../../../docs/CI-REVOLUTION-III.md)、AGENTS.md、DEVELOPMENT.md、实际源码和前序 CI；以 Phaser/FastAPI/WebSocket/Docker 真实入口为准。
 - APK 独立专项已真实验收；audio 只适用独立音频测试文件，生产音频仍耦合 diorama.js，改核心 FULL。共享 UI、触控、存档、经济、联机保留原门禁；不虚构 Effects/Balance/Locale 专项。
 - 首次 III 迁移 FULL，按依赖顺序验收与合并；最终冻结不扩展玩法，不升级版本、不重打正式 APK、不自动部署。
+
+
+## V4.4 分层接手 / V4.5 短指令（2026-12-04）
+- 根 AGENTS.md、CONTEXT.md、实际安装最新通用 Skill 与本文件为接手入口，核实真实 ref/HEAD/tree/PR/CI 与授权；按需展开 DEVELOPMENT、TEST-REPORT、README、CHANGELOG 和产品/部署合同。此节只替代历史每次全读及长指令重复的方式，原技术、安全、累计和发布门禁不变，旧候选沿用原入口、不改验收 HEAD。原固定3.0源及副本不变。
+- 实质变化同步同分支 CONTEXT 与历史；已回读、唯一且授权才短接力，指定 SHA/CI 或发布仍精确限定。冻结无新任务，不主动开启阶段。见 docs/history/CONTEXT-MIGRATION-2026-12-04.md。

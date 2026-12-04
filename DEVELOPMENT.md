@@ -1057,3 +1057,8 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - PR #42 最终 HEAD 88cc37138cf69a4d3417434849451382b075afd4，CI 47270421308 attempt 1：FAST + 原七项 FULL fallback 全部 success。Mobile 真实产物 15811629389、Android 15810468480 已下载目视检查。568×300 横屏、320×568 旋转竖屏：塔防展开两行四格完整可见，水晶与设施栏及六键分离，模拟 native inset 下无重叠；普通/塔防共用键位不漂移、浮动摇杆及双指 WS、90s soak 通过；无尽/试炼/寻宝入口与返回通过。Android 2400×1080 登录/家园/返回/退出实图无旧留边，三个原生测试及同证书覆盖安装数据保留通过。证据是浏览器/模拟器，不是实体手机。
 - 已合并 main 88d4dcfeda27aa66740eb85e020d7ca234b36237，实际源码树 62ae628270872967708ddf63c45b7590e98d628d 与验收候选相同，main SMART CI 47273882738 success；FAST 成功，按现有同树证据复用机制跳过重复执行。此非独立正式发布凭证。
 - 本次收官仅追加本开发文档记录；后续纯文档 CI 按现有累计规则执行。正式 APK 仍为已发布 versionCode 2（SHA256 7509b6b225b513256ada3a1dde4223af67a7b8bb4c2a4b8f4e3580aa99e4a0ab），旧 APK 全屏留边需另行授权重打包才能消除；网页 HUD 待用户自行部署。无玩法/数值/存档/版本/HTTP/CI 架构修改，不恢复 #40/#41，不签名重打正式 APK，不自动部署。开发冻结，不主动开启额外阶段。
+
+
+## MEMORY REVOLUTION · 记忆永恒（2026-12-04，纯文档）
+- 按实际安装 V4.5（含 V4.4 context-management/template/migration 与 V4.5 short-handoff）完成分层文档；观察 main 85ac72af087ad25f17e912b249e17a6c96dff16a / SMART 47273980143 a1 success，#42 已合并同树，#40/#41 未合并、失败/暂停。根 CONTEXT 与精简 AGENTS，原 AGENTS 同 blob 归档，原开发史完整、项目 Skill 仅追加入口说明。源清单/字符/保真映射/接力审查见 docs/history/CONTEXT-MIGRATION-2026-12-04.md。
+- 无代码/玩法/数值/协议/存档/版本/APK/CI 架构/部署变化，不改候选。保持冻结，新迁移 commit/CI 待实际回读；原累计门禁，不为补号造提交，无下一阶段。

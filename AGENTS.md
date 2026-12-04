@@ -1,30 +1,9 @@
-## CI REVOLUTION · 极速交付（2026-12-03，当前有效）
+# 伴屿 · Agent 接手入口
+仓库 Frica01/banyu。先读实际安装最新 Game Dev Studio、[CONTEXT.md](CONTEXT.md)、[项目 Skill](.agents/skills/game-development-workflow/SKILL.md)，再查真实 ref/HEAD/tree、PR/CI/累计 diff、源码和用户授权。缺失/冲突/过期则展开原历史，旧候选沿用原入口，不改待验 HEAD。
 
-- FAST 检查语法/分类自测，SMART 根据 Git Diff 选择专项组；仅监听 main push 与目标 main 的 PR，同 ref 过时 SMART 自动取消。main 从最近成功 SMART 的可证明祖先累计 diff，覆盖失败/取消轮次；无可靠基线、未知路径、核心/依赖/CI 改动保守回退 FULL。纯文档且无累计待验代码只做工程自测。仅可证明同一完整树、全部原 FULL 作业通过时复用 PR 证据，不算新 SHA 正式发布凭证。
-- 低风险且已授权的文档/UI/局部表现改动，先执行可执行的 FAST 基础与必要专项检查、审查 diff 后直接提交/合并 main，不等待远端 CI；下一轮只查询一次前序证据并精准修复失败。未执行不报通过，不绕过已知失败。高风险存档/经济/联机/核心/部署/CI 改动保留必要专项或 FULL 门禁，待合并 HEAD 与证据对应才合并。明确冻结、独立实验、禁止合并优先，不擅自新增阶段。禁止强推与自动部署。
-- FULL 保留原全部作业/步骤/测试/产物；手动 Actions → FULL CI → Run workflow（候选分支/tag）或 v*/release-*/candidate-* 候选 tag 触发；不自动发布。正式生产固定干净 SHA，必须该 SHA 独立手动/标签 FULL 成功、原真机/授权/回滚门禁满足且用户批准。SMART 或旧 SHA 不代替发布凭证。
-- 生产前登录 gh CLI，在固定干净提交工作树运行 node .github/ci/release-gate.cjs，检查精确 SHA 和 FULL 全部作业；可在 -- 后接明确部署命令，通过才执行。原 deploy 脚本保留供本地/CI，不自动部署，生产不绕过门禁。远端不可读、失败/未完成或不干净一律阻止。保留数据卷、配置、备份及回滚。
-- 本节替代历史每次完整 CI 才能合并、main 再全量、反复验收规则；不解除既有冻结、独立实验或正式发布约束。报告已执行、失败和未执行项，不为例行排队要求用户反复点击。
+- 保留 Phaser、手机横屏全屏（画面铺满、控件避让）、单/双人协议、旧存档/房间/令牌/衣装兼容、服务器权威、私有数据隔离、共享锁/修订及幂等奖励；温馨低压力养成，无强制签到/抽卡/衰减/限时/强制战斗。原创或授权美术。
+- [实际 CI 矩阵](docs/CI-REVOLUTION-III.md)、policy.json、plan.cjs、smart.sh 决定门禁：纯 Markdown 无累计待验只 FAST；独立专项按真实覆盖，混合取并集，核心/原生/依赖/未知/CI 迁移 FULL。累计失败/取消不可注销，同完整树及全部所需成功作业才复用，非正式发布凭证；缓存不替代测试。低风险已授权先可执行检查/diff 后交付，滚动开发不等待例行 CI，高风险与依赖合并门禁不绕过。
+- 冻结、独立候选、禁止操作优先。禁止强推、不自动部署、不升级版本、不重打/签名 APK，除非明确另行授权。正式生产固定干净 SHA 独立 FULL + release-gate.cjs、真机、备份/回滚及用户批准；APK 遵循实际签名工作流、原包名/证书、递增 versionCode、完整性与三件套。固定 HTTP 不强制 HTTPS、不关闭 TLS 验证。测试独立数据库/卷，不 down -v、不泄漏秘密。
+- 实质变化同步 DEVELOPMENT.md 与同分支 CONTEXT；测试报告、README、CHANGELOG 按职责更新。报告实际成果、CI 选择、证据、失败/未测、冻结。纯复查不造提交，未知自身 SHA 待回读。已授权且唯一可定位的下一阶段给具体计划、轻量预演（适用时）及短一键继续；指定验收/发布保留精确限制。冻结无授权不造按钮。
 
----
-以下历史项目约束保留，冲突的通用 CI 规则以新节为准。
-
-# 伴屿开发接力
-
-每次游戏开发先读取 [Game Development Workflow](.agents/skills/game-development-workflow/SKILL.md)、[DEVELOPMENT.md](DEVELOPMENT.md) 和实际源码、CI；采用2026-12-03滚动开发与延迟验收规则。用户已授权的下一阶段直接开发，不等待上一轮CI。仅最新HEAD完整CI、约定实际截图和专项验收均通过才合并main；依赖PR依次合并，检查main CI。不自动部署、不强推、不升级版本（除非用户明确授权），保持存档与双人协议兼容。最终冻结不擅自扩展阶段。共享 Skill 3.0 固定来源 https://github.com/Frica01/road-fury-xi/blob/c1452c689ed5b1998688aa87f44c6f63a16e0c47/.agents/skills/game-development-workflow/SKILL.md（完整 SHA c1452c689ed5b1998688aa87f44c6f63a16e0c47，2026-12-04），本地完整副本见项目 Skill references。
-
-## CI REVOLUTION II · 精准打击（2026-12-04）
-
-- 将稳定独立功能的逻辑及专项测试从大文件抽离；以明确模块、依赖路径和实际测试覆盖分类，不凭提交标题、人工标签或未验证的行级猜测跳过核心测试。共享入口、横屏/引擎、依赖及 CI 改动仍按保守门禁，未知路径 FULL；混合改动取并集。伴屿 APK 专项仅覆盖独立下载模块与专属测试，包含真实 Docker HEAD/GET、SHA256、两手机视口、错误/重试和原生入口隐藏，不跑游戏旅程、GPU 或 Android 安装。正式签名包/原生外壳变更仍 FULL。各游戏落地模块必须独立验证。
-- PR 与 main 均纳入最近成功 main SMART 可证明祖先以来的累计 diff，失败/取消不得被后续文档或新 PR 掩盖。main 仅在完整源码树相同且成功 PR 具备 FAST 和当前全部所需专项作业（或全部 FULL 作业）时复用；失败、跳过所需门禁、缺证据、不同树或 API 不可读一律按计划重跑。复用只用于开发验收，不是生产发布凭证。
-- 缓存依赖下载及浏览器二进制（OS/架构/依赖键），仍安装依赖、执行检查，不缓存成功标志或产物充当新测试。首次 CI 规则/共享模块迁移需 FULL 验收；保持原所有 FULL 任务并按新增专项更新发布门禁。历史明确失败优先原样重跑，不能通过新分类注销旧失败；实际耗时以作业日志为准。
-
-
-## CI REVOLUTION III · 恰到好处
-- 接手先读固定通用 Skill、项目 Skill、[真实 CI 矩阵](docs/CI-REVOLUTION-III.md)。按累计 diff、真实依赖、实际入口选 FAST + 必要 SMART；核心/依赖/未知/迁移 FULL，正式独立 FULL 不变。
-- 已授权阶段滚动开发，不等待日常远端 CI；下一轮复查前序证据，仅修确认失败项，高风险及依赖合并门禁不绕过；同树证据不代替正式发布。
-- 每轮明确实际成果、玩家体验、实际 CI 与选择原因、已通过/未测/失败、main/版本/APK/部署/冻结。非 FINAL 且有规划下一阶段：2–4 项具体预告、体验/验收/边界，可行时轻量预演并明确结果及限制；一键继续携带证据，不提前实现。适用时 1–3 张原创动漫演示并明确非实机，纯 CI/文档可省略。冻结即收官。
-
-
-## MOBILE POLISH · 移动全屏与 HUD
-- 本轮实际按安装版 Game Dev Studio V4.3 及 craft-ui/mobile-shell/playtest 执行；项目具体变更与验收见 DEVELOPMENT.md。安全区只避让控件，画布铺满；保留当前原生、共享核心及正式发布门禁，未集成 #41，不擅改 CI 或正式包。
+历史：[DEVELOPMENT.md](DEVELOPMENT.md)、[TEST-REPORT.md](TEST-REPORT.md)、[迁移索引](docs/history/CONTEXT-MIGRATION-2026-12-04.md)、[原 AGENTS 全文](docs/history/AGENTS-before-context-2026-12-04.md)。原 3.0 上游 c1452c689ed5b1998688aa87f44c6f63a16e0c47 及项目 references/UPSTREAM-3.0.md 保留；旧“当前”/“最高优先级”不自动复活。
