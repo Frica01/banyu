@@ -2,7 +2,7 @@
 set -euo pipefail
 mkdir -p android-evidence
 temp="$(mktemp -d)"
-GAME_DB="$temp/world.db" GAME_ALLOWED_ORIGINS="http://10.0.2.2:8771" python -m uvicorn main:app --host 127.0.0.1 --port 8771 --log-level warning >android-evidence/server.log 2>&1 &
+GAME_DB="$temp/world.db" GAME_ALLOWED_ORIGINS="http://10.0.2.2:8771" python -m uvicorn android.tests.prefix_app:app --host 127.0.0.1 --port 8771 --log-level warning >android-evidence/server.log 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true; rm -rf "$temp"' EXIT
 for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8771/healthz && break; sleep 1; done
