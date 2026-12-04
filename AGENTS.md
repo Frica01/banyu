@@ -7,3 +7,5 @@
 - 实质变化同步 DEVELOPMENT.md 与同分支 CONTEXT；测试报告、README、CHANGELOG 按职责更新。报告实际成果、CI 选择、证据、失败/未测、冻结。纯复查不造提交，未知自身 SHA 待回读。已授权且唯一可定位的下一阶段给具体计划、轻量预演（适用时）及短一键继续；指定验收/发布保留精确限制。冻结无授权不造按钮。
 
 历史：[DEVELOPMENT.md](DEVELOPMENT.md)、[TEST-REPORT.md](TEST-REPORT.md)、[迁移索引](docs/history/CONTEXT-MIGRATION-2026-12-04.md)、[原 AGENTS 全文](docs/history/AGENTS-before-context-2026-12-04.md)。原 3.0 上游 c1452c689ed5b1998688aa87f44c6f63a16e0c47 及项目 references/UPSTREAM-3.0.md 保留；旧“当前”/“最高优先级”不自动复活。
+
+- CI IV 独立候选：自动 SMART 不启动 FULL，只验证精确独立 FULL 证据并在缺失时失败；新增 android-config host 诊断，原高风险/正式/首次迁移 FULL 不降级。未验收前不得合并或宣称主线启用，禁止擅自远端 CI。

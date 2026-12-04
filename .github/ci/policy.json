@@ -11,6 +11,54 @@
   ],
   "rules": [
     [
+      "^android/tests/check_entry\\.py$",
+      [
+        "android-config"
+      ]
+    ],
+    [
+      "^android/app/src/main/java/com/frica/banyu/GameEntry\\.java$",
+      [
+        "full",
+        "android-config"
+      ]
+    ],
+    [
+      "^android/app/src/main/res/xml/network_security_config\\.xml$",
+      [
+        "full",
+        "android-config"
+      ]
+    ],
+    [
+      "^android/app/src/debug/res/xml/network_security_config\\.xml$",
+      [
+        "full",
+        "android-config"
+      ]
+    ],
+    [
+      "^android/app/src/androidTest/java/com/frica/banyu/AndroidShellTest\\.java$",
+      [
+        "full",
+        "android-config"
+      ]
+    ],
+    [
+      "^android/app/src/androidTest/java/com/frica/banyu/ApkUpdaterTest\\.java$",
+      [
+        "full",
+        "android-config"
+      ]
+    ],
+    [
+      "^android/app/src/main/java/com/frica/banyu/ApkUpdater\\.java$",
+      [
+        "full",
+        "android-config"
+      ]
+    ],
+    [
       "^tests/audio_rc7\\.test\\.mjs$",
       [
         "audio"
@@ -270,6 +318,52 @@
       [
         "full"
       ]
+    ],
+    [
+      "android/README.md",
+      []
+    ],
+    [
+      "android/tests/check_entry.py",
+      [
+        "android-config"
+      ]
+    ],
+    [
+      "android/app/src/main/java/com/frica/banyu/GameEntry.java",
+      [
+        "full"
+      ]
+    ],
+    [
+      "android/app/src/main/res/xml/network_security_config.xml",
+      [
+        "full"
+      ]
+    ],
+    [
+      "android/app/src/debug/res/xml/network_security_config.xml",
+      [
+        "full"
+      ]
+    ],
+    [
+      "android/app/src/androidTest/java/com/frica/banyu/AndroidShellTest.java",
+      [
+        "full"
+      ]
+    ],
+    [
+      "android/app/src/androidTest/java/com/frica/banyu/ApkUpdaterTest.java",
+      [
+        "full"
+      ]
+    ],
+    [
+      "android/app/src/main/java/com/frica/banyu/ApkUpdater.java",
+      [
+        "full"
+      ]
     ]
   ],
   "groups": [
@@ -281,7 +375,8 @@
     "immersive",
     "docker",
     "apk",
-    "audio"
+    "audio",
+    "android-config"
   ],
   "entrypoints": {
     "backend": [
@@ -339,6 +434,9 @@
     ],
     "audio": [
       "tests/audio_rc7.test.mjs"
+    ],
+    "android-config": [
+      "android/tests/check_entry.py"
     ]
   }
 }

@@ -107,3 +107,10 @@ description: 游戏项目的版本迭代、AI 接力、测试、GitHub 交付与
 ## V4.4 分层接手 / V4.5 短指令（2026-12-04）
 - 根 AGENTS.md、CONTEXT.md、实际安装最新通用 Skill 与本文件为接手入口，核实真实 ref/HEAD/tree/PR/CI 与授权；按需展开 DEVELOPMENT、TEST-REPORT、README、CHANGELOG 和产品/部署合同。此节只替代历史每次全读及长指令重复的方式，原技术、安全、累计和发布门禁不变，旧候选沿用原入口、不改验收 HEAD。原固定3.0源及副本不变。
 - 实质变化同步同分支 CONTEXT 与历史；已回读、唯一且授权才短接力，指定 SHA/CI 或发布仍精确限定。冻结无新任务，不主动开启阶段。见 docs/history/CONTEXT-MIGRATION-2026-12-04.md。
+
+
+## CI REVOLUTION IV · 智能验收（独立候选，尚未启用）
+- 自动 SMART 仍以可信 main 成功祖先累计 diff、未知/核心/依赖/原生信任边界保守 FULL、真实同树证据复用为基础。区别：FULL-required 不再自动调用 ci.yml，而是运行短时 FULL evidence required (manual) 作业，检查当前精确干净 SHA 的独立 FULL 及全七项；无有效证据则失败，不冒充绿色，不自动启动 GPU/旅程/模拟器。经授权手动 FULL 成功后可原样复查门禁；普通独立 SMART 专项不受影响。
+- 新增 android-config：JDK17 host 编译实际 GameEntry.java、执行原 instrumentation URL 正负向断言及实际 updater base 方法，检查生产/调试网络 XML。只跑 Python+Java，不构建 APK、不启动浏览器/模拟器/GPU；生产域/白名单、更新器等变更属于安全边界，仍 FULL-required，只追加诊断；不把 host 诊断视为原生/公网/正式发布通过。新增专项在原 FULL android 作业内先运行，原全部作业、设备断言、签名与 release-gate 均保留。
+- 单独修改 android/tests/check_entry.py 路由 android-config；android/README.md 为纯文档。混合/未知/CI 迁移仍保守，缺基线不猜。自动门禁不会注销 47296526912 a2 failure、47296374477 cancelled；原 FULL 独立手动/tag 入口与签名 gate 不变。
+- 首次 CI 迁移仍须原独立 FULL 实际成功后才能宣布启用，当前不合并、不触发远端、不自动部署；用户另行授权。PR 合成 checkout SHA 若需 FULL 且无精确证据会明确阻塞，不伪造证据。旧 #40/#41 继续暂停。

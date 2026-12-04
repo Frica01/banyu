@@ -1,14 +1,5 @@
 'use strict';
-function classify(paths,rules){
- const out=new Set();
- for(const p of paths){
-  if(/^(?:[^/]+\.md|docs\/.+\.md|\.agents\/.+\.md)$/.test(p))continue;
-  const matches=rules.filter(([pattern])=>new RegExp(pattern).test(p));
-  if(!matches.length)return ["full"];
-  for(const [,groups] of matches)for(const g of groups)out.add(g);
- }
- return out.has("full")?["full"]:[...out].sort();
-}
+const {classify,select}=require('./selection.cjs');
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
 const cfg=JSON.parse(fs.readFileSync('.github/ci/policy.json','utf8'));
 const git=(...a)=>cp.execFileSync('git',a,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();
@@ -53,6 +44,10 @@ function auditEntrypoints(){
  }
  for(const job of cfg.fullJobs)assert(full.split('\n').includes('  '+job+':'),'missing original FULL job '+job);
  assert(full.includes('bash .github/ci/smart.sh audio'),'FULL must execute existing audio checks');
+ assert(full.includes('bash .github/ci/smart.sh android-config'),'FULL must execute Android entry contract');
+ const smart=fs.readFileSync('.github/workflows/smart-ci.yml','utf8');
+ assert(!smart.includes('uses: ./.github/workflows/ci.yml'),'SMART must not launch FULL automatically');
+ assert(smart.includes('run: node .github/ci/release-gate.cjs'),'manual FULL evidence gate missing');
 }
 function selftest(){
  auditEntrypoints();
@@ -87,7 +82,15 @@ function selftest(){
  assert.deepEqual(classify(['tests/player_live_r15.py','tests/mobile_live_r08.py'],cfg.rules),['journey','mobile','visual']);
  assert.deepEqual(classify(['Dockerfile','tests/test_deploy_rc9.py'],cfg.rules),['apk','docker']);
  assert(!reusable([ok('FAST CI'),ok('SMART apk'),{...ok('SMART audio'),conclusion:'cancelled'}],['apk','audio']));
- console.log('PASS entrypoint inventory, routing, mixed dependencies, cumulative scope, unknown fallback and exact-tree evidence coverage');
+ const domain='android/app/src/main/java/com/frica/banyu/GameEntry.java';
+ assert.deepEqual(select([domain],cfg.rules,classify([domain],cfg.rules)),{full:true,groups:['android-config']});
+ assert.deepEqual(select([domain,'.github/workflows/smart-ci.yml'],cfg.rules,['full']),{full:true,groups:['android-config']});
+ assert.deepEqual(select(['static/engine.js'],cfg.rules,['full']),{full:true,groups:[]});
+ assert.deepEqual(select([],cfg.rules,['full']),{full:true,groups:[]});
+ assert.deepEqual(select([domain],cfg.rules,[]),{full:false,groups:[]});
+ assert.deepEqual(select(['android/tests/check_entry.py'],cfg.rules,['android-config']),{full:false,groups:['android-config']});
+ assert.deepEqual(select(['static/apk-download.js','tests/audio_rc7.test.mjs'],cfg.rules,['apk','audio']),{full:false,groups:['apk','audio']});
+ console.log('PASS entrypoint inventory, routing, mixed dependencies, cumulative scope, manual FULL gate and exact-tree evidence coverage');
 }
 function checkFiles(paths){
  for(const p of paths){if(!fs.existsSync(p)||!fs.statSync(p).isFile())continue;
@@ -125,12 +128,13 @@ function plan(){
    }
   }catch(e){console.warn('No reusable evidence; running planned checks:',e.message)}
  }
- const full=groups.includes('full'),selected=full?[]:groups;
+ const {full,groups:selected}=select(paths,cfg.rules,groups);
+ if(full)why+='; independent FULL evidence required, automatic FULL disabled; diagnostics are not acceptance';
  const tree=git('rev-parse','HEAD^{tree}');
  const receipt={schema:1,repository:repo,runId:Number(process.env.GITHUB_RUN_ID),attempt:Number(process.env.GITHUB_RUN_ATTEMPT),head,tree,base,why,paths,full,groups:selected};
  fs.writeFileSync('ci-plan.json',JSON.stringify(receipt,null,2));
  console.log(JSON.stringify(receipt,null,2));
  fs.appendFileSync(process.env.GITHUB_OUTPUT,'full='+full+'\ngroups='+JSON.stringify(selected)+'\n');
- if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## CI plan\n- Base: '+(base||'unproven')+'\n- Head: '+head+'\n- '+why+'\n- '+(full?'FULL fallback':selected.length?'SMART: '+selected.join(', '):'No game tests selected')+'\n');
+ if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## CI plan\n- Base: '+(base||'unproven')+'\n- Head: '+head+'\n- '+why+'\n- '+(full?'Manual FULL evidence gate (no automatic FULL); diagnostics: '+(selected.join(', ')||'none'):selected.length?'SMART: '+selected.join(', '):'No game tests selected')+'\n');
 }
 selftest();if(process.argv.includes('--plan'))plan();

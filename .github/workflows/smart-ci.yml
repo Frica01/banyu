@@ -40,7 +40,7 @@ jobs:
   smart:
     name: SMART ${{ matrix.group }}
     needs: fast
-    if: ${{ needs.fast.outputs.full == 'false' && needs.fast.outputs.groups != '[]' }}
+    if: ${{ needs.fast.outputs.groups != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -64,6 +64,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-ubuntu24-${{ runner.arch }}-${{ hashFiles('requirements.txt', 'requirements-dev.txt') }}
+      - uses: actions/setup-java@v4
+        if: ${{ matrix.group == 'android-config' }}
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Run selected checks
         env:
           CI_GROUP: ${{ matrix.group }}
@@ -75,7 +80,17 @@ jobs:
           path: screenshots/v64rebirth/
           if-no-files-found: ignore
   full:
-    name: FULL fallback
+    name: FULL evidence required (manual)
     needs: fast
     if: ${{ needs.fast.outputs.full == 'true' }}
-    uses: ./.github/workflows/ci.yml
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact independent FULL or block (never auto-run FULL)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/ci/release-gate.cjs

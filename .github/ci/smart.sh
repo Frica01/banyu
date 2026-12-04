@@ -2,6 +2,9 @@
 set -euo pipefail
 browser_deps(){ python -m pip install -r requirements-dev.txt; python -m playwright install --with-deps chromium; }
 case "${1:-}" in
+  android-config)
+    python android/tests/check_entry.py
+    ;;
   backend)
     python -m pip install -r requirements-dev.txt
     python -m unittest discover -s tests -p 'test_*.py'

@@ -1086,3 +1086,10 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 ## DOMAIN MIGRATION · 域名更正（2026-12-04）
 - 用户明确更正生产入口为 https://www.frica01.cn/banyu/，替代上一独立提交 8b023f9acb5ff8675ddecd3f68c59b6d129b9c0c 中误用的 .com；生产仅允许 www.frica01.cn HTTPS，拒绝 .com、旧域、HTTP 和非授权路径/端口。更新器自动继承新入口；生产禁明文 XML、debug、签名/包名不变。若配置 GAME_ALLOWED_ORIGINS，包含 https://www.frica01.cn。
 - 实际本地 javac 21 编译更正后的 GameEntry，26 项地址/基址正负向断言通过；公网 curl HEAD 失败（DNS 无法解析），TLS/WSS/downloads/真机/完整 Android 编译未验。保持独立分支，不触发远端 CI、不创建 PR、不合并 main、不升级、不正式签名、不自动部署；原正式 FULL 门禁及主线失败记录保留。自身 SHA 待回读。
+
+
+## CI REVOLUTION IV · 智能验收（2026-12-04，独立候选）
+- 实际累计基线 8a357469c6035905568cdc3803aabc3a01d02665 至域名候选 d98f75cb90d758c3a52e9a990dc7319ab4b02cd9：14 路径，仅文档、Android、下载三件套，无 GPU/玩法改动；旧路径及未成功 main 使原分类 FULL。前序 47296526912 a2 failure 保留。
+- 分类与执行分离：原 FULL 风险判定保留，SMART 自动执行独立专项；FULL-required 不自动调用原 FULL，改为短时精确独立 FULL 收据门禁，缺证据明确失败。适用 android-config 仅诊断；新增真实 host 脚本纳入原 FULL Android 步骤，不删除测试/不改 release-gate/签名。
+- 本地实际 Node 22 selection 模块 10 个测试场景（fixture 路由表）；JDK21 --release 17 编译经 Git blob SHA 核验的实际 GameEntry、真实断言/更新基址方法片段和生产/调试 XML，32 项 Java 断言通过。完整仓库 clone 因 DNS 不可用，未运行整个 plan.cjs audit、GitHub Actions、Android SDK/模拟器、独立 FULL 或公网。测试不等于迁移放行；完整远端集成尚待授权并验证。
+- 独立 ci-smart-manual-full，基于 d98f75cb，main 不变，不建 PR、不触发远端 CI、不升级、不正式签名、不部署。新规则必须首次原 FULL 及新增专项验证通过后才启用；不擅自合并。

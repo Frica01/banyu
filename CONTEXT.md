@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-04，DOMAIN MIGRATION · 轻装启航，独立 GitHub 候选 domain-migration-https。Game Dev Studio V4.6；基线 main 673e937c9aa03d4b6d0188f166c765fb6cbba59d，自身提交 SHA 待实际回读。仅轻量专项，未合并、未正式发布。
+> 2026-12-04，CI REVOLUTION IV · 智能验收，独立候选 ci-smart-manual-full，继承域名更正 d98f75cb90d758c3a52e9a990dc7319ab4b02cd9；尚未启用/合并，完整门禁未通过。
 
 ## 0. 快照
 - repo Frica01/banyu；基线 main 673e937c9aa03d4b6d0188f166c765fb6cbba59d / tree 2cc9971ec090dfa6e531d3727d8c7df52b7f1377；main SMART 47296526912 a2 failure（Android WebView 初始化超时），此前 47296374477 cancelled；#43 候选 47284816430 a3 8项成功。保留主线未过门禁，不重跑。用户报告新服务已部署、旧服务及所有存档已删除；生产未实测，unknown。
@@ -7,7 +7,7 @@
 
 ## 1. 产品、授权、版本
 - 温馨、养成、碎片化、同步/异步共同生活，单人或双人都有可玩路径；主线提供方向而非强制。不引入强制签到、连续登录、宠物死亡、衰减、付费抽卡、限时绝版、强制战斗；收藏不额外发经济奖励。Phaser 主线，Three.js 实验非维护目标，原创/授权素材。
-- limited_unfreeze：仅独立分支生产地址、HTTPS 白名单/安全配置、测试断言和文档。旧服务及全部存档已删除（用户报告），不做历史兼容；不推 main、不建 PR、不触发远端 CI、不修改 CI 架构、不升级、不签名、不部署；其他游戏源码冻结。#40/#41 保持暂停。
+- limited_unfreeze：用户授权 CI 精准化候选，仅调整分类/自动调度/轻量入口与文档，不改游戏或 Android 生产代码、不升级、不签名、不部署。此前独立分支无 PR/无远端 CI、main 不变；首次迁移仍须原独立 FULL 实际通过方能启用。#40/#41 暂停。
 - 网页 R15 / bugfix15，Beta 4.7.6 美术系列继承 6.0 Alpha 8 等底层功能，非降级；五分钟游戏昼夜与现实成长分开。资源查询 ui=mobilepolish2，不是版本升级。正式 APK 与网页版本独立。
 - APK applicationId com.frica.banyu.android、versionCode 3、1680143 bytes、SHA256 0b9aec43dc6116ebaad51c0b592086b7c957fa4d8ade4261ed5eb5369b61fa25、公开证书指纹 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23。downloads/BANYU.apk、BANYU-SHA256.txt、android-update.json；签名源 8a357469c6035905568cdc3803aabc3a01d02665，独立 FULL 47276403048 a2 7项成功，签名 47280210677 signed success，归档 6067e2ffe6fed5d09a1b8420f80f2b4c5142585e。用户报告已重新部署、网页下载成功、旧 APP 更新 timeout；实际线上版本/安装包字节及手机网络细节未知，不把归档当上线。
 - v3 已包含全屏修复；旧 v2 须覆盖安装。v3 更新器仍旧 GitHub Raw，main 源码改为游戏服务器 downloads；本独立候选改为新 HTTPS 域名，正式 v3 仍旧入口。未来获授权正式签名后从新网页覆盖安装，开始新环境。
@@ -60,7 +60,7 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - RISK-05 closed：文档迁移 main 8a357469c6035905568cdc3803aabc3a01d02665 / SMART 47275505470 success，后续独立 FULL 47276403048 a2 success。新候选原生改动 SMART FULL fallback a3 success；签名归档不当作新 SHA 的 FULL。
 
 ## 6. 下一步/接力
-独立候选完成轻量检查后停止，不合并、不启动 CI、不签名、不部署。当前主线累计门禁仍未通过，正式 APK 保留精确 SHA 独立 FULL 及原签名/递增版本/真机门禁；下一步须另行授权。更正后的 .cn 公网 curl HEAD 在执行环境 DNS 解析失败，未验证线上 TLS/WSS/下载。新域新身份从零开始，无旧存档迁移。
+CI IV 候选未合并、未启用；保持独立冻结，用户另行授权首次迁移独立 FULL。自动 SMART 设计为 FAST + 已独立专项；若累计范围 FULL-required，仅短时精确 FULL 收据检查（缺证据失败）与适用 android-config 诊断，不自动启动重型测试。历史 Android 失败保留；正式签名仍精确独立 FULL，不修改版本、不部署。公网 TLS/WSS/下载尚未实测。
 
 ## 7. 历史索引
 原 DEVELOPMENT.md 固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a 全文保留：
@@ -75,3 +75,5 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - HIST-09 APK V3 / APK HOTFIX · 一键更新：DEVELOPMENT 最新章节；FB-05 实机报告已阻止更新 timeout，网页成功，源码已定位两条源不同，手机网络细节未确认，候选修复已验收合并，公网/实体机待正式 v4。
 
 - HIST-10：用户更正 .cn 替代 .com；见 DEVELOPMENT「DOMAIN MIGRATION · 域名更正」。独立候选 26 项 Java 地址断言通过，公网/完整 Android 未验，不执行远端 CI。
+
+- HIST-11：CI IV 自动调度/手动 FULL 门禁候选；见 DEVELOPMENT 最新章节、docs/CI-REVOLUTION-III.md 附录。未完成迁移验收，不视为 main 已启用。
