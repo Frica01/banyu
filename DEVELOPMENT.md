@@ -1037,3 +1037,10 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 用户明确要求参考 ROAD FURY XI 固定 HTTP 网页壳，不要求 HTTPS，不输入服务器地址。生产固定 http://www.xueshanshenjiu.com/banyu/；仅该域允许明文，导航仅允许游戏入口，同域标准 HTTPS 升级可用，证书拒绝/无 JS 权限桥/签名更新源不变。启动、重试均自动连接，移除设置与旧地址读取，保留横屏沉浸、返回、WebSocket、存档及包名。HTTP 非加密，旧 HTTPS WebView 身份不同源；不迁移或删除服务器数据。
 - debug 仅用独立模拟器 /banyu/ HTTP 入口，真实 FastAPI 根资源和 WS 保留；新增固定 URL、拒绝恶意主机/端口/路径、旧配置忽略、自动启动无输入断言，原横屏/登录/连接/返回/替换安装门禁保留。上一轮 APK 子路径 CI 47184282959 成功。当前环境公网 DNS 无法解析生产域名，用户已确认网页 APK 下载成功，但不等同新 APK 公网启动验收。
 - 原生外壳变化按既有 FULL 门禁验收，不修改游戏运行时、数据、网页版本或现有正式三件套。候选通过后合并 main，再获取精确 main 独立 FULL 证据，原 Frica 签名 versionCode 2 发布三件套；不得用 debug 包代替正式包，不自动部署。尚未完成构建/模拟器/签名/真机，不报告通过。
+
+
+## ANDROID PRECISE CI · 精准验收（2026-12-04，候选）
+- 用户明确批准调整独立 Android 外壳分类及正式 APK 门禁；本轮优先解决简单外壳变更的过度全量验收，暂停 PR #40 RELEASE RELAY I 实验（其 Mobile 超时仍留原记录，不合并、不取消或覆盖失败）。已核实前序 main 47249760001 attempt 2 全部通过。
+- 新 policy.androidShellPaths 精确白名单：MainActivity、GameEntry、main/debug 网络安全 XML、AndroidShellTest、prefix_app fixture。此类变更运行 FAST + Android Shell Gate（真实原生模拟器、HTTP/WS、覆盖安装与 APK 下载 Docker/browser），不用额外 GPU/Visual/Journey/Audio/Balance；与其他已分类路径取并集，Android 已含 APK 时去重；未知、核心、Gradle/manifest/更新器/CI/正式三件套等不进入白名单，保守 FULL。原七个 FULL jobs、累计 diff 和正式网页/生产 release-gate 不变；新独立 gate 与 FULL 的原生和 APK job 文本必须一致，分类与证据自测覆盖混合及缺失作业。
+- APK 正式签名仍必须用户授权、精确 main SHA、原 Frica 密钥/证书/包名/递增版本/校验及原三件套归档检查。单一现有手动签名 workflow 先读独立 FULL CI（固定 ID 437829964、main workflow_dispatch、全部原七项实际成功，SMART/旧错树/缺证据不算），核实基线为当前祖先并核查累计 diff，仅白名单/纯 Markdown 或同 SHA 可进入 Android+APK 独立专项；任何非外壳差异须先对目标进行独立 FULL。首次本 CI 迁移本身仍需原 FULL 审查与一次独立 FULL 基线；后续纯外壳无需重复全量。签名工作流先真实跑两个专项（debug 候选版本与请求 version_code 一致），通过才进入原签名 job 并再次核对 main。调度接口缺失不通过 Issue 旁路、不降低门禁、不自动触发签名。
+- 本轮只改工程/文档，无游戏或 Android 运行时源码改动，无正式 APK 重打、游戏版本升级、生产部署或仓库权限修改。通用已安装 V4.2 本体不改；上述为用户明确批准的项目专用 APK 门禁，网页正式 FULL 保持原规。PR 尚待首次 FULL 与真实新专项验收。

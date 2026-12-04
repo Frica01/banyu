@@ -11,6 +11,12 @@
   ],
   "rules": [
     [
+      "^(?:android/app/src/main/java/com/frica/banyu/MainActivity\\.java|android/app/src/main/java/com/frica/banyu/GameEntry\\.java|android/app/src/main/res/xml/network_security_config\\.xml|android/app/src/debug/res/xml/network_security_config\\.xml|android/app/src/androidTest/java/com/frica/banyu/AndroidShellTest\\.java|android/tests/prefix_app\\.py)$",
+      [
+        "android"
+      ]
+    ],
+    [
       "^tests/audio_rc7\\.test\\.mjs$",
       [
         "audio"
@@ -270,6 +276,42 @@
       [
         "full"
       ]
+    ],
+    [
+      "android/app/src/main/java/com/frica/banyu/MainActivity.java",
+      [
+        "android"
+      ]
+    ],
+    [
+      "android/app/src/main/java/com/frica/banyu/GameEntry.java",
+      [
+        "android"
+      ]
+    ],
+    [
+      "android/app/src/main/res/xml/network_security_config.xml",
+      [
+        "android"
+      ]
+    ],
+    [
+      "android/app/src/debug/res/xml/network_security_config.xml",
+      [
+        "android"
+      ]
+    ],
+    [
+      "android/app/src/androidTest/java/com/frica/banyu/AndroidShellTest.java",
+      [
+        "android"
+      ]
+    ],
+    [
+      "android/tests/prefix_app.py",
+      [
+        "android"
+      ]
     ]
   ],
   "groups": [
@@ -281,7 +323,8 @@
     "immersive",
     "docker",
     "apk",
-    "audio"
+    "audio",
+    "android"
   ],
   "entrypoints": {
     "backend": [
@@ -339,6 +382,18 @@
     ],
     "audio": [
       "tests/audio_rc7.test.mjs"
+    ],
+    "android": [
+      "android/tests/emulator.sh",
+      "tests/apk_download_live.py"
     ]
-  }
+  },
+  "androidShellPaths": [
+    "android/app/src/main/java/com/frica/banyu/MainActivity.java",
+    "android/app/src/main/java/com/frica/banyu/GameEntry.java",
+    "android/app/src/main/res/xml/network_security_config.xml",
+    "android/app/src/debug/res/xml/network_security_config.xml",
+    "android/app/src/androidTest/java/com/frica/banyu/AndroidShellTest.java",
+    "android/tests/prefix_app.py"
+  ]
 }

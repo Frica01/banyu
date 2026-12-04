@@ -7,6 +7,7 @@ function classify(paths,rules){
   if(!matches.length)return ["full"];
   for(const [,groups] of matches)for(const g of groups)out.add(g);
  }
+ if(out.has("android"))out.delete("apk"); // Android includes the actual APK download job.
  return out.has("full")?["full"]:[...out].sort();
 }
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
@@ -19,7 +20,7 @@ function reusable(jobs,groups){
  const ok=n=>jobs.some(j=>j.name===n&&j.status==='completed'&&j.conclusion==='success');
  if(!ok('FAST CI')||jobs.some(j=>j.status!=='completed'||!['success','skipped'].includes(j.conclusion)))return false;
  const full=cfg.fullJobs.every(n=>ok('FULL fallback / '+n));
- return full||(!groups.includes('full')&&groups.length>0&&groups.every(g=>ok('SMART '+g)));
+ return full||(!groups.includes('full')&&groups.length>0&&groups.every(g=>g==='android'?(ok('SMART android / android')&&ok('SMART android / apk')):ok('SMART '+g)));
 }
 // The Actions API head_sha may be the PR source rather than the checked-out merge tree.
 function receiptMatches(receipt,run,tree,repo,groups){
@@ -43,6 +44,15 @@ function auditEntrypoints(){
  const script=fs.readFileSync('.github/ci/smart.sh','utf8'),full=fs.readFileSync('.github/workflows/ci.yml','utf8');
  assert.deepEqual(Object.keys(cfg.entrypoints).sort(),[...cfg.groups].sort());
  for(const group of cfg.groups){
+  if(group==='android'){
+   const scoped=fs.readFileSync('.github/workflows/android-shell.yml','utf8');
+   const nativeAndApk=full.slice(full.indexOf('\n  android:\n'));
+   assert(scoped.endsWith(nativeAndApk),'Scoped Android and FULL native/APK jobs must remain identical');
+   assert(scoped.includes('bash android/tests/emulator.sh')&&scoped.includes('bash .github/ci/smart.sh apk'));
+   assert.deepEqual(cfg.androidShellPaths.map(p=>classify([p],cfg.rules)),cfg.androidShellPaths.map(()=>['android']));
+   for(const p of cfg.entrypoints.android)assert(fs.existsSync(p),'missing native gate entrypoint '+p);
+   continue;
+  }
   const part=script.split('  '+group+')\n')[1]?.split('\n    ;;')[0];
   assert(part,'missing SMART case '+group);
   for(const path of cfg.entrypoints[group]){
@@ -87,6 +97,13 @@ function selftest(){
  assert.deepEqual(classify(['tests/player_live_r15.py','tests/mobile_live_r08.py'],cfg.rules),['journey','mobile','visual']);
  assert.deepEqual(classify(['Dockerfile','tests/test_deploy_rc9.py'],cfg.rules),['apk','docker']);
  assert(!reusable([ok('FAST CI'),ok('SMART apk'),{...ok('SMART audio'),conclusion:'cancelled'}],['apk','audio']));
+ assert.deepEqual(classify([cfg.androidShellPaths[0],'static/apk-download.js'],cfg.rules),['android']);
+ assert.deepEqual(classify([cfg.androidShellPaths[0],'main.py'],cfg.rules),['full']);
+ assert.deepEqual(classify([cfg.androidShellPaths[0],'android/app/build.gradle'],cfg.rules),['full']);
+ assert(reusable([ok('FAST CI'),ok('SMART android / android'),ok('SMART android / apk')],['android']));
+ assert(!reusable([ok('FAST CI'),ok('SMART android / android')],['android']));
+ assert(!reusable([ok('FAST CI'),ok('SMART android / apk')],['android']));
+ cp.execFileSync('node',['.github/ci/android-release-scope.cjs','--self-test'],{stdio:'inherit'});
  console.log('PASS entrypoint inventory, routing, mixed dependencies, cumulative scope, unknown fallback and exact-tree evidence coverage');
 }
 function checkFiles(paths){
@@ -130,7 +147,7 @@ function plan(){
  const receipt={schema:1,repository:repo,runId:Number(process.env.GITHUB_RUN_ID),attempt:Number(process.env.GITHUB_RUN_ATTEMPT),head,tree,base,why,paths,full,groups:selected};
  fs.writeFileSync('ci-plan.json',JSON.stringify(receipt,null,2));
  console.log(JSON.stringify(receipt,null,2));
- fs.appendFileSync(process.env.GITHUB_OUTPUT,'full='+full+'\ngroups='+JSON.stringify(selected)+'\n');
+ fs.appendFileSync(process.env.GITHUB_OUTPUT,'full='+full+'\ngroups='+JSON.stringify(selected.filter(g=>g!=='android'))+'\nandroid='+selected.includes('android')+'\n');
  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## CI plan\n- Base: '+(base||'unproven')+'\n- Head: '+head+'\n- '+why+'\n- '+(full?'FULL fallback':selected.length?'SMART: '+selected.join(', '):'No game tests selected')+'\n');
 }
 selftest();if(process.argv.includes('--plan'))plan();
