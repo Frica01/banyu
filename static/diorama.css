@@ -1304,3 +1304,6 @@ html[data-banyu-edge] body.hybrid-layout .topbar{left:max(8px,var(--mp-safe-left
 html[data-banyu-edge] body.hybrid-layout.view476 .topbar{left:max(8px,var(--mp-safe-left));right:max(8px,var(--mp-safe-right))}
 
 body.hybrid-layout.battle-mobile:not(.battle-finished) #towerActions button small{font-size:10px;line-height:1.1}
+
+/* LIVING WORLD III: keep optional controls in the existing scrollable horizontal dialogs. */
+#storyQuiet,#npcStoryRecord{min-height:40px;white-space:normal;overflow-wrap:anywhere}#storyQuiet{margin:0 5px 7px 0;background:#324c41;color:#e8dec2;border-color:#a8ba9877}#storyQuiet[aria-pressed=true]{border-color:#e2c58b}#npcStoryRecord:not([hidden]){display:block;width:100%;margin:6px 0;background:#d8bf89;color:#263b32;border-color:#f0e2ba}#npcStoryRecord[hidden]{display:none!important}

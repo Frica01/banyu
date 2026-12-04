@@ -415,6 +415,13 @@ def run(browser,label,w,h,touch):
         original=page.evaluate("banyuDiagnostics().cameraZoom")
         assert page.locator('#storyOpen').is_visible() and page.locator('#storyTracker').is_visible()
         assert page.locator('#storyTrackHint').is_visible() and page.locator('#storyTrackHint').inner_text()
+        page.locator('#storyOpen').click();page.locator('#storyQuiet').click()
+        assert page.locator('#storyTracker').is_hidden() and page.locator('#storyQuiet').get_attribute('aria-pressed')=='true'
+        page.locator('#storyDialog .dialog-close-r10 button').click()
+        page.locator('#storyOpen').click();page.locator('#storyQuiet').click()
+        assert page.locator('#storyTracker').is_visible()
+        page.screenshot(path=str(OUT/f'living-world-iii-task-{label}.png'))
+        page.locator('#storyDialog .dialog-close-r10 button').click()
         page.screenshot(path=str(OUT/f'rebirth-final-first-minute-{label}.png'))
         page.locator('#storyOpen').click();assert page.locator('#storyDialog').is_visible()
         assert page.locator('#storySteps .story-step').count()==6

@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-04，LIVING WORLD II · 人间烟火，独立 PR #44 / living-world/01-miniature；I 美术样板保留，五居民日程候选。正式 main 和 V4 APK 不变。
+> 2026-12-04，LIVING WORLD III · 山海有信，独立 PR #44；保留 I 美术、II NPC 候选，III 任务节奏。main 和 APK V4 不变。
 
 ## 0. 快照
 - repo Frica01/banyu；本阶段实际 main 2e138d23c40d9d1689002351c704db416f307f60 / tree c6561dc56f1e4fe5bda50696448854b0332ffe86；APK V4 专项 47319366253 三项 success，正式签名 47330051255 success，归档 main 2e138d23c40d9d1689002351c704db416f307f60。旧整游戏 SMART 47319366322 failure（独立 FULL 收据缺失），本次单次 V4 例外已结束，不用于新玩法/整游戏发布。公网/实体机未独立验收。
@@ -7,7 +7,7 @@
 
 ## 1. 产品、授权、版本
 - 温馨、养成、碎片化、同步/异步共同生活，单人或双人都有可玩路径；主线提供方向而非强制。不引入强制签到、连续登录、宠物死亡、衰减、付费抽卡、限时绝版、强制战斗；收藏不额外发经济奖励。Phaser 主线，Three.js 实验非维护目标，原创/授权素材。
-- limited_unfreeze：LIVING WORLD 四方向；I 两图样板，II 五居民日程、工作提示、天气和对话；保留原游戏/存档/双人、Phaser、APK/版本和发布门禁；不合并、不部署，#40/#41 暂停。
+- limited_unfreeze：LIVING WORLD I/II/III 四方向渐进候选；III 仅任务呈现/交互，无服务端进度/奖励改动。不合并、不部署，#40/#41 暂停。
 - 网页 R15 / bugfix15，Beta 4.7.6 美术系列继承 6.0 Alpha 8 等底层功能，非降级；五分钟游戏昼夜与现实成长分开。资源查询 ui=mobilepolish2，不是版本升级。正式 APK 与网页版本独立。
 - 正式 APK applicationId com.frica.banyu.android、versionCode 4、1680143 bytes、SHA256 178c3747b5b2a7a028ea52949559ed34b2626ef027b026f846cdff91f8febdc8、证书 83621d808df986c94d846dd80dc14ffd47d8defdfd04bccf30e54b72cfeaba23，三件套 downloads/；签名 47330051255 success，源 2990b4a965a7fd81f1033787e3bfd9de4f436d32，归档 2e138d23c40d9d1689002351c704db416f307f60。
 - 正式 V4 使用新 HTTPS 域名与同源更新器。普通网页美术/玩法不需要重打 APK；未独立验证公网/实体机。
@@ -60,7 +60,7 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - RISK-05 closed：文档迁移 main 8a357469c6035905568cdc3803aabc3a01d02665 / SMART 47275505470 success，后续独立 FULL 47276403048 a2 success。新候选原生改动 SMART FULL fallback a3 success；签名归档不当作新 SHA 的 FULL。
 
 ## 6. 下一步/接力
-LIVING WORLD II：恢复 docs/LIVING-WORLD.md。I 的 47356824707 FAST/android-config 通过、FULL 收据缺失，真实样板截图待验；II 新日程局部 Python 夹具通过，完整项目回归/Phaser/双人实图仍待验。复查 PR #44 当前 HEAD 与实际证据，仅修确认失败，滚动推进 III 山海有信（主线短目标、居民故事、探索线索），不扩大 I 美术，保留现有任务/奖励、存档、双人、完整累计发布门禁。不合并 main、不升级、不打包、不部署。
+LIVING WORLD III：复查 PR44 最新 HEAD 及 CI，I/II 实际截图/双人证据仍缺失，47358593608 FAST/android-config 通过、FULL 收据缺失。III 两卷一体引导、灯塔直接调查、居民内显式记录、会话内隐藏引导已实现，隔离断言通过，完整 Journey/Mobile 待实际验收。进入 IV 野有生趣：基于权威生态条件与地标提供自然线索，不更改旧发现/事件/奖励/双人宝匣，不扩散未验收美术。保留累计发布门禁，不合并、不升级、不打包、不部署。
 
 ## 7. 历史索引
 原 DEVELOPMENT.md 固定 commit 85ac72af087ad25f17e912b249e17a6c96dff16a 全文保留：
@@ -85,3 +85,5 @@ LIVING WORLD II：恢复 docs/LIVING-WORLD.md。I 的 47356824707 FAST/android-c
 - HIST-14：APK V4 正式签名归档已完成，见 DEVELOPMENT 最新章节；LIVING WORLD 计划及 I 实际变更见 [docs/LIVING-WORLD.md](docs/LIVING-WORLD.md)。
 
 - HIST-15：LIVING WORLD II，详 DEVELOPMENT 最新章节及 docs/LIVING-WORLD.md。
+
+- HIST-16：LIVING WORLD III，详 DEVELOPMENT 最新章节及 docs/LIVING-WORLD.md。
