@@ -1,0 +1,33 @@
+name: Soul I Resident Encounter
+on:
+  push:
+    branches: ['soul-revolution/diagnostic-01']
+    paths: ['.github/workflows/soul-i-diagnostic.yml','atmosphere.py','static/**','tests/**']
+permissions:
+  contents: read
+jobs:
+  resident:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Actual existing and new resident regressions
+        run: |
+          python -m py_compile atmosphere.py tests/soul_resident_live.py tests/test_living52.py
+          python -m unittest discover -s tests -p test_living52.py
+          node --check static/engine.js && node --check static/diorama.js
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/soul_resident_live.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soul-i-resident-evidence
+          path: screenshots/v64rebirth/soul-i-*
+          if-no-files-found: warn
