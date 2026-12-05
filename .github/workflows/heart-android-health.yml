@@ -88,8 +88,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m playwright install --with-deps chromium
-      - name: Three real isolated sessions with original combat assertions and same-tick evidence
-        run: PYTHONPATH=tests python "$RUNNER_TEMP/heart_mobile_hit_diagnostic.py"
+      - name: Three real isolated sessions, lifecycle and unchanged hit predicates
+        run: |
+          python -m py_compile "$RUNNER_TEMP/heart_mobile_hit_diagnostic.py"
+          PYTHONPATH=tests python "$RUNNER_TEMP/heart_mobile_hit_diagnostic.py"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
