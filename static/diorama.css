@@ -1307,3 +1307,13 @@ body.hybrid-layout.battle-mobile:not(.battle-finished) #towerActions button smal
 
 /* LIVING WORLD III: keep optional controls in the existing scrollable horizontal dialogs. */
 #storyQuiet,#npcStoryRecord{min-height:40px;white-space:normal;overflow-wrap:anywhere}#storyQuiet{margin:0 5px 7px 0;background:#324c41;color:#e8dec2;border-color:#a8ba9877}#storyQuiet[aria-pressed=true]{border-color:#e2c58b}#npcStoryRecord:not([hidden]){display:block;width:100%;margin:6px 0;background:#d8bf89;color:#263b32;border-color:#f0e2ba}#npcStoryRecord[hidden]{display:none!important}
+
+/* SOUL III: season is archival context, not a reward or deadline. */
+.memory60-card[data-island-season=spring]{border-left-color:#b36c83}
+.memory60-card[data-island-season=summer]{border-left-color:#5c875e}
+.memory60-card[data-island-season=autumn]{border-left-color:#b4793c}
+.memory60-card[data-island-season=winter]{border-left-color:#738da5}
+.memory60-card .memory60-season{color:#675d50;font-weight:600}
+.memory60-season-review{font-size:12px;line-height:1.6;color:#675d50}
+.memory60-filter #memory60Season{min-width:92px}
+@media(max-height:520px) and (orientation:landscape){.memory60-filter #memory60Season{flex:1 0 100%;min-height:36px}}

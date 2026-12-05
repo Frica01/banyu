@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-05，SOUL REVOLUTION I · 烟火人间，独立样板，基线 main 5b8e738；原 LIVING WORLD 已合并，同树 FULL 通过；本阶段尚待实际累计验收。
+> 2026-12-05，SOUL REVOLUTION III · 岁月留痕，独立累计候选；main 5b8e738，尚待验收。
 
 ## 0. 快照
 - repo Frica01/banyu；本阶段实际 main 2e138d23c40d9d1689002351c704db416f307f60 / tree c6561dc56f1e4fe5bda50696448854b0332ffe86；APK V4 专项 47319366253 三项 success，正式签名 47330051255 success，归档 main 2e138d23c40d9d1689002351c704db416f307f60。旧整游戏 SMART 47319366322 failure（独立 FULL 收据缺失），本次单次 V4 例外已结束，不用于新玩法/整游戏发布。公网/实体机未独立验收。
@@ -93,10 +93,9 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 
 ## SOUL REVOLUTION · 当前候选
 
-## SOUL REVOLUTION II · 四季有约（2026-12-05）
-- 独立累计候选 soul-revolution/02-seasons，父 d1774782adc83f0c2d4bb603ba0b1cbcf5910ec6，main 5b8e738abf2dba3475ef85a018343d556024b6b9 不动。I SMART 47490490990 FAST/Android Config success、精确 FULL 缺失 failure；诊断 47490503635 实际8项居民测试通过，真实浏览器最后错误检查 npcTitle（职业/日程而非姓名），改测试等待真实响应并核验 npcName，不改交互生产逻辑，重验待执行；旧失败不注销。
-- 使用既有服务器日历，每6个游戏日（30分钟）轮转一季，2小时一完整循环，所有玩家同时间一致；四季仅为表现，家园/小镇/森林/山脉各自最多8处固定地面点缀、轻色调，低动态/经济档保留静态，独立庭院自选景观不覆盖，战斗/其他场景清除。原昼夜、天气、NPC坐标、线索、存档、经济和任务完全保留；五位居民原自然话题追加四季共20句，原提示仍在。HUD显示季节简称，不设倒计时、奖励或季节独占。
-- 新增季节边界/重复、居民同季语境、位置及只读不变量测试；候选实际全仓及浏览器、四季截图、手机HUD/Canvas/WebGL待验。当前本地不能直连 GitHub，无完整 checkout；不能宣称已跑新增测试。共享 engine/diorama 和后端影响闭包维持原 FULL，缺精确凭证仍阻塞合并；诊断不代替 FULL。
-- 下一 III 岁月留痕：复用已有共同回忆入口，查看实际存档与隐私合同，设计可回顾的季节语境（不得补写虚假历史），不新增限时或重复奖励；先复查 II 及 I 触摸诊断，依赖未验不合并；独立滚动、不升级、不重打APK、不部署。
+## SOUL REVOLUTION III · 岁月留痕（2026-12-05）
+- 累计候选 soul-revolution/03-memories，父 PR46 17f41d5ccc740df1f729cbad97f188a460c390fd；main 5b8e738abf2dba3475ef85a018343d556024b6b9 不变。II SMART 47493028139 FAST/Android Config 成功、FULL receipt 缺失；诊断 47493125705 回归10+8项通过，居民自然时钟双浏览器14个共同样本/真实触摸成功，artifact 15920678887 三图已下载目视，气泡可读、交谈弹窗正确；四季专项因未打开画质设置读取占位文字失败，未取得四季图，仅在诊断候选修正测试，不改渲染。保留全部旧失败及精确 FULL 门禁。
+- 现有 memories60 写入时记录服务器 islandSeason（新自动经历、手写日常、新约会卡），不是当前客户端季节；首次归档只复制约会卡明确已记录的季节，旧历史不补写、不改 ID/原时间/作者/参与者。原时间轴、珍藏、年份、分类、导出、信件权限、容量和幂等不变。四季及未记录季节筛选，卡片色签、年度真实季节计数；庭院季节与岛屿季节分离，不设限时、奖励、签到或假共同经历。新增三项存档/过滤/隐私回归及原约会断言，完整测试和实际浏览器待执行；共享 diorama/后端存档累计 FULL 不降。
+- IV 不期而遇：仅在真实现有居民/自然观察系统上开发可选、可重复、无奖励的小故事，复查 III 及 II 诊断，只修确认失败，保留隐私与无强制节奏；不合并、不升级、不重打APK、不部署。未开发 IV。
 
-前一阶段完整记录见 [docs/SOUL-REVOLUTION.md](docs/SOUL-REVOLUTION.md) 与固定父提交 d1774782adc83f0c2d4bb603ba0b1cbcf5910ec6 的 CONTEXT.md，开放风险及原门禁仍有效。
+I/II 完整记录见 [docs/SOUL-REVOLUTION.md](docs/SOUL-REVOLUTION.md) 与固定父提交 17f41d5ccc740df1f729cbad97f188a460c390fd 的 CONTEXT.md。原历史、开放风险与发布门禁保留。
