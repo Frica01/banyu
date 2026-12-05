@@ -1329,3 +1329,7 @@ body.hybrid-layout #memory60Dialog .dialog-header-r11 .dialog-title-r11{color:#4
 /* HEART II: read-only companionship context, no new HUD overlay. */
 .hearth60-presence{border:1px solid #c1d7be60;border-radius:8px;background:#bad5b912;color:#f4e0b3;padding:7px 9px;line-height:1.5;overflow-wrap:anywhere}.hearth60-peer{color:#d8e5c9;line-height:1.45;overflow-wrap:anywhere}
 @media(orientation:landscape) and (max-height:540px){.hearth60-presence{padding:5px 7px}}
+
+/* HEART III: contextual recommendation, all nine original cards remain accessible. */
+.date57-suggestion{padding:8px 10px;margin:6px 0;border:1px solid #c1d7be60;border-radius:9px;background:#bad5b912;color:#f4e0b3}.date57-suggestion p{margin:3px 0;color:var(--muted);font-size:12px;line-height:1.45}.date57-pick{color:#f4e0b3!important;font-weight:600}.date57-card:has(.date57-pick){border-color:#d7b88e99}
+@media(orientation:landscape) and (max-height:540px){.date57-suggestion{padding:5px 7px}.date57-suggestion p{font-size:11px}.date57-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.date57-grid .date57-actions button{min-height:36px;font-size:11px}}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {todayIdeasR02,indoorFrameR02,homecomingGreetingR02,hearthPresenceR02,hearthSeatR02,hearthPortionR02} from '../static/world25.js';
+import {todayIdeasR02,indoorFrameR02,homecomingGreetingR02,hearthPresenceR02,hearthSeatR02,hearthPortionR02,dateSuggestionR02} from '../static/world25.js';
 const fixture=(mode='duo',partner=true)=>({world:{mode},players:[{id:0,scene:'home'},...(partner?[{id:1,scene:'home'}]:[])],dates57:{active:null},atmosphere:{weather:'clear'}});
 test('recommendations use actual mode and partner availability without forcing tasks',()=>{
  const solo=todayIdeasR02(fixture('solo',false),0);
@@ -53,4 +53,15 @@ test('meal portions and quiet suggestions use actual peer activity; active date 
  const s=fixture();s.now=100;s.players.forEach(p=>p.scene='interior');s.players[1].lifePose={kind:'eat',scene:'interior',slot:0,item:'table',until:106};
  assert.equal(hearthPresenceR02(s,0).tab,'table');assert.match(hearthPortionR02(s,0,{eaten:[1]}),/已经享用/);assert.match(hearthPortionR02(s,0,{eaten:[0]}),/仍在餐桌/);
  s.homecoming={gift:{id:'sealed'}};assert.equal(todayIdeasR02(s,0)[0].key,'welcome');s.dates57.active={id:'date'};assert.equal(todayIdeasR02(s,0)[0].key,'date');
+});
+
+test('date suggestions respect real proximity, nine spots, unlocks and weather without modifying state',()=>{
+ const s=fixture();s.players.forEach(p=>Object.assign(p,{scene:'home',x:330,y:310}));s.dates57.spots=[['sunset','town'],['garden','home'],['stars','mountain'],['picnic','forest'],['fireworks','town'],['kite','home'],['cinema','interior'],['dinner','interior'],['fishing','home']].map(([id,scene])=>({id,scene,point:[800,450],name:id,unlocked:id!=='stars'}));
+ const original=JSON.stringify(s);assert.equal(dateSuggestionR02(s,0).id,'garden');assert.equal(JSON.stringify(s),original);
+ s.atmosphere.weather='rain';assert.equal(dateSuggestionR02(s,0).id,'cinema');assert.match(todayIdeasR02(s,0).find(q=>q.key==='date').desc,/下雨/);
+ s.atmosphere.weather='mist';assert.equal(dateSuggestionR02(s,0).id,'cinema');
+ s.atmosphere={phase:'night',weather:'clear'};assert.equal(dateSuggestionR02(s,0).id,'fireworks');s.dates57.spots.find(q=>q.id==='stars').unlocked=true;assert.equal(dateSuggestionR02(s,0).id,'stars');
+ s.atmosphere.phase='dusk';assert.equal(dateSuggestionR02(s,0).id,'sunset');s.players.forEach(p=>Object.assign(p,{x:800,y:450}));assert.match(dateSuggestionR02(s,0).reason,/两人已经抵达/);
+ assert.equal(s.dates57.spots.length,9);for(const k of ['combat','party','activity','race','invite','bond'])assert.equal(dateSuggestionR02({...s,[k]:{}},0),null);
+ s.players.pop();assert.equal(dateSuggestionR02(s,0),null);s.world.mode='solo';assert.match(dateSuggestionR02(s,0).reason,/你已在附近/);s.dates57.spots.forEach(q=>q.unlocked=false);assert.equal(dateSuggestionR02(s,0),null);
 });

@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-05，HEART REVOLUTION II · 心有灵犀，独立累计候选；main 5b8e738 不变。
+> 2026-12-05，HEART REVOLUTION III · 平凡浪漫，独立累计候选；main 5b8e738 不变。
 
 ## 0. 快照
 - repo Frica01/banyu；本阶段实际 main 2e138d23c40d9d1689002351c704db416f307f60 / tree c6561dc56f1e4fe5bda50696448854b0332ffe86；APK V4 专项 47319366253 三项 success，正式签名 47330051255 success，归档 main 2e138d23c40d9d1689002351c704db416f307f60。旧整游戏 SMART 47319366322 failure（独立 FULL 收据缺失），本次单次 V4 例外已结束，不用于新玩法/整游戏发布。公网/实体机未独立验收。
@@ -93,9 +93,9 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 
 ## HEART REVOLUTION · 当前候选
 
-## HEART REVOLUTION II · 心有灵犀（2026-12-05）
-- 独立累计候选 heart-revolution/02-together，父 PR49 c7db95ee72a1b175a5c2a35e8214998036b10ab8；HEART I 47500914765 regression 8 Python+4 Node 成功，homecoming-network 真实七项 PASS（含重启、密封、确认与分别领取），browser 首次回查仍运行中；SOUL FULL 47499827566 六项成功、mobile 运行中，精确 PR48 保留，不等待、不重跑。main 5b8e738abf2dba3475ef85a018343d556024b6b9 不动。
-- II 纯客户端复用真实公开 lifePose/scene/slot/item/until 及 supper60.eaten。小屋日常增加单人、离线、不同房间、同房及真实动作语境；同家具两人实际就座才展示共同片刻，餐桌独立份额据真实数据呈现；今天在无进行中约会、真实同室活动时推荐相伴日常，直接对应做饭/餐桌/休息页，原密封心意及活动优先保留。无强制邀请、自动移动/动作、奖励、新历史/字段或后端变更；原双方同意、位置校验、旧食材和错峰份额不改；共同小约定消息补齐图标。新增两项 Node 语义回归，真实 WS 及浏览器专项待验。world25/diorama 共享核心累计 FULL 门禁不降级。
-- III 平凡浪漫：核查 dates57 现有九处约会、纪念卡与 homecoming/together59，优先改良真实日常约会选择、自然小惊喜，不新建任务/限时奖励、不自动伪造参与者；复查 II 与前序未闭合证据，仅修确认失败，不合并、不升级、不重打APK、不部署。
+## HEART REVOLUTION III · 平凡浪漫（2026-12-05）
+- 独立累计候选 heart-revolution/03-romance，父 PR50 ce9714cae9bc7b590802921a5ff2bd578a3bf1d1；SOUL 精确 FULL47499827566 七项成功（PR50账本）；II 47501466428 3/4 成功，24 Python+6 Node、真实做饭/座位/重启份额及同意/取消/回忆四项 PASS；I browser recheck 实际 PASS，artifact15925001985；II 离线拼接浏览器脚本在 $ 未定义时失败，尚未进入产品断言，不降门禁、不改候选来迎合夹具，改用实际 HTTP/模块浏览器复验。main 5b8e738abf2dba3475ef85a018343d556024b6b9 不动。
+- III 复用 dates57 九地点、解锁/实时位置/昼夜天气；已到达的地点优先，其次雨雾室内、晴夜观星/烟花、黄昏码头、日间花园等。仅建议，不自动导航/邀请/开始/写回忆，不限时，九地点原序保留，锁定地点导航禁用；双人错峰从约会页面直达原回家看看。窄横屏地点改三列、36px 按钮；原纪念卡仅展示已保存的真实季节（旧未知不推算）。保持原双方同意、活动、存档、奖励和协议；Node 新增语义断言，实际浏览器/WS 专项待验，累计 FULL 保留。
+- IV 岁岁相伴：核查原 memories60、纪念卡、时光信箱、季节和共同回顾，优先真实生活回顾、可自愿回看已有记录，不建登录计数/感情评分/虚假回忆/强制任务；复查本轮专项和 II 剩余浏览器，不合并、不升级、不重打APK、不部署。
 
-I 详情见固定父提交 c7db95ee72a1b175a5c2a35e8214998036b10ab8 的 CONTEXT.md；SOUL 历史见 3fd69bf4418f52d4de91fc83aee57b9db0f2c260 CONTEXT.md、docs/SOUL-REVOLUTION.md、PR48 验收账本。原开放风险与发布门禁保留。
+II 详情见固定父提交 ce9714cae9bc7b590802921a5ff2bd578a3bf1d1 的 CONTEXT.md 及 PR50 账本；SOUL 历史见固定 3fd69bf4418f52d4de91fc83aee57b9db0f2c260 CONTEXT.md、docs/SOUL-REVOLUTION.md、PR48 验收账本。原开放风险与发布门禁保留。

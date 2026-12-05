@@ -111,6 +111,22 @@ export function hearthPortionR02(state,id,meal){
   if(state?.world?.mode==='solo'||!Array.isArray(meal?.eaten))return '';
   return meal.eaten.includes(1-id)?'伙伴已经享用了自己的那份。':'伙伴的那份仍在餐桌上，不必同时用餐。';
 }
+// HEART III: suggestions only, derived from live unlocks, weather and actual positions.
+export function dateSuggestionR02(state,id){
+  const own=state?.players?.find(p=>p.id===id),d=state?.dates57;
+  if(!own||!d||d.active||state.combat||state.party||state.activity||state.race||state.invite||state.bond)return null;
+  const solo=state.world?.mode==='solo',peer=state.players.find(p=>p.id!==id);
+  if(!solo&&!peer)return null;
+  const weather=state.atmosphere?.weather,phase=state.atmosphere?.phase;
+  const near=(p,s)=>!!p&&p.scene===s.scene&&Array.isArray(s.point)&&Math.hypot(p.x-s.point[0],p.y-s.point[1])<=66;
+  const mood=weather==='rain'||weather==='mist'?['cinema','dinner']:phase==='night'&&weather==='clear'?['stars','fireworks']:phase==='dusk'&&weather==='clear'?['sunset','fireworks']:['garden','kite','picnic','fishing','sunset'];
+  const choices=(d.spots||[]).filter(s=>s.unlocked&&Array.isArray(s.point));
+  const score=s=>(near(own,s)&&(solo||near(peer,s))?100:0)+(mood.includes(s.id)?20-mood.indexOf(s.id):0)+(own.scene===s.scene?6:0)+(!solo&&peer?.scene===s.scene?3:0);
+  const spot=choices.slice().sort((a,b)=>score(b)-score(a))[0];if(!spot)return null;
+  const arrived=near(own,spot)&&(solo||near(peer,spot));
+  const reason=arrived?(solo?'你已在附近，想坐一会儿就开始。':'两人已经抵达附近，可以自愿发起约会。'):mood.includes(spot.id)?(weather==='rain'?'下雨了，室内也有温暖的时光。':weather==='mist'?'薄雾天气，室内也很惬意。':phase==='night'?'夜色正好，不妨欣赏岛上的夜景。':phase==='dusk'?'黄昏时分，随心看看风景。':'不赶时间，挑一个喜欢的地方走走。'):'按目前已解锁的地点自由选择。';
+  return {id:spot.id,name:spot.name,reason};
+}
 export function todayIdeasR02(state,id){
   const own=state?.players?.find(p=>p.id===id);
   if(!own||state.combat||state.party||state.activity||state.race||state.invite)return [];
@@ -125,7 +141,7 @@ export function todayIdeasR02(state,id){
   else if(pending)add('welcome','回家看看',`有 ${pending} 条家园近况，随时查看，不必赶时间。`);
   const presence=hearthPresenceR02(state,id);
   if(!active&&presence?.tab)add('hearth','在小屋陪陪伙伴',presence.text);
-  if(!active&&state.dates57&&(solo||partner))add('date',solo?'去喜欢的地方坐坐':'挑个地方约会',rain?'下雨了，试试室内影院或晚餐。':'海边、花园、影院、晚餐，按今天的心情选择。');
+  if(!active&&state.dates57&&(solo||partner)){const pick=dateSuggestionR02(state,id);add('date',solo?'去喜欢的地方坐坐':'挑个地方约会',pick?pick.name+' · '+pick.reason:rain?'下雨了，试试室内影院或晚餐。':'海边、花园、影院、晚餐，按今天的心情选择。');}
   if(!solo&&!partner)add('welcome','给伙伴留点心意','伙伴暂时不在线，可以先看看家园或留下心意。');
   if(inside)add('hearth',rain?'在家听雨':'享受小屋时光','泡茶、阅读、休息，或准备一顿家常饭。');
   else if(!active)add('garden',solo?'看看自己的花园':'看看共同花园','照顾鲜花，或只是走一走；没有每日任务。');
