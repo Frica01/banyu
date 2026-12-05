@@ -1,0 +1,52 @@
+name: Heart III Romance Diagnostics
+on:
+  push:
+    branches: ['heart-revolution/diagnostic-03']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: |
+          python -m py_compile tests/heart_iii_live.py tests/heart_iii_network.py
+          python -m unittest discover -s tests -p test_dates57.py
+          python -m unittest discover -s tests -p test_sky64.py
+          node --check static/diorama.js
+          node --test tests/playerR02.test.mjs
+  date-network:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python tests/heart_iii_network.py
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/heart_iii_live.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heart-iii-live-evidence
+          path: screenshots/v64rebirth/heart-iii-*
+          if-no-files-found: warn
