@@ -1,0 +1,56 @@
+name: Soul IV Encounters Diagnostics
+on:
+  push:
+    branches: ['soul-revolution/diagnostic-04']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: |
+          python -m py_compile atmosphere.py tests/test_living52.py tests/test_ecology48.py tests/soul_iv_resident_live.py tests/soul_iv_memory_header.py tests/soul_iv_nature_network.py
+          python -m unittest discover -s tests -p test_living52.py
+          python -m unittest discover -s tests -p test_ecology48.py
+          python -m unittest discover -s tests -p test_memories60.py
+          node --check static/diorama.js
+  nature-network:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python tests/soul_iv_nature_network.py
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [soul_iv_resident_live, soul_iv_memory_header]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/${{ matrix.script }}.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.script }}-evidence
+          path: screenshots/v64rebirth/soul-*
+          if-no-files-found: warn
