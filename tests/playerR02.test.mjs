@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {todayIdeasR02,indoorFrameR02,homecomingGreetingR02} from '../static/world25.js';
+import {todayIdeasR02,indoorFrameR02,homecomingGreetingR02,hearthPresenceR02,hearthSeatR02,hearthPortionR02} from '../static/world25.js';
 const fixture=(mode='duo',partner=true)=>({world:{mode},players:[{id:0,scene:'home'},...(partner?[{id:1,scene:'home'}]:[])],dates57:{active:null},atmosphere:{weather:'clear'}});
 test('recommendations use actual mode and partner availability without forcing tasks',()=>{
  const solo=todayIdeasR02(fixture('solo',false),0);
@@ -36,4 +36,21 @@ test('homecoming uses real private pending/gift and actual presence without side
  for(const key of ['combat','party','activity','race','invite','bond'])assert.equal(homecomingGreetingR02({...state,[key]:{}},0),null);
  assert.equal(homecomingGreetingR02(state,9),null);
  const other={...state,homecoming:{pending:[],gift:null}};assert.doesNotMatch(homecomingGreetingR02(other,1),/心意/);
+});
+
+test('quiet companionship is factual, room scoped, optional, and read only',()=>{
+ const s=fixture();s.now=100;s.players.forEach(p=>p.scene='interior');
+ const seat={item:'sofa',slot:1},pose={kind:'read',scene:'interior',item:'sofa',slot:1,until:null};s.players[1].lifePose=pose;
+ const before=JSON.stringify(s);assert.equal(hearthPresenceR02(s,0).tab,'rest');assert.match(hearthSeatR02(s,0,seat),/伙伴在这里阅读/);assert.equal(todayIdeasR02(s,0)[0].key,'hearth');assert.equal(JSON.stringify(s),before);
+ s.players[0].lifePose={...pose,kind:'rain'};assert.match(hearthSeatR02(s,0,seat),/两人都在这里/);assert.equal(hearthSeatR02(s,0,{...seat,slot:2}),'');
+ s.players[1].lifePose={...pose,until:100};assert.equal(hearthSeatR02(s,0,seat),'');assert.equal(hearthPresenceR02(s,0).tab,null);
+ s.players[1].lifePose=pose;s.players[1].scene='bedroom';assert.equal(hearthSeatR02(s,0,seat),'');assert.match(hearthPresenceR02(s,0).text,/其他地方/);
+ s.players[1].scene='interior';for(const key of ['combat','party','race','activity','invite','bond'])assert.equal(hearthPresenceR02({...s,[key]:{}},0),null);
+ assert.equal(hearthPresenceR02({...s,dates57:{active:{}}},0),null);assert.equal(hearthPresenceR02(s,9),null);
+ s.players.pop();assert.match(hearthPresenceR02(s,0).text,/暂时不在岛上/);s.world.mode='solo';assert.match(hearthPresenceR02(s,0).text,/自己的小屋/);assert.equal(hearthPortionR02(s,0,{eaten:[0]}),'');
+});
+test('meal portions and quiet suggestions use actual peer activity; active date and gifts retain priority',()=>{
+ const s=fixture();s.now=100;s.players.forEach(p=>p.scene='interior');s.players[1].lifePose={kind:'eat',scene:'interior',slot:0,item:'table',until:106};
+ assert.equal(hearthPresenceR02(s,0).tab,'table');assert.match(hearthPortionR02(s,0,{eaten:[1]}),/已经享用/);assert.match(hearthPortionR02(s,0,{eaten:[0]}),/仍在餐桌/);
+ s.homecoming={gift:{id:'sealed'}};assert.equal(todayIdeasR02(s,0)[0].key,'welcome');s.dates57.active={id:'date'};assert.equal(todayIdeasR02(s,0)[0].key,'date');
 });

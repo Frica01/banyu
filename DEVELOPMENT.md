@@ -1172,3 +1172,8 @@ CI 47134459775 Android job 144352738044，构建及同签名覆盖安装通过�
 - 独立累计分支 heart-revolution/01-homecoming，基于 SOUL PR48 3fd69bf4418f52d4de91fc83aee57b9db0f2c260；其专项 47496298487 四作业/33项/六图已验收（PR48 comment 7434574147）；独立 FULL 47499827566 实际已启动，本轮查到 test/visual/journey/immersive/android/apk 六项成功、mobile 运行中，待复查；不修改 SOUL HEAD，不等待 CI。main 5b8e738abf2dba3475ef85a018343d556024b6b9 保持。
 - 现有 homecoming.py 私有收件箱、真实成长事件、心意及 ack 独立性完整保留；服务器 welcome 增加基于原 owners 的布尔 returning，仅发给本连接，不新增登录时间/历史字段；明确回岛且无新手引导、非自动重连/战斗/忙碌时，通过原非阻塞提示问候；无强制弹窗、无登录奖励、无虚假经历。原今天卡片优先呈现实际密封心意（即使消息已确认），回家看看显示现有私有状态，真实在线状态/单双人分支，空消息温和反馈；不读信或打开礼物、不改协议旧字段/存档/收益、不自动送礼。新增 Node 语义断言，保留原后端/WS；实际专项与候选 SMART 待查。因 main/diorama/world25 共享核心与累计 SOUL，保留原精确 FULL，不降低门禁。
 - II 心有灵犀：核查已有六种双方同意互动、餐桌/家具与 together59，优先补自然的共同生活体验而非重复建机制；先复查本轮专项及 SOUL FULL，仅修确认失败项，保持碰撞、隐私、单双人、无强制收益；不合并、不升级、不重打APK、不部署。
+
+## HEART REVOLUTION II · 心有灵犀（2026-12-05）
+- 独立累计候选 heart-revolution/02-together，父 PR49 c7db95ee72a1b175a5c2a35e8214998036b10ab8；HEART I 47500914765 regression 8 Python+4 Node 成功，homecoming-network 真实七项 PASS（含重启、密封、确认与分别领取），browser 首次回查仍运行中；SOUL FULL 47499827566 六项成功、mobile 运行中，精确 PR48 保留，不等待、不重跑。main 5b8e738abf2dba3475ef85a018343d556024b6b9 不动。
+- II 纯客户端复用真实公开 lifePose/scene/slot/item/until 及 supper60.eaten。小屋日常增加单人、离线、不同房间、同房及真实动作语境；同家具两人实际就座才展示共同片刻，餐桌独立份额据真实数据呈现；今天在无进行中约会、真实同室活动时推荐相伴日常，直接对应做饭/餐桌/休息页，原密封心意及活动优先保留。无强制邀请、自动移动/动作、奖励、新历史/字段或后端变更；原双方同意、位置校验、旧食材和错峰份额不改；共同小约定消息补齐图标。新增两项 Node 语义回归，真实 WS 及浏览器专项待验。world25/diorama 共享核心累计 FULL 门禁不降级。
+- III 平凡浪漫：核查 dates57 现有九处约会、纪念卡与 homecoming/together59，优先改良真实日常约会选择、自然小惊喜，不新建任务/限时奖励、不自动伪造参与者；复查 II 与前序未闭合证据，仅修确认失败，不合并、不升级、不重打APK、不部署。

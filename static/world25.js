@@ -77,6 +77,40 @@ export function homecomingGreetingR02(state,id){
   if(state.players.some(p=>p.id!==id))return '欢迎回来，伙伴也在岛上。';
   return '欢迎回来，慢慢享受岛上的时光吧。';
 }
+// HEART II: ephemeral companionship derived from authoritative public room poses.
+const hearthRoomsR02=['interior','bedroom','kitchen60'];
+const hearthActionsR02={wash:'准备食材',cut:'切配食材',cook:'做饭',serve:'端料理',eat:'用餐',sit:'坐着休息',read:'阅读',rain:'静静休息',sleep:'休息',warm:'围炉休息'};
+function hearthPoseR02(state,player){
+  const p=player?.lifePose;
+  return p&&p.scene===player.scene&&Object.hasOwn(hearthActionsR02,p.kind)&&(p.until==null||p.until>state.now)?p:null;
+}
+export function hearthPresenceR02(state,id){
+  const own=state?.players?.find(p=>p.id===id);
+  if(!own||!hearthRoomsR02.includes(own.scene)||state.combat||state.party||state.race||state.activity||state.invite||state.bond||state.dates57?.active)return null;
+  if(state.world?.mode==='solo')return {text:'自己的小屋时光，按喜欢的节奏生活。',tab:null};
+  const peer=state.players.find(p=>p.id!==id);
+  if(!peer)return {text:'伙伴暂时不在岛上。可以先享受自己的时光，留一份料理给对方。',tab:null};
+  if(peer.scene!==own.scene)return {text:'伙伴在岛上的其他地方，各自慢慢生活也很好。',tab:null};
+  const pose=hearthPoseR02(state,peer);
+  if(!pose)return {text:'伙伴也在这个房间。想做什么都可以，不需要同步行动。',tab:null};
+  const tab=['wash','cut','cook'].includes(pose.kind)?'food':['serve','eat'].includes(pose.kind)?'table':'rest';
+  return {text:'伙伴正在'+hearthActionsR02[pose.kind]+'。想陪在旁边，或做自己的事，都可以。',tab};
+}
+export function hearthSeatR02(state,id,furniture){
+  const presence=hearthPresenceR02(state,id);
+  if(!presence||state.world?.mode==='solo'||!Number.isInteger(furniture?.slot))return '';
+  const own=state.players.find(p=>p.id===id),peer=state.players.find(p=>p.id!==id);
+  const pose=peer?.scene===own.scene?hearthPoseR02(state,peer):null;
+  if(pose?.slot!==furniture.slot||pose.item!==furniture.item)return '';
+  if(!['sit','read','rain','sleep','warm','eat'].includes(pose.kind))return '';
+  const my=hearthPoseR02(state,own);
+  return my?.slot===pose.slot&&my.item===pose.item&&['sit','read','rain','sleep','warm','eat'].includes(my.kind)
+    ?'两人都在这里，各自享受片刻。':'伙伴在这里'+hearthActionsR02[pose.kind]+'。';
+}
+export function hearthPortionR02(state,id,meal){
+  if(state?.world?.mode==='solo'||!Array.isArray(meal?.eaten))return '';
+  return meal.eaten.includes(1-id)?'伙伴已经享用了自己的那份。':'伙伴的那份仍在餐桌上，不必同时用餐。';
+}
 export function todayIdeasR02(state,id){
   const own=state?.players?.find(p=>p.id===id);
   if(!own||state.combat||state.party||state.activity||state.race||state.invite)return [];
@@ -89,6 +123,8 @@ export function todayIdeasR02(state,id){
   if(active)add('date','继续这一刻','不赶时间，回到正在进行的赏景或约会。');
   if(!solo&&state.homecoming?.gift)add('welcome','小屋有一份心意','伙伴留下的心意仍在小屋，想看的时候再打开。');
   else if(pending)add('welcome','回家看看',`有 ${pending} 条家园近况，随时查看，不必赶时间。`);
+  const presence=hearthPresenceR02(state,id);
+  if(!active&&presence?.tab)add('hearth','在小屋陪陪伙伴',presence.text);
   if(!active&&state.dates57&&(solo||partner))add('date',solo?'去喜欢的地方坐坐':'挑个地方约会',rain?'下雨了，试试室内影院或晚餐。':'海边、花园、影院、晚餐，按今天的心情选择。');
   if(!solo&&!partner)add('welcome','给伙伴留点心意','伙伴暂时不在线，可以先看看家园或留下心意。');
   if(inside)add('hearth',rain?'在家听雨':'享受小屋时光','泡茶、阅读、休息，或准备一顿家常饭。');
