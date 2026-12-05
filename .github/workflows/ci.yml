@@ -92,7 +92,9 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m playwright install --with-deps chromium
       - name: Live HTTP and native wheel / touch input
-        run: python tests/mobile_live_r08.py
+        run: |
+          python -m py_compile tests/mobile_live_r08.py
+          python tests/mobile_live_r08.py
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -183,7 +185,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash android/tests/emulator.sh
+          script: bash -n android/tests/emulator-health.sh && bash android/tests/emulator-health.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
