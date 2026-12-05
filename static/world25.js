@@ -67,6 +67,16 @@ export function tapVectorR12(point,pos,final){
   return [dx/scale,dy/scale];
 }
 // RELEASE 02: optional ideas derived only from the current authoritative snapshot.
+// HEART I: use only the viewer's actual private inbox and current room presence.
+export function homecomingGreetingR02(state,id){
+  if(!state?.players?.some(p=>p.id===id)||state.combat||state.party||state.activity||state.race||state.invite||state.bond)return null;
+  const solo=state.world?.mode==='solo',hc=state.homecoming||{};
+  if(!solo&&hc.gift)return '欢迎回来，小屋有一份心意等你。';
+  if(hc.pending?.length)return '欢迎回来，家里有些新消息，随时可以慢慢看。';
+  if(solo)return '欢迎回来，今天也按自己的节奏生活吧。';
+  if(state.players.some(p=>p.id!==id))return '欢迎回来，伙伴也在岛上。';
+  return '欢迎回来，慢慢享受岛上的时光吧。';
+}
 export function todayIdeasR02(state,id){
   const own=state?.players?.find(p=>p.id===id);
   if(!own||state.combat||state.party||state.activity||state.race||state.invite)return [];
@@ -77,7 +87,8 @@ export function todayIdeasR02(state,id){
   const active=!!state.dates57?.active,ideas=[];
   const add=(key,title,desc)=>{if(!ideas.some(q=>q.key===key))ideas.push({key,title,desc});};
   if(active)add('date','继续这一刻','不赶时间，回到正在进行的赏景或约会。');
-  if(pending)add('welcome','回家看看',`有 ${pending} 条家园近况，随时查看，不会错过。`);
+  if(!solo&&state.homecoming?.gift)add('welcome','小屋有一份心意','伙伴留下的心意仍在小屋，想看的时候再打开。');
+  else if(pending)add('welcome','回家看看',`有 ${pending} 条家园近况，随时查看，不必赶时间。`);
   if(!active&&state.dates57&&(solo||partner))add('date',solo?'去喜欢的地方坐坐':'挑个地方约会',rain?'下雨了，试试室内影院或晚餐。':'海边、花园、影院、晚餐，按今天的心情选择。');
   if(!solo&&!partner)add('welcome','给伙伴留点心意','伙伴暂时不在线，可以先看看家园或留下心意。');
   if(inside)add('hearth',rain?'在家听雨':'享受小屋时光','泡茶、阅读、休息，或准备一顿家常饭。');

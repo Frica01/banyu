@@ -1321,3 +1321,7 @@ body.hybrid-layout.battle-mobile:not(.battle-finished) #towerActions button smal
 /* SOUL IV: memory header contrast in the actual narrow landscape capture. */
 body.hybrid-layout #memory60Dialog .dialog-header-r11{background:var(--m60-paper);color:#493f35;border-color:var(--m60-edge)}
 body.hybrid-layout #memory60Dialog .dialog-header-r11 .dialog-title-r11{color:#493f35}
+
+/* HEART I: a quiet, non-interactive introduction inside the existing recap. */
+.home56-greeting{grid-column:1/-1;border:1px solid #c1d7be60;border-radius:9px;background:#bad5b912;color:#f4e0b3;padding:8px 10px;line-height:1.45;font-size:14px;overflow-wrap:anywhere}
+@media(orientation:landscape) and (max-height:540px){.home56-greeting{font-size:12px;padding:5px 8px}}
