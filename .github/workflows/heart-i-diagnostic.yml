@@ -1,0 +1,52 @@
+name: Heart I Homecoming Diagnostics
+on:
+  push:
+    branches: ['heart-revolution/diagnostic-01']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: |
+          python -m py_compile main.py homecoming.py tests/heart_i_homecoming_live.py
+          python -m unittest discover -s tests -p test_homecoming56.py
+          node --check static/diorama.js
+          node --check static/world25.js
+          node --test tests/playerR02.test.mjs
+  homecoming-network:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python tests/network56.py
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/heart_i_homecoming_live.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heart-i-homecoming-evidence
+          path: screenshots/v64rebirth/heart-i-*
+          if-no-files-found: warn
