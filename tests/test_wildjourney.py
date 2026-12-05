@@ -49,3 +49,20 @@ class WildTests(unittest.TestCase):
         self.assertFalse(self.act(ev['id'],600,'event',ev['cycle']))
         self.assertTrue(w.snapshot(self.world,600)['event']['claimed'])
         self.assertFalse(w.snapshot(self.world,1200)['event']['claimed'])
+
+    def test_repeat_animals_readonly_and_conditions_unchanged(self):
+        for key in ('bamboo_deer','ruins_moth','bay_kingfisher'):
+            self.at(key);self.at(key,self.q)
+            rule=w.TARGETS[key][4]
+            yes=next(t for t in range(2400) if w.visible(rule,t))
+            no=next(t for t in range(2400) if not w.visible(rule,t))
+            self.assertFalse(self.act(key,no))
+            self.assertTrue(self.act(key,yes))
+            before=json.dumps(self.world,sort_keys=True)
+            updated,msg=w.handle(self.room,self.q,{'target':key,'action':'discover'},yes)
+            self.assertFalse(updated);self.assertIn('再次观察',msg)
+            self.assertEqual(before,json.dumps(self.world,sort_keys=True))
+            self.assertFalse(self.act(key,no,p=self.q))
+            self.q['x']+=200
+            self.assertFalse(self.act(key,yes,p=self.q))
+            self.assertEqual(before,json.dumps(self.world,sort_keys=True))

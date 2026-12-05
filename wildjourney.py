@@ -71,7 +71,10 @@ def handle(r,p,m,t):
     scene,point,name,kind,rule,reward,line=TARGETS[key]
     if life.scene(p)!=scene or not life.close(p,point,70):return False,'请走近探索地点'
     if not visible(rule,t):return False,'此生物暂未出现 · '+HINT[rule]
-    if key in d.get('found',[]):return False,'已经发现'+name
+    if key in d.get('found',[]):
+        # An already collected animal is a read-only encounter, not a new discovery.
+        if kind=='animal':return False,'再次观察'+name+' · '+line+'（已收录，无重复奖励）'
+        return False,'已经发现'+name
     import exploration
     if key=='ruins_cache' and not exploration.both(r,scene,point,85):return False,'双人房间需两位旅人共同抵达；单人可独自开启'
     data(w)['found'].append(key);w['coins']=w.get('coins',0)+reward

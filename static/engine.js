@@ -1,5 +1,79 @@
 import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear, indoorFrameR02} from './world25.js?v=60.8-bugfix05';
 
+
+// BEGIN LIVING WORLD IV PURE
+const natureClues={
+ rabbit:['草叶间有轻轻的动静。','林兔就在草边，慢慢靠近。'],
+ bird:['山雀常在白天停留。','枝头传来轻快的鸟鸣。'],
+ firefly:['夜色落下，林间才会亮起微光。','营火附近有点点微光。'],
+ snail:['雨天再来，湿润的石边会有访客。','雨润过的石边有小小的身影。'],
+ bamboo_deer:['竹鹿白天活动，夜里也要休息。','竹影间有一抹白斑。'],
+ ruins_moth:['入夜后，石缝间才会出现月光蝶。','石缝旁有轻盈的蝶影。'],
+ bay_kingfisher:['晴天适合在海边寻找翠鸟。','海面掠过一道蓝色身影。'],
+ bamboo_bell:['竹叶间似有旧风铃的声音。','竹叶间似有旧风铃的声音。'],
+ bamboo_cache:['竹根旁露出一角旧木。','竹根旁露出一角旧木。'],
+ ruins_tablet:['石面似乎刻着古老的潮纹。','石面似乎刻着古老的潮纹。'],
+ ruins_cache:['遗迹深处有两颗石钮。','遗迹深处有两颗石钮。'],
+ bay_arch:['海浪把石岸雕成了拱门。','海浪把石岸雕成了拱门。'],
+ bay_cache:['沙石间藏着一处旧木匣。','沙石间藏着一处旧木匣。']
+};
+export function natureAnimalAction(q){
+ return q?.visible===true&&(q.kind==='animal'||q.condition!==undefined);
+}
+export function wildCanInteract(q){
+ return q?.visible===true&&(!q.found||q.kind==='animal');
+}
+export function natureActionLabel(q){
+ return q.kind==='animal'||q.condition!==undefined?(q.found||q.seen?'再次观察':'观察')+q.name:
+  q.kind==='treasure'&&!q.found?'调查隐秘线索':'调查'+q.name;
+}
+export function natureStatus(q){
+ if(!q?.visible)return q?.found||q?.seen?'已收录 · 暂未出现':'暂未出现 · 随缘再来';
+ return q.found||q.seen?'已收录 · 可再次观察':'可发现';
+}
+export function nearbyNatureClue(state,viewer,mode){
+ if(!viewer||!state||state.combat||state.party||state.activity||state.race||state.invite||state.bond||state.dates57?.active||state.navigation?.busy)return null;
+ let best=null;
+ const rows=[...(state.atmosphere?.ecology?.wildlife||[]),...(state.wildjourney?.targets||[])];
+ for(const q of rows){
+  if(q.scene!==mode||!natureClues[q.id]||!Array.isArray(q.point))continue;
+  const animal=q.kind==='animal'||q.condition!==undefined;
+  if(!animal&&(q.found||!q.visible))continue;
+  // Locked regions are not cues; old state still provides visibility.
+  if(mode==='mountain'&&!state.world?.unlocked?.includes('mountain'))continue;
+  const distance=Math.hypot(viewer.x-q.point[0],viewer.y-q.point[1]);
+  if(!Number.isFinite(distance)||distance>180||distance<72)continue;
+  const score=distance+(q.visible?0:38)+(q.found||q.seen?22:0);
+  if(!best||score<best.score||(score===best.score&&q.id<best.id))best={id:q.id,point:q.point,line:natureClues[q.id][q.visible?1:0],score};
+ }
+ return best;
+}
+// END LIVING WORLD IV PURE
+
+// BEGIN LW SPEECH FALLBACK PURE
+// Keep the existing placements first. Only if all fail, look at the actual
+// HUD edges, expanded by the measured text bounds and existing safety margin.
+function speechFallbackPosition(px,py,hw,hh,width,height,hud){
+  if(![px,py,hw,hh,width,height].every(Number.isFinite)||width<=0||height<=0||hw<=0||hh<=0||hw+.012>=.5||hh+.012>=.5||px<-.05||px>1.05||py<-.15||py>1.05)return undefined;
+  const margin=.012,pad=.009;
+  const clamp=(v,h)=>Math.max(h+margin,Math.min(1-h-margin,v));
+  const xs=[clamp(px,hw),hw+margin,1-hw-margin],ys=[clamp(py,hh),hh+margin,1-hh-margin];
+  for(const [l,t,r,b] of hud){
+    xs.push(clamp(l-hw-pad,hw),clamp(r+hw+pad,hw));
+    ys.push(clamp(t-hh-pad,hh),clamp(b+hh+pad,hh));
+  }
+  // Nearest unobstructed center. Do not move a speech bubble across the scene.
+  let best,score=Infinity;const limit=.35*Math.min(width,height);
+  for(const x of new Set(xs))for(const y of new Set(ys)){
+    const d=Math.hypot((x-px)*width,(y-py)*height);
+    if(d>limit||d>=score||hud.some(([l,t,r,b])=>x+hw+.008>l&&x-hw-.008<r&&y+hh+.008>t&&y-hh-.008<b))continue;
+    best=[x,y];score=d;
+  }
+  return best;
+}
+// END LW SPEECH FALLBACK PURE
+
+
 const Phaser = globalThis.Phaser;
 const pitch = .72;
 const annex60=mode=>['bedroom','kitchen60'].includes(mode);
@@ -552,7 +626,7 @@ export function studioFurniture67(item,style,side,w,h){
 }
 // Beta 4.7.4: preserve the painted map silhouette; refine pigment and natural scenery.
 const landscapeModes474=new Set(['home','town','forest','mountain']);
-const landscapePalette474={home:[.14,3,5,2],town:[.11,5,2,-1],forest:[.12,-2,5,1],mountain:[.15,1,3,5]};
+const landscapePalette474={home:[.14,3,5,2],town:[.11,5,2,-1],forest:[.12,-2,5,1],mountain:[.15,1,3,5],coastfarm:[.14,3,4,1],bamboo:[.15,-1,4,2]};
 const landscapeDefault474=[.12,0,0,0];
 export function landscapePixel474(r,g,b,x,y,mode,out=[0,0,0],brushHint=null){
   const l=.299*r+.587*g+.114*b;
@@ -568,9 +642,7 @@ export function landscapePixel474(r,g,b,x,y,mode,out=[0,0,0],brushHint=null){
   out[2]=Math.max(0,Math.min(255,Math.round(b*keep+base+style[3]+grass+water*6-earth*3)));
   return out;
 }
-export function studioLandscape474(image,mode,sx=0,sy=0,w=image.width,h=image.height){
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,sx,sy,w,h,0,0,w,h);
+function gradeLandscape474(ctx,w,h,mode){
   const im=ctx.getImageData(0,0,w,h),d=im.data,p=[0,0,0];
   const xPhase=new Float64Array(w),xHash=new Int32Array(w);
   for(let x=0;x<w;x++){xPhase[x]=x*.115;xHash[x]=Math.imul(x+31,374761393);}
@@ -582,8 +654,60 @@ export function studioLandscape474(image,mode,sx=0,sy=0,w=image.width,h=image.he
       landscapePixel474(d[i],d[i+1],d[i+2],x,y,mode,p,brush);d[i]=p[0];d[i+1]=p[1];d[i+2]=p[2];
     }
   }
-  ctx.putImageData(im,0,0);return canvas;
+  ctx.putImageData(im,0,0);
 }
+export function studioLandscape474(image,mode,sx=0,sy=0,w=image.width,h=image.height){
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,sx,sy,w,h,0,0,w,h);
+  gradeLandscape474(ctx,w,h,mode);return canvas;
+}
+
+// LIVING WORLD I: a two-district miniature art pilot.
+// All marks are ground paint, not colliders or interactive entities. Texture-space
+// centres deliberately sit off the existing paths and away from discovery targets.
+const miniatureBeds474={
+  coastfarm:[[160,150],[310,316],[382,213],[637,123],[600,344],[840,329],[285,110]],
+  bamboo:[[164,157],[322,133],[408,249],[269,330],[651,350],[835,273],[750,109]]
+};
+const miniatureColors474={
+  coastfarm:{shadow:'#486d5c',wash:'#b7b78a',leaf:'#648961',lit:'#a9ba82',petal:['#e5d5a7','#d7b59b','#f0dfbd']},
+  bamboo:{shadow:'#3b6554',wash:'#a7b48a',leaf:'#527a61',lit:'#98b78c',petal:['#d6dcb0','#c9c3a2','#e5ddbc']}
+};
+export function miniatureBedPlan474(mode){
+  const beds=miniatureBeds474[mode];if(!beds)return [];
+  return beds.map(([x,y],i)=>{
+    let seed=(Math.imul(i+1,2654435761)^(mode==='bamboo'?0x4ba17:0x6ca51))>>>0;
+    const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    return {x,y,rx:16+rand()*10,ry:6+rand()*4,stems:Array.from({length:12},(_,j)=>({
+      x:x+(rand()-.5)*30,y:y+(rand()-.5)*12,h:3+rand()*5,lean:(rand()-.5)*5,flower:j%5===0,petal:j%3
+    }))};
+  });
+}
+export function paintMiniatureGround474(ctx,mode){
+  const palette=miniatureColors474[mode];if(!palette)return false;
+  const oval=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
+  const stem=(x,y,dx,dy,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+dx*.25,y+dy*.45,x+dx,y+dy);ctx.stroke();};
+  ctx.save();try{
+    ctx.lineCap='round';
+    for(const bed of miniatureBedPlan474(mode)){
+      // Warm, upper-left pigment and a translucent lower-right contact shadow.
+      oval(bed.x+3,bed.y+2,bed.rx+2,bed.ry+1,palette.shadow+'24');
+      oval(bed.x-2,bed.y-1,bed.rx,bed.ry,palette.wash+'38');
+      for(const s of bed.stems){
+        stem(s.x,s.y,s.lean,-s.h,palette.leaf+'c0',1.25);
+        stem(s.x,s.y-2,-3,-3,palette.lit+'b0',.9);
+        stem(s.x,s.y-2,3,-4,palette.leaf+'a0',.9);
+        if(s.flower){
+          oval(s.x+s.lean-1.2,s.y-s.h,1.5,1,palette.petal[s.petal]);
+          oval(s.x+s.lean+1.2,s.y-s.h,1.5,1,palette.petal[s.petal]);
+          oval(s.x+s.lean,s.y-s.h,.65,.65,'#a98e61');
+        }
+      }
+    }
+  }finally{ctx.restore();}
+  return true;
+}
+
 export function studioNature474(kind,mode,w,h){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d');ctx.scale(w/200,h/240);
@@ -872,6 +996,7 @@ export function createGame(readState, options = {}) {
         const candidates=[[px,py],[px,py+hh*2.6],[px,py+hh*4.2],[px-hw*1.5,py],[px+hw*1.5,py]];
         for(const dy of [0,hh*2.6,hh*4.2,-hh*2.4,hh*6])for(const dx of [-hw*2.6,hw*2.6,-hw*4.2,hw*4.2])candidates.push([px+dx,py+dy]);
         let pos=candidates.map(([u,v])=>[clamp(u,hw),clamp(v,hh)]).filter(([u,v])=>clear(u,v)).sort((a,b)=>Math.hypot((a[0]-px)*cam.width,(a[1]-py)*cam.height)-Math.hypot((b[0]-px)*cam.width,(b[1]-py)*cam.height))[0];
+        if(!pos)pos=speechFallbackPosition(px,py,hw,hh,cam.width,cam.height,this.speechHud||[]);
         if(!pos||px<-.05||px>1.05||py<-.15||py>1.05){bubble.setVisible(false);this.ambientBubbleShown=false;return;}
         bubble.setPosition(cx+(pos[0]-.5)/kx,cy+(pos[1]-.5)/ky);
         const box=bubble.getBounds(),g=this.effects,headY=y*pitch-68;
@@ -1129,7 +1254,7 @@ export function createGame(readState, options = {}) {
       if(!battle&&!state?.atmosphere&&mode!=='sea'&&mode!=='park'&&state?.world?.exploration?.pet_follow!=null){const owner=actors.find(p=>p.id===state.world.exploration.pet_follow);if(owner){const v=this.smoothed('pet-follow',{x:owner.x-25,y:owner.y+22},dt);this.sprite('pet-follow','v54-pet-'+(state.world.exploration.pet_species||'cat'),v.x,v.y,39,{width:47,...petMotion63('follow',v.moving,t,0,this.reducedMotion)});this.label('pet-follow',state.world.life?.pet_name||'小橘',v.x,v.y*pitch-40,'#ffe2af',11);}}
       if(sharedSeat&&!state?.bond){const [a,b]=actors.map(q=>this.motion.get('traveler-'+q.id)||q);this.label('shared-seat',actors[0].lifePose.item==='yard_swing'?'一起荡秋千':actors[0].lifePose.item==='yard_bench'?'一起看风景':actors[0].lifePose.kind==='eat'?'一起用餐':actors[0].lifePose.kind==='warm'?'一起围炉':actors.every(q=>q.lifePose.kind==='read')?'一起阅读':actors.every(q=>q.lifePose.kind==='rain')?(state.atmosphere?.weather==='rain'?'一起听雨':'一起休息'):actors.every(q=>q.lifePose.kind==='sleep')?'互道晚安':'一起休息',(a.x+b.x)/2,(a.y+b.y)*pitch/2+(mode==='yard60'?-4:12),'#f9db9f',12);}
       if(!battle&&!state?.party&&state?.dates57)this.drawDates(state,mode,t,actors,date,now);
-      if(!battle&&!state?.party&&state?.atmosphere){this.drawAtmosphere(state,mode,t,dt);this.drawUmbrellas(actors,state,mode);}
+      if(!battle&&!state?.party&&state?.atmosphere){this.drawAtmosphere(state,mode,t,dt);this.drawUmbrellas(actors,state,mode);const clue=nearbyNatureClue(state,me,mode);if(clue)this.ambientBubble('nature-clue',[clue.line],...clue.point,state.now||0,7);}
       else {this.land.clearTint();this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;}
       if(mode==='sea'&&me){const leader=actors.find(p=>p.id===state.bond?.leader);if(leader)this.label('boat-label','双人航行 · '+leader.name+' 掌舵',leader.x+11,leader.y*pitch-91,'#ffe5ad',12);}
       if(!battle&&me)this.applyOcclusion(actors,id,dt);
@@ -1276,6 +1401,39 @@ export function createGame(readState, options = {}) {
       }
     }
 
+    drawResidentActivity(n,v,t,reduce){
+      // Small presentation-only work cues in the existing effects layer. No
+      // colliders, extra textures, or change to the authoritative NPC position.
+      const g=this.effects,x=v.x,y=v.y*pitch;
+      if(n.umbrella){
+        g.lineStyle(1.7,0x82755d,.9).lineBetween(x+3,y-28,x+3,y-72);
+        g.fillStyle(0x527e73,.98).fillEllipse(x,y-71,40,17);
+        g.fillStyle(0xa9c3a5,1).fillEllipse(x-2,y-74,30,12);
+        g.lineStyle(1,0xe4e0c0,.9).lineBetween(x,y-81,x-10,y-68).lineBetween(x,y-81,x+10,y-68);
+        return;
+      }
+      if(n.routine!=='work')return;
+      const px=x+19,py=y-24,beat=reduce?0:Math.sin(t*5+n.id.length);
+      if(n.id==='smith'){
+        g.fillStyle(0x697571,1).fillRect(px-5,py+6,12,4).fillRect(px-2,py+9,6,5);
+        g.lineStyle(2,0x877353,1).lineBetween(px,py+3,px+3,py-5-beat*3);
+        g.fillStyle(0x89918c,1).fillRect(px,py-7-beat*3,8,4);
+        if(!reduce&&beat>.88)g.fillStyle(0xe7bf78,.85).fillCircle(px+5,py+1,1.5);
+      }else if(n.id==='vendor'){
+        g.fillStyle(0x9a7954,1).fillEllipse(px,py+6,16,9);
+        g.lineStyle(1.5,0xd9c198,1).strokeEllipse(px,py+1,12,11);
+        for(const dx of [-4,0,4])g.fillStyle(dx===0?0xcda473:0x91ad7f,1).fillCircle(px+dx,py+2,2.8);
+      }else if(n.id==='fisher'){
+        g.lineStyle(1.4,0xa99873,1).strokeEllipse(px,py+3,14,8).strokeEllipse(px,py+3,9,5);
+        g.lineBetween(px+6,py+4,px+10,py+7+beat);
+      }else{
+        g.fillStyle(0xd6c59a,1).fillRect(px-6,py-1,13,9);
+        g.lineStyle(1,0x88795b,1).lineBetween(px,py,px,py+7);
+        g.lineStyle(.8,0x7b9781,1).lineBetween(px-4,py+2,px-1,py+2).lineBetween(px+2,py+5,px+5,py+3);
+        if(n.id==='walker')g.lineStyle(1.4,0x8a7454,1).lineBetween(px+6,py+1,px+2,py+4+beat);
+      }
+    }
+
     drawAtmosphere(state,mode,t,dt){
       const a=state.atmosphere,layer=this.atmosphereLayer,indoor=indoor60(mode)||mode==='cave',reduce=this.reduceQueryR14?.matches??false;
       const light=this.light475||daylight475(a.hour,mode),night=light.night;
@@ -1368,8 +1526,8 @@ export function createGame(readState, options = {}) {
       }
       const eco=a.ecology;
       for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
-      for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen)this.landmark('eco-wild-'+v.id,v.name,x,y,'observe',{size:25,dx:15,lift:31,badge:true});}
-      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,n.routine!=='rest'&&n.moving&&v.moving&&!reduce?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:n.moving&&v.moving&&!reduce?walkFrame(v.direction,v.stride):directionFrame(v.direction,false,0)});const story=state.region_journey?.residents?.find(q=>q.id===n.id),quest=a.ecology?.quests?.find(q=>q.id===n.id),available=quest?.status==='new'||story&&(!story.heard||story.status==='new'||story.status==='active'&&story.ready);this.landmark('npc-'+n.id,(available?'! ':'')+n.name,n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});this.ambientBubble(n.id,['今天的风很舒服。','慢慢走，看看风景。',a.weather==='rain'?'听，雨落下来了。':'又是平静的一天。'],v.x,v.y,state.now||0,n.id.charCodeAt(0)%23);}
+      for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen||this.viewer&&Math.hypot(this.viewer.x-x,this.viewer.y-y)<100)this.landmark('eco-wild-'+v.id,v.seen?'再次观察'+v.name:v.name,x,y,'observe',{size:v.seen?19:25,dx:15,lift:31,badge:true,sign:!v.seen});}
+      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,n.routine!=='rest'&&n.moving&&v.moving&&!reduce?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:n.moving&&v.moving&&!reduce?walkFrame(v.direction,v.stride):directionFrame(v.direction,false,0)});this.drawResidentActivity(n,v,t,reduce);const story=state.region_journey?.residents?.find(q=>q.id===n.id),quest=a.ecology?.quests?.find(q=>q.id===n.id),available=quest?.status==='new'||story&&(!story.heard||story.status==='new'||story.status==='active'&&story.ready);this.landmark('npc-'+n.id,(available?'! ':'')+n.name,n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});this.ambientBubble(n.id,n.routineLine?[n.routineLine]:['今天的风很舒服。','慢慢走，看看风景。',a.weather==='rain'?'听，雨落下来了。':'又是平静的一天。'],v.x,v.y,state.now||0,n.id.charCodeAt(0)%23);}
       const pet=a.pet;if(pet?.scene===mode){const v=this.smoothed('ambient-pet',pet,dt);const growth=state.world.life?.pet_affection||0,scale=growth>=30?1.12:growth>=10?1:growth>=3?.92:.84;this.shadow(v.x,v.y,27);this.sprite('ambient-pet',this.petAsset58(state,pet.mode==='rest'),v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,0,reduce)});if(pet.mode==='play'){const tx=v.x+26,ty=v.y*pitch-3;this.effects.fillStyle(0x608d7b,.25).fillEllipse(tx,ty+3,12,5);this.effects.fillStyle(0xc7a789,1).fillCircle(tx,ty,5);this.effects.lineStyle(1,0xf8ead3,1).lineBetween(tx-4,ty-2,tx+4,ty+2);}this.label('ambient-pet',`${state.world.life?.pet_name||'小橘'} · ${ {rest:'休息',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       for(const pet of a.pets60||[]){if(pet.scene!==mode)continue;const key='pet60-'+pet.id,v=this.smoothed(key,pet,dt),scale=pet.affection>=30?1.1:pet.affection>=10?1:pet.affection>=3?.92:.85,sleep=pet.mode==='rest'||pet.mode==='sun',suffix=sleep?'-sleep':'',asset='v58-pet-'+pet.accessory+'-'+pet.species+suffix;this.shadow(v.x,v.y,26);if(sleep)this.sprite(key+'-nest','v54-nest-'+pet.nest,v.x,v.y+3,22,{width:48,depth:v.y-3});this.sprite(key,this.textures.exists(asset)?asset:'v54-pet-'+pet.species+suffix,v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,Number(pet.id)||0,reduce)});if(pet.mode==='play')this.sprite(key+'-toy','v58-toy',v.x+24,v.y+4,17,{width:17});this.label(key,`${pet.gift?'♡ ':''}${pet.name} · ${{rest:'休息',sun:'晒太阳',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接',social:'一起玩'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       const spot=a.scenic?.[mode];if(spot){const {x,y,name}=spot;if(mode==='forest'){this.sprite('scenic-fire','campfire39',x,y+5,44,{width:50,depth:y-4});const glow=reduce ? .58 : .58+.09*Math.sin(t*3);this.warmPool(x,y,57,glow+night*.35);if(!reduce)for(let j=0;j<5;j++){const a=(t*.7+j*.21)%1;layer.fillStyle(0xffd697,(1-a)*.75).fillCircle(x+Math.sin(t*2+j)*7,y*pitch-22-a*22,1.2);}}else{this.sprite('scenic-bench','bench',x,y,32,{width:76,depth:y-5});}if(!state.dates57?.active||state.dates57.active.scene!==mode||Math.hypot(state.dates57.active.point[0]-x,state.dates57.active.point[1]-y)>80)this.landmark('scenic',name,x,y,'seat',{size:41,dx:31,sign:true});}
@@ -1714,6 +1872,8 @@ export function createGame(readState, options = {}) {
       }
       // Near-entry ground details stay in the first mobile camera viewport.
       for(let i=0;i<18;i++){const x=120+rand()*230,y=306+rand()*64;oval(x,y,5+rand()*6,2,'#c2bba17a');if(i%3===0)path('M'+x+' '+y+'q-4 -5 -3 -10M'+x+' '+y+'q4 -7 5 -11',null,bay?'#7a9369':'#557d5b',1.4);}
+      // The pilot is baked once into the existing canvas, not an extra texture.
+      if(paintMiniatureGround474(ctx,mode))gradeLandscape474(ctx,1000,432,mode);
       tex.refresh();
       // Tiny reusable sprites for wildlife and treasure, allocated only on first entry.
       const make=(id,w,h,draw)=>{if(this.textures.exists(id))return;const v=this.textures.createCanvas(id,w,h);draw(v.context);v.refresh();};
@@ -1745,7 +1905,7 @@ export function createGame(readState, options = {}) {
       for(const q of f.targets){if(q.scene!==mode||!q.visible)continue;const [x,y]=q.point,phase=this.reducedMotion?0:Math.sin(t*.8);
         if(q.kind==='animal')this.sprite(q.id,assets[q.id],x+phase*9,y+phase*3,q.id==='bamboo_deer'?54:29,{width:q.id==='bamboo_deer'?63:37});
         else {const special=q.id==='bamboo_bell'?'wild-pavilion':q.id==='bay_arch'?'wild-arch':null;this.sprite(q.id,special||(q.kind==='treasure'?'wild-chest':'wild-stone'),x,y,special?94:q.kind==='treasure'?42:64,{width:special?118:q.kind==='treasure'?58:54,alpha:q.found?.78:1});}
-        this.landmark(q.id,q.name+(q.found?' · 已发现':''),x,y,q.kind==='treasure'?'flag':q.kind==='animal'?'observe':'trail',{size:33,sign:true,muted:q.found});
+        const repeat=q.kind==='animal'&&q.found;this.landmark(q.id,q.kind==='treasure'&&!q.found?'隐秘线索':q.name+(repeat?' · 再次观察':q.found?' · 已发现':''),x,y,q.kind==='treasure'?'flag':q.kind==='animal'?'observe':'trail',{size:repeat?23:33,sign:!repeat,muted:q.found&&!repeat});
       }
       const event=f.event;if(event?.scene===mode&&!event.claimed){const [x,y]=event.point;this.landmark('wild-event-'+event.id,event.name,x,y,'flag',{size:43,sign:true});if(event.id==='merchant')this.sprite('wild-merchant',dailyOutfit('mystic-alt'),x,y,64);}
     }
@@ -1772,6 +1932,8 @@ export function createGame(readState, options = {}) {
         for(let i=0;i<410;i++){const x=70+rand()*855,y=56+rand()*289;if(Math.hypot((x-550)/90,(y-187)/64)<1.13||Math.hypot((x-775)/77,(y-274)/55)<1.1)continue;oval(ctx,x,y,1+rand()*3,1, i%7===0?'#e4d1ab':'#78966e');}
         for(let i=0;i<24;i++){const x=65+i*36,y=52+Math.sin(i*1.6)*8;oval(ctx,x,y,15,7,'#688969');oval(ctx,x-5,y-4,12,9,'#759768');}
         for(let i=0;i<18;i++){const x=65+i*50,y=361+Math.sin(i)*10;oval(ctx,x,y,11,5,'#b2ad90');}
+        // Same pigment, contact shadows and quiet flora as the bamboo pilot.
+        if(paintMiniatureGround474(ctx,'coastfarm'))gradeLandscape474(ctx,1000,432,'coastfarm');
       });
       make('coastfarm-coop',160,132,ctx=>{
         oval(ctx,81,120,65,9,'#526a53');path(ctx,'M25 52H132V116H25Z','#c5ab80','#776d55',3);

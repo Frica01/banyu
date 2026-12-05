@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.window={devicePixelRatio:1};
-const {landscapePixel474,studioLandscape474,studioNature474,landscapePlant474}=await import('../static/engine.js');
+const {landscapePixel474,studioLandscape474,studioNature474,landscapePlant474,miniatureBedPlan474,paintMiniatureGround474}=await import('../static/engine.js');
 test('region palettes preserve broad color families, deterministic bounded RGB',()=>{
   for(const mode of ['home','town','forest','mountain']){
     for(const rgb of [[0,0,0],[255,255,255],[64,133,79],[44,133,180],[190,142,86]]){
@@ -31,4 +31,34 @@ test('tree and stone use finite original paths at native texture dimensions',()=
 });
 test('flower clusters are deterministic and stay within their local bed',()=>{
   for(const mode of ['home','town','forest','mountain'])for(let i=0;i<9;i++)for(let j=0;j<24;j++){const p=landscapePlant474(mode,i,j);assert.deepEqual(p,landscapePlant474(mode,i,j));assert.ok(Math.abs(p.dx)<=27&&Math.abs(p.dy)<=10.5&&p.h>=3&&p.h<=9);}
+});
+
+test('living world pilot uses deterministic bounded scenery marks and regional pigment',()=>{
+  for(const mode of ['coastfarm','bamboo']){
+    const beds=miniatureBedPlan474(mode);assert.equal(beds.length,7);assert.deepEqual(beds,miniatureBedPlan474(mode));
+    for(const bed of beds){
+      assert.equal(bed.stems.length,12);
+      assert.ok(bed.x-bed.rx>0&&bed.x+bed.rx<1000&&bed.y-bed.ry>0&&bed.y+bed.ry<432);
+      for(const s of bed.stems)assert.ok(Math.abs(s.x-bed.x)<=15&&Math.abs(s.y-bed.y)<=6&&s.h>=3&&s.h<=8&&Math.abs(s.lean)<=2.5);
+    }
+    for(const rgb of [[0,0,0],[255,255,255],[64,133,79],[44,133,180],[190,142,86]]){
+      const out=landscapePixel474(...rgb,17,31,mode);
+      assert.ok(out.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=255&&Math.abs(x-rgb[i])<=38));
+    }
+    const water=landscapePixel474(44,133,180,17,31,mode);assert.ok(water[2]>water[1]&&water[1]>water[0]);
+  }
+  assert.notDeepEqual(miniatureBedPlan474('coastfarm'),miniatureBedPlan474('bamboo'));
+  assert.deepEqual(miniatureBedPlan474('hiddenbay'),[]);
+});
+test('living world pilot paints once with finite bounded canvas commands and balanced state',()=>{
+  const render=mode=>{
+    const calls=[];let depth=0;
+    const ctx={save(){depth++;},restore(){depth--;},beginPath(){},ellipse(...v){assert.ok(v.every(Number.isFinite));assert.ok(v[0]>=0&&v[0]<=1000&&v[1]>=0&&v[1]<=432);calls.push(['oval',this.fillStyle,...v]);},fill(){},stroke(){},moveTo(...v){assert.ok(v.every(Number.isFinite));},quadraticCurveTo(...v){assert.ok(v.every(Number.isFinite));calls.push(['stem',this.strokeStyle,this.lineWidth,...v]);}};
+    const active=paintMiniatureGround474(ctx,mode);assert.equal(depth,0);
+    return {active,calls};
+  };
+  const a=render('coastfarm'),b=render('bamboo');
+  assert.equal(a.active,true);assert.equal(b.active,true);assert.deepEqual(a,render('coastfarm'));assert.deepEqual(b,render('bamboo'));
+  assert.equal(a.calls.length,329);assert.equal(b.calls.length,329);assert.notDeepEqual(a.calls,b.calls);
+  assert.deepEqual(render('hiddenbay'),{active:false,calls:[]});
 });

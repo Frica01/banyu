@@ -24,20 +24,55 @@ def clock(t):
 NPC_JOBS={'smith':'锻造','vendor':'整理货物','fisher':'整理渔具','walker':'林间漫步','guide':'查看山路'}
 RAIN_SCENES={'home','town','forest','mountain','island','park','yard60','coastfarm','bamboo','lostruins','hiddenbay'}
 
+# LIVING WORLD II: deterministic, shared resident routines. Each excursion is a
+# closed polyline around the original service anchor; weather never jumps positions.
+NPC_PLANS={
+    'smith':(86,111,215,244,0),
+    'vendor':(64,94,203,236,0),
+    'fisher':(54,84,220,251,26),
+    'walker':(77,119,198,246,0),
+    'guide':(70,108,208,240,0),
+}
+NPC_MOMENTS={
+    'smith':('锻造器具','巡看工坊','收拾铁砧','喝茶歇息','铁器怕潮，先把工具收好。','薄雾里，炉边最暖。'),
+    'vendor':('整理货物','看看晨市','清点收成','坐下歇脚','雨点来了，把篮子盖好。','慢一点，别踩湿石板。'),
+    'fisher':('整理渔具','查看海潮','收绳归岸','听海歇息','今天先理好缆绳。','雾里要留意归航灯。'),
+    'walker':('记录林间笔记','循着小径散步','带着笔记归来','安静读书','雨后的叶子有新故事。','薄雾中的古树真安静。'),
+    'guide':('查看山路','巡看路标','沿山路返回','歇脚看山','雨天留意湿滑的小径。','雾散前，沿路标慢慢走。'),
+}
+NPC_DAY_LINES={
+    'smith':('手头的器具快修好了。','看看工坊附近的石路。','今天的锤声该停一停了。','坐会儿，炉火还暖着。'),
+    'vendor':('这篮收成看着真新鲜。','晨市总有些小惊喜。','把今天的收成记下来。','歇会儿，明天也有集市。'),
+    'fisher':('这张网要仔细理一理。','听听海潮再决定出海。','该把缆绳收好了。','坐下来听一会儿海吧。'),
+    'walker':('今天的林间笔记又多了一页。','慢慢走，留心脚边的叶子。','把路上的发现带回去。','读几页书，也是一种旅行。'),
+    'guide':('山路的路标要仔细看。','沿着小径走就不容易迷路。','天色晚了，慢慢下山。','看山不必赶时间。'),
+}
+
+
 def npc_positions(t):
-    out=[]
-    for scene, entries in NPCS.items():
-        for i,(key,name,asset,route,line) in enumerate(entries):
-            # Continuous schedule, each outing returns to its starting anchor.
-            # The anchors are the original collision-tested waypoints.
-            sec=(t+i*5)%DAY
-            periods=((0,30,'return'),(30,63,'rest'),(63,100,'walk'),(100,210,'work'),(210,250,'walk'),(250,300,'rest'))
-            begin,end,activity=next(v for v in periods if v[0]<=sec<v[1]);moving=False
-            if activity in ('return','walk'):
-                path=route+route[-2::-1];u=(sec-begin)/(end-begin)*(len(path)-1);k=min(len(path)-2,int(u));f=u-k;a,b=path[k],path[k+1];x,y=a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f;moving=True
-            else:x,y=route[0]
-            label={'return':'归途中','rest':'休息中','walk':'散步中','work':NPC_JOBS[key]}[activity]
-            out.append(dict(id=key,name=name,scene=scene,asset=asset,x=x,y=y,moving=moving,line=line,routine=activity,routineLabel=label))
+    weather=clock(t).get('weather','clear');sec=t%DAY;out=[]
+    for scene,entries in NPCS.items():
+        for key,name,asset,route,line in entries:
+            start,arrive,finish,home,late=NPC_PLANS[key]
+            if late and sec<late:begin,end,activity=0,late,'return'
+            elif sec<start or sec>=home:begin,end,activity=0,DAY,'rest'
+            elif sec<arrive:begin,end,activity=start,arrive,'walk'
+            elif sec<finish:begin,end,activity=arrive,finish,'work'
+            else:begin,end,activity=finish,home,'return'
+            moving=activity in ('walk','return');ax,ay=route[0];x,y=ax,ay
+            if moving:
+                # Keep the resident within 42 world units of the old anchor.
+                # Interactions remain available in every phase, including rain/night.
+                local=[(ax+(px-ax)*.38,ay+(py-ay)*.38) for px,py in route]
+                path=local+local[-2::-1];u=(sec-begin)/(end-begin)*(len(path)-1)
+                k=min(len(path)-2,int(u));f=u-k;a,b=path[k],path[k+1]
+                x,y=a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f
+            i={'work':0,'walk':1,'return':2,'rest':3}[activity]
+            moments=NPC_MOMENTS[key];label=moments[i];speech=NPC_DAY_LINES[key][i]
+            if weather=='rain':label='雨中'+label;speech=moments[4]
+            elif weather=='mist':label='雾中'+label;speech=moments[5]
+            out.append(dict(id=key,name=name,scene=scene,asset=asset,x=x,y=y,moving=moving,line=line,
+                            routine=activity,routineLabel=label,routineLine=speech,umbrella=weather=='rain'))
     return out
 
 def valid(r,s,x,y,home_valid):
@@ -111,7 +146,7 @@ def handle(r,p,m,t,home_valid):
     if action=='talk':
         npc=next((n for n in npc_positions(t) if n['id']==m.get('npc') and n['scene']==scene),None)
         if not npc or not life.close(p,(npc['x'],npc['y']),85):return '请走近居民再交谈'
-        return npc['name']+'：'+npc['line']
+        return npc['name']+'：'+npc['routineLine']+' '+npc['line']
     if action=='scenic':
         if p.pop('scenic',None):return '继续旅行'
         spot=SCENIC.get(scene)
@@ -185,7 +220,9 @@ def ecology_handle(r,p,m,t):
         s,xy,name,condition=WILDLIFE[key]
         if scene!=s or not navigation.unlocked(w,s) or not life.close(p,xy,65):return '请走近观察地点'
         if not wildlife_visible(condition,clock(t)):return '动物暂未出现，随缘下次再来'
-        if key in d['observed']:return '图鉴已收录'+name
+        if key in d['observed']:
+            moment={'rabbit':'林兔在草边停留。','bird':'山雀在枝头停歇。','firefly':'点点微光照亮林间。','snail':'蜗牛沿湿润的石边慢慢前行。'}[key]
+            return '再次观察'+name+' · '+moment+'（已收录，无重复奖励）'
         d['observed'][key]=t;exploration.record(w,'wildlife','发现'+name,t,scene=s)
         return '共同图鉴收录'+name
     if action not in ('quest_accept','quest_complete') or key not in QUESTS:return '未知生态互动'
@@ -225,9 +262,10 @@ def conversation(r,p,key,t):
     greeting={'dawn':'早安，今天想去哪里？','day':'你好呀，旅人。','dusk':'天色渐暖，慢慢走。','night':'夜深了，路上小心。'}[c['phase']]
     if c['weather']=='rain':greeting='下雨了，沿途小心。'
     elif c['weather']=='mist':greeting='今天有薄雾，慢慢看路。'
+    if key=='fisher' and life.solo(r):road='一个人也能出海；到码头确认航线，探索后记得返航。'
     together=any(q['id']!=p['id'] and life.scene(q)==npc['scene'] and life.close(q,(npc['x'],npc['y']),110) for q in r['players'].values())
     quest=next(q for q in ecology_snapshot(r['world'],t,[npc])['quests'] if q['id']==key)
     context='你们一起来了，真好。' if together else '一个人散步也很不错。'
     if quest['status']=='done':context+=' 谢谢你们上次的帮忙。'
     elif quest['status']=='active':context+=' 上次的委托不用着急。'
-    return {'npc':key,'name':npc['name'],'asset':npc['asset'],'scene':npc['scene'],'title':title,'routine':npc['routineLabel'],'line':greeting+' '+context+' '+base,'topics':[{'label':'附近有什么好去处？','line':road,'destination':dest},{'label':'聊聊自然与生活','line':nature}], 'quest':quest}
+    return {'npc':key,'name':npc['name'],'asset':npc['asset'],'scene':npc['scene'],'title':title,'routine':npc['routineLabel'],'line':greeting+' '+npc['routineLine']+' '+context+' '+base,'topics':[{'label':'附近有什么好去处？','line':road,'destination':dest},{'label':'聊聊自然与生活','line':nature}], 'quest':quest}
