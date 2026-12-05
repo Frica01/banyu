@@ -128,3 +128,33 @@ class Living52(unittest.TestCase):
                         self.assertEqual(n['umbrella'],weather=='rain')
         self.assertEqual(self.w,before)
         self.assertNotEqual(a.resident_meeting('smith',141)[2]['line'],a.resident_meeting('smith',441)[2]['line'])
+
+
+    def test_season_clock_boundaries_and_repeat(self):
+        for cycle in (0,1,100000):
+            for i,season in enumerate(a.SEASONS):
+                start=(cycle*len(a.SEASONS)+i)*a.SEASON_DAYS*a.DAY
+                self.assertEqual(a.clock(start)['season'],season)
+                self.assertEqual(a.clock(start+a.SEASON_DAYS*a.DAY-.01)['season'],season)
+                self.assertEqual(a.clock(start+a.SEASON_DAYS*a.DAY)['season'],a.SEASONS[(i+1)%4])
+                self.assertEqual(a.clock(start)['dayDuration'],300)
+
+    def test_season_conversation_readonly_and_routes_unchanged(self):
+        import copy
+        before=copy.deepcopy(self.w);seen={k:set() for k in a.SEASON_NPCS}
+        base=a.npc_positions(120)
+        for i,season in enumerate(a.SEASONS):
+            t=i*a.SEASON_DAYS*a.DAY+120
+            self.assertEqual(a.clock(t)['season'],season)
+            ns=a.npc_positions(t)
+            self.assertEqual([(n['id'],n['x'],n['y'],n['routine']) for n in ns],[(n['id'],n['x'],n['y'],n['routine']) for n in base])
+            for n in ns:
+                for p in (self.p,self.q):p.update(scene=n['scene'],x=n['x'],y=n['y'])
+                first=a.conversation(self.r,self.p,n['id'],t)
+                self.assertEqual(first,a.conversation(self.r,self.q,n['id'],t))
+                self.assertEqual(len(first['topics']),2)
+                self.assertIn(a.DIALOGUES[n['id']][3],first['topics'][1]['line'])
+                self.assertIn(a.SEASON_LINES[season][a.SEASON_NPCS.index(n['id'])],first['topics'][1]['line'])
+                seen[n['id']].add(first['topics'][1]['line'])
+        self.assertTrue(all(len(lines)==4 for lines in seen.values()))
+        self.assertEqual(self.w,before)

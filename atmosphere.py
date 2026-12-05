@@ -4,6 +4,20 @@ import life, town, navigation, exploration, pets60
 
 DAY=300
 WEATHER=240
+# SOUL II: six existing 5-minute island days per season, no saved state.
+SEASON_DAYS=6
+SEASONS=('spring','summer','autumn','winter')
+SEASON_LINES={
+ 'spring':('春日的花开了，工坊外也有一点花香。','春天的集市有了新颜色。','春潮慢慢来，海风很柔和。','春天的林间有新芽。','山路旁的小花又开了。'),
+ 'summer':('夏天炉边暖，歇会儿喝杯水。','夏日树荫下歇脚很舒服。','夏日海风适合慢慢听。','夏日绿荫最适合散步。','夏日山风吹过树梢。'),
+ 'autumn':('秋日暖阳照在工坊门前。','秋天的篮子旁落了几片金叶。','秋日的海风带来凉意。','秋叶铺在小径边，慢慢看。','秋日山色像一幅画。'),
+ 'winter':('冬日炉火正暖，路上慢慢走。','冬日的集市也有温暖的问候。','冬日海风凉，记得暖暖手。','冬日林间很安静。','冬日山风清冽，沿路标慢慢走。'),
+}
+SEASON_NPCS=('smith','vendor','fisher','walker','guide')
+
+def season_for_day(day):
+    return SEASONS[(day//SEASON_DAYS)%len(SEASONS)]
+
 OUTDOORS={'home','town','forest','mountain','island','sea','park'}
 SCENIC={'home':(460,310,'海岸长椅'),'forest':(600,450,'林间营火'),'mountain':(560,450,'山间观景台')}
 NPCS={
@@ -19,7 +33,7 @@ def clock(t):
     day=int(t//DAY); hour=(t%DAY)/DAY*24
     phase='dawn' if 5<=hour<8 else 'day' if 8<=hour<17 else 'dusk' if 17<=hour<20 else 'night'
     cycle=int(t//WEATHER);weather=random.Random(cycle^0xBA36).choices(['clear','rain','mist'],[65,22,13])[0]
-    return {'day':day,'dayDuration':DAY,'hour':hour,'phase':phase,'weather':weather,'weatherUntil':(cycle+1)*WEATHER}
+    return {'day':day,'dayDuration':DAY,'season':season_for_day(day),'hour':hour,'phase':phase,'weather':weather,'weatherUntil':(cycle+1)*WEATHER}
 
 NPC_JOBS={'smith':'锻造','vendor':'整理货物','fisher':'整理渔具','walker':'林间漫步','guide':'查看山路'}
 RAIN_SCENES={'home','town','forest','mountain','island','park','yard60','coastfarm','bamboo','lostruins','hiddenbay'}
@@ -289,6 +303,7 @@ def conversation(r,p,key,t):
     npc=next((n for n in npc_positions(t) if n['id']==key),None)
     if not npc or npc['scene']!=life.scene(p) or not life.close(p,(npc['x'],npc['y']),85):return {'error':'请走近居民再交谈'}
     title,base,road,nature,dest=DIALOGUES[key];c=clock(t)
+    seasonal=SEASON_LINES[season_for_day(int(t//DAY))][SEASON_NPCS.index(key)]
     greeting={'dawn':'早安，今天想去哪里？','day':'你好呀，旅人。','dusk':'天色渐暖，慢慢走。','night':'夜深了，路上小心。'}[c['phase']]
     if c['weather']=='rain':greeting='下雨了，沿途小心。'
     elif c['weather']=='mist':greeting='今天有薄雾，慢慢看路。'
@@ -298,4 +313,4 @@ def conversation(r,p,key,t):
     context='你们一起来了，真好。' if together else '一个人散步也很不错。'
     if quest['status']=='done':context+=' 谢谢你们上次的帮忙。'
     elif quest['status']=='active':context+=' 上次的委托不用着急。'
-    return {'npc':key,'name':npc['name'],'asset':npc['asset'],'scene':npc['scene'],'title':title,'routine':npc['routineLabel'],'line':greeting+' '+npc['routineLine']+' '+context+' '+base,'topics':[{'label':'附近有什么好去处？','line':road,'destination':dest},{'label':'聊聊自然与生活','line':nature}], 'quest':quest}
+    return {'npc':key,'name':npc['name'],'asset':npc['asset'],'scene':npc['scene'],'title':title,'routine':npc['routineLabel'],'line':greeting+' '+npc['routineLine']+' '+context+' '+base,'topics':[{'label':'附近有什么好去处？','line':road,'destination':dest},{'label':'聊聊自然与生活','line':nature+' '+seasonal}], 'quest':quest}

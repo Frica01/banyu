@@ -1,6 +1,24 @@
 import {furniturePos, interiorSlots, regions, spots, trailPoints, terrainValid, segmentClear, indoorFrameR02} from './world25.js?v=60.8-bugfix05';
 
 
+// SOUL II: bounded, decorative ground accents. No interactive entities or textures.
+const seasonPatchesSoul={
+ home:[[310,250],[410,242],[806,243],[898,245],[285,397],[550,452],[925,300],[374,463]],
+ town:[[300,250],[405,244],[605,243],[705,249],[815,258],[934,370],[315,464]],
+ forest:[[420,259],[462,260],[663,407],[705,401],[775,231],[815,228]],
+ mountain:[[403,257],[448,255],[628,410],[684,410],[775,210]]
+};
+const seasonPaletteSoul={
+ spring:{tint:0xfff4f4,color:0xf2b6c8,light:0xffe8e2},
+ summer:{tint:0xf0fff0,color:0x86b972,light:0xf0d790},
+ autumn:{tint:0xffe6bf,color:0xd68d48,light:0xf3c36e},
+ winter:{tint:0xe5f1ff,color:0xe2eef4,light:0xf8fcff}
+};
+export function seasonScenerySoul(mode,season,enabled=true){
+ if(!enabled||!Object.hasOwn(seasonPatchesSoul,mode)||!Object.hasOwn(seasonPaletteSoul,season))return null;
+ return {season,...seasonPaletteSoul[season],points:seasonPatchesSoul[mode]};
+}
+
 // BEGIN LIVING WORLD IV PURE
 const natureClues={
  rabbit:['草叶间有轻轻的动静。','林兔就在草边，慢慢靠近。'],
@@ -808,6 +826,7 @@ export function createGame(readState, options = {}) {
       this.perfR05=createPerfR05();this.perfCountsR05={hits:0,misses:0,evictions:0,sceneChanges:0,idleReclaimed:0};this.reduceQueryR14=window.matchMedia('(prefers-reduced-motion: reduce)');this.lastSweepR14=0;this.startupMsR05=Math.max(0,performance.now()-this.preloadStartR05);
       this.land = this.add.image(0, 0, 'court').setDepth(-2000);
       this.groundDetail = this.add.graphics().setDepth(-1100);
+      this.seasonGroundSoul=this.add.graphics().setDepth(-621);this.seasonStampSoul=null;
       this.breezeR04=this.add.graphics().setDepth(-619);this.airR04=this.add.graphics().setDepth(980);this.breezeTickR04=null;
       this.floor = this.add.graphics().setDepth(-1000);
       this.waterSurface = this.add.graphics().setDepth(-638);
@@ -1118,7 +1137,7 @@ export function createGame(readState, options = {}) {
         this.occlusion.clear();
         this.traces=[];this.steps.clear();
         this.land.setTexture(!battle?this.landscape474(mode,land):land);
-        this.land.clearTint();
+        this.land.clearTint();this.seasonGroundSoul.clear();this.seasonStampSoul=null;
         if (battle) this.land.setPosition(500, 293 * pitch).setDisplaySize(1140, 937 * pitch);
         else if(['interior','bedroom','kitchen60','town','sea','island','park','forest','mountain','cave','yard60','coastfarm','bamboo','lostruins','hiddenbay'].includes(mode))this.land.setPosition(600,300*pitch).setDisplaySize(1000,600*pitch);
         else this.land.setPosition(600, 277 * pitch).setDisplaySize(1370, 1080 * pitch);
@@ -1257,6 +1276,7 @@ export function createGame(readState, options = {}) {
       if(!battle&&!state?.party&&state?.atmosphere){this.drawAtmosphere(state,mode,t,dt);this.drawUmbrellas(actors,state,mode);const clue=nearbyNatureClue(state,me,mode);if(clue)this.ambientBubble('nature-clue',[clue.line],...clue.point,state.now||0,7);}
       else {this.land.clearTint();this.ambientShade=0;this.weatherOpacity=0;this.weather475=null;this.light475=null;}
       if(mode==='sea'&&me){const leader=actors.find(p=>p.id===state.bond?.leader);if(leader)this.label('boat-label','双人航行 · '+leader.name+' 掌舵',leader.x+11,leader.y*pitch-91,'#ffe5ad',12);}
+      this.drawSeasonSoul(mode,state?.atmosphere?.season,!battle&&!state?.party);
       if(!battle&&me)this.applyOcclusion(actors,id,dt);
       this.drawCurtainsR04(state,mode,t);
       this.drawLivingWorld(state,mode,t,dt,!!battle);
@@ -1434,6 +1454,34 @@ export function createGame(readState, options = {}) {
       }
     }
 
+    drawSeasonSoul(mode,season,enabled){
+      const plan=seasonScenerySoul(mode,season,enabled),stamp=plan?mode+':'+season:'none';
+      if(this.seasonStampSoul===stamp)return;
+      this.seasonStampSoul=stamp;const g=this.seasonGroundSoul;g.clear();
+      if(!plan){this.land.clearTint();return;}
+      this.land.setTint(plan.tint);
+      // Static ground detail works in reduced-motion and economy mode, bounded to 8 patches.
+      for(const [i,[x,y]] of plan.points.entries()){
+        const py=y*pitch;
+        if(season==='winter'){
+          g.fillStyle(plan.color,.48).fillEllipse(x,py,27,9);
+          g.fillStyle(plan.light,.73).fillEllipse(x-5,py-2,12,4);
+        }else if(season==='spring'){
+          for(let j=0;j<3;j++){
+            const px=x+(j-1)*7,yy=py+(j%2)*3;
+            g.fillStyle(plan.color,.84).fillEllipse(px,yy,5,3);
+            g.fillStyle(plan.light,.9).fillCircle(px,yy,1.1);
+          }
+        }else if(season==='summer'){
+          g.fillStyle(plan.color,.45).fillEllipse(x,py,23,7);
+          g.fillStyle(plan.light,.83).fillCircle(x+5,py-2,1.6);
+        }else{
+          for(let j=0;j<3;j++){
+            g.fillStyle(j%2?plan.light:plan.color,.83).fillEllipse(x+(j-1)*8,py+(j%2)*4,6,3);
+          }
+        }
+      }
+    }
     drawAtmosphere(state,mode,t,dt){
       const a=state.atmosphere,layer=this.atmosphereLayer,indoor=indoor60(mode)||mode==='cave',reduce=this.reduceQueryR14?.matches??false;
       const light=this.light475||daylight475(a.hour,mode),night=light.night;

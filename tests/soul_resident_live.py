@@ -59,7 +59,9 @@ def run(browser):
         a.bring_to_front()
         mobile.tap_world(a,'smith','npc')
         a.locator('#npcDialog').wait_for(state='visible',timeout=30000)
-        assert '阿岩' in a.locator('#npcTitle').inner_text()
+        # Name and occupation are separate DOM fields; wait for the actual server response.
+        a.wait_for_function("""()=>document.querySelector('#npcDialog').open&&document.querySelector('#npcTitle').textContent.startsWith('铁匠')&&document.querySelector('#npcLine').getAttribute('aria-label')!=='正在等待居民回应'""",timeout=5000)
+        assert '阿岩' in a.locator('#npcName').inner_text()
         a.screenshot(path=str(OUT/'soul-i-dialogue-landscape.png'))
         assert not sa['errors'] and not sb['errors'],(sa['errors'],sb['errors'])
         report={'fixture':False,'environment':'headless Chromium SwiftShader','sharedSamples':len(common),'speech':shots,'samples':[{'now':t,'npcs':ca[t]} for t in sorted(common)[::max(1,len(common)//20)]]}
