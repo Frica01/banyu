@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {todayIdeasR02,indoorFrameR02,homecomingGreetingR02,hearthPresenceR02,hearthSeatR02,hearthPortionR02,dateSuggestionR02} from '../static/world25.js';
+import {todayIdeasR02,indoorFrameR02,homecomingGreetingR02,hearthPresenceR02,hearthSeatR02,hearthPortionR02,dateSuggestionR02,memoryReviewSeasonsR02} from '../static/world25.js';
 const fixture=(mode='duo',partner=true)=>({world:{mode},players:[{id:0,scene:'home'},...(partner?[{id:1,scene:'home'}]:[])],dates57:{active:null},atmosphere:{weather:'clear'}});
 test('recommendations use actual mode and partner availability without forcing tasks',()=>{
  const solo=todayIdeasR02(fixture('solo',false),0);
@@ -64,4 +64,13 @@ test('date suggestions respect real proximity, nine spots, unlocks and weather w
  s.atmosphere.phase='dusk';assert.equal(dateSuggestionR02(s,0).id,'sunset');s.players.forEach(p=>Object.assign(p,{x:800,y:450}));assert.match(dateSuggestionR02(s,0).reason,/两人已经抵达/);
  assert.equal(s.dates57.spots.length,9);for(const k of ['combat','party','activity','race','invite','bond'])assert.equal(dateSuggestionR02({...s,[k]:{}},0),null);
  s.players.pop();assert.equal(dateSuggestionR02(s,0),null);s.world.mode='solo';assert.match(dateSuggestionR02(s,0).reason,/你已在附近/);s.dates57.spots.forEach(q=>q.unlocked=false);assert.equal(dateSuggestionR02(s,0),null);
+});
+
+test('review indexes only recorded seasons, preserves unknown, and never mutates archive',()=>{
+ const v={tab:'review',year:2026,total:5,seasonCounts:{winter:1,spring:2,unknown:2,summer:0,autumn:0,fake:90}};
+ const before=JSON.stringify(v);
+ assert.deepEqual(memoryReviewSeasonsR02(v),[{season:'spring',label:'春日',count:2,year:2026},{season:'winter',label:'冬日',count:1,year:2026},{season:'unknown',label:'未记录季节',count:2,year:2026}]);
+ assert.equal(JSON.stringify(v),before);assert.deepEqual(memoryReviewSeasonsR02({...v,seasonCounts:{}}),[]);
+ assert.deepEqual(memoryReviewSeasonsR02({...v,tab:'letters'}),[]);assert.deepEqual(memoryReviewSeasonsR02({...v,year:'2026'}),[]);
+ assert.deepEqual(memoryReviewSeasonsR02({...v,seasonCounts:{spring:-1,summer:'2',winter:1.5}}),[]);
 });

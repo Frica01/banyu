@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-05，HEART REVOLUTION III · 平凡浪漫，独立累计候选；main 5b8e738 不变。
+> 2026-12-05，HEART REVOLUTION IV · 岁岁相伴，独立累计候选；main 5b8e738 不变。
 
 ## 0. 快照
 - repo Frica01/banyu；本阶段实际 main 2e138d23c40d9d1689002351c704db416f307f60 / tree c6561dc56f1e4fe5bda50696448854b0332ffe86；APK V4 专项 47319366253 三项 success，正式签名 47330051255 success，归档 main 2e138d23c40d9d1689002351c704db416f307f60。旧整游戏 SMART 47319366322 failure（独立 FULL 收据缺失），本次单次 V4 例外已结束，不用于新玩法/整游戏发布。公网/实体机未独立验收。
@@ -93,9 +93,9 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 
 ## HEART REVOLUTION · 当前候选
 
-## HEART REVOLUTION III · 平凡浪漫（2026-12-05）
-- 独立累计候选 heart-revolution/03-romance，父 PR50 ce9714cae9bc7b590802921a5ff2bd578a3bf1d1；SOUL 精确 FULL47499827566 七项成功（PR50账本）；II 47501466428 3/4 成功，24 Python+6 Node、真实做饭/座位/重启份额及同意/取消/回忆四项 PASS；I browser recheck 实际 PASS，artifact15925001985；II 离线拼接浏览器脚本在 $ 未定义时失败，尚未进入产品断言，不降门禁、不改候选来迎合夹具，改用实际 HTTP/模块浏览器复验。main 5b8e738abf2dba3475ef85a018343d556024b6b9 不动。
-- III 复用 dates57 九地点、解锁/实时位置/昼夜天气；已到达的地点优先，其次雨雾室内、晴夜观星/烟花、黄昏码头、日间花园等。仅建议，不自动导航/邀请/开始/写回忆，不限时，九地点原序保留，锁定地点导航禁用；双人错峰从约会页面直达原回家看看。窄横屏地点改三列、36px 按钮；原纪念卡仅展示已保存的真实季节（旧未知不推算）。保持原双方同意、活动、存档、奖励和协议；Node 新增语义断言，实际浏览器/WS 专项待验，累计 FULL 保留。
-- IV 岁岁相伴：核查原 memories60、纪念卡、时光信箱、季节和共同回顾，优先真实生活回顾、可自愿回看已有记录，不建登录计数/感情评分/虚假回忆/强制任务；复查本轮专项和 II 剩余浏览器，不合并、不升级、不重打APK、不部署。
+## HEART REVOLUTION IV · 岁岁相伴（2026-12-05）
+- 独立累计候选 heart-revolution/04-years，父 PR51 341cbe24ed22e1da3a9c0bb18b9a09243b1a3e36；III 47503058833 三作业成功，15 Python+7 Node、8 项真实约会 WS PASS，artifact15925008139 七张图与JSON已下载目视（双人阅读实际、九卡、锁定、错峰回顾，隔离家具/坐标夹具，软件WebGL），II 旧离线加载失败已由实际 HTTP 替代补验；未确认新产品失败，不改前序候选。SOUL 精确FULL47499827566 七项成功历史证据保留，不作为新SHA收据。main 5b8e738abf2dba3475ef85a018343d556024b6b9 不动。
+- IV 仅客户端：年度回顾改生活书页，可点击实际有记录的春夏秋冬及未知季节，沿原服务器 timeline/year/season 分页筛选，亦可翻阅全年；空白年份不催促/补写；首末收录按服务器既有顺序展示，单条只展示一次，分类计数默认折叠仅供查阅，年度页码修正为1/1。原时间轴/珍藏/纪念卡/封存信/导出与权限、服务器、存档、协议、奖励均不变；明确来信到期可随时打开、无过期。新增 Node 回归，实际浏览器与原信件 WS 回归待验；共享客户端累计 FULL 保留。
+- FINAL 心之归处：仅累计验收 I–IV，复查新专项/实际截图、旧证据闭包和精确候选原 FULL 七项；仅修确认失败项；原门禁满足后冻结，不新增功能、不合并main、不升级、不重打正式APK、不部署。缺新独立 FULL 时经现有手动入口接力，不重复盲跑。
 
-II 详情见固定父提交 ce9714cae9bc7b590802921a5ff2bd578a3bf1d1 的 CONTEXT.md 及 PR50 账本；SOUL 历史见固定 3fd69bf4418f52d4de91fc83aee57b9db0f2c260 CONTEXT.md、docs/SOUL-REVOLUTION.md、PR48 验收账本。原开放风险与发布门禁保留。
+III 详情见固定父提交 341cbe24ed22e1da3a9c0bb18b9a09243b1a3e36 的 CONTEXT.md 及 PR51 账本；SOUL 历史见固定 3fd69bf4418f52d4de91fc83aee57b9db0f2c260 CONTEXT.md、docs/SOUL-REVOLUTION.md、PR48 验收账本。原开放风险与发布门禁保留。

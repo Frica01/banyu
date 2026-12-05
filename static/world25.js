@@ -149,6 +149,15 @@ export function todayIdeasR02(state,id){
   if(ideas.length<3)add('journey','随心探索','查看可自由前往的生活与探索地点。');
   return ideas.slice(0,3);
 }
+// HEART IV: a review is an index into existing shared records, not an achievement.
+export function memoryReviewSeasonsR02(view){
+  if(view?.tab!=='review'||!Number.isInteger(view.year)||view.year<1900||view.year>9999)return [];
+  const seasons={spring:'春日',summer:'夏日',autumn:'秋日',winter:'冬日',unknown:'未记录季节'};
+  return Object.entries(seasons).flatMap(([season,label])=>{
+    const count=view.seasonCounts?.[season];
+    return Number.isInteger(count)&&count>0?[{season,label,count,year:view.year}]:[];
+  });
+}
 export function indoorFrameR02(width,height){
   // Painted room footprint x=240..960, y=66..399; keep a margin for interaction labels.
   return {zoom:Math.min(width/820,height/433,1.85),x:600,y:232};

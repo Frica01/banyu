@@ -1,7 +1,7 @@
 import {setupApkDownload} from './apk-download.js';
 import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07, natureAnimalAction, wildCanInteract, natureActionLabel, natureStatus} from './engine.js?v=60.8-rebirth-final&ui=soul4';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
-import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, homecomingGreetingR02, hearthPresenceR02, hearthSeatR02, hearthPortionR02, dateSuggestionR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06&ui=heart3';
+import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, homecomingGreetingR02, hearthPresenceR02, hearthSeatR02, hearthPortionR02, dateSuggestionR02, memoryReviewSeasonsR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06&ui=heart4';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -2366,13 +2366,13 @@ function loadMemory60(){
  if(memory60Pending)return;const y=Number($('#memory60Year').value)||0;
  memory60Send('list',{tab:memory60Tab,page:memory60Page,group:$('#memory60Group').value,season:$('#memory60Season').value,year:memory60Tab==='review'?(y||new Date().getUTCFullYear()):y});
 }
-function selectMemory60(tab){
+function selectMemory60(tab,filters={}){
  if(memory60Pending)return;memory60Tab=tab;memory60Page=0;memory60Data=null;$('#memory60Feedback').textContent='';
- $('#memory60Group').value='all';$('#memory60Season').value='all';$('#memory60Year').replaceChildren(new Option('所有年份','0'));
+ $('#memory60Group').value='all';$('#memory60Season').value=filters.season||'all';$('#memory60Year').replaceChildren(new Option('所有年份','0'));if(Number.isInteger(filters.year)&&filters.year>=1900&&filters.year<=9999){$('#memory60Year').append(new Option(filters.year+' 年（UTC）',String(filters.year)));$('#memory60Year').value=String(filters.year);}
  for(const b of all('[data-memory60]'))b.setAttribute('aria-pressed',String(b.dataset.memory60===tab));
  for(const [key,v] of [['Moment','timeline'],['Letter','letters'],['Cover','album'],['Review','review']])$('#memory60'+key).hidden=tab!==v;
  $('#memory60Group').hidden=!['timeline','album'].includes(tab);$('#memory60Season').hidden=!['timeline','album'].includes(tab);$('#memory60Year').hidden=tab==='letters';
- $('#memory60List').replaceChildren();$('#memory60Summary').textContent='正在打开记忆…';loadMemory60();
+ $('#memory60List').replaceChildren();$('#memory60List').scrollTop=0;$('#memory60Summary').textContent='正在打开记忆…';loadMemory60();
 }
 function openMemory60(){if(memoryBusy())return;const solo=soloPlay();$('#memory60Title').textContent=solo?'我的生活手账':'岁月有痕';$('[data-memory60=album]').textContent=solo?'个人纪念册':'共同纪念册';$('#memory60Letter h3').textContent=solo?'写给未来的自己':'写给未来的她 / 他';$('#memory60Letter p').textContent=solo?'在开启时间之前，标题和正文保持封存。没有到期删除。':'在开启时间之前，伙伴看不到标题和正文。没有到期删除。';$('#memory60Cover h3').textContent=solo?'我的纪念册':'我们的纪念册';$('#memory60Name').placeholder=solo?'例如：今天的海风很温柔':'例如：她给我留了一份晚餐';resetForDialog();document.body.classList.remove('more-open');$('#moreToggle').setAttribute('aria-expanded','false');if(!$('#memory60Dialog').open)$('#memory60Dialog').showModal();selectMemory60('timeline');}
 function receiveMemory60(m){
@@ -2404,10 +2404,16 @@ function renderMemory60(){
  const yearSelect=$('#memory60Year'),selected=v.tab==='review'?String(v.year):yearSelect.value;
  yearSelect.replaceChildren();if(v.tab!=='review')yearSelect.append(new Option('所有年份','0'));for(const y of v.years||[])yearSelect.append(new Option(y+' 年（UTC）',String(y)));if(v.tab!=='letters')yearSelect.value=Array.from(yearSelect.options).some(o=>o.value===selected)?selected:yearSelect.options[0]?.value||'0';
  $('#memory60Summary').textContent=(v.tab==='letters'?'时光信件 · ':v.tab==='review'?v.year+' 年 · ':v.tab==='album'?(soloPlay()?'个人珍藏 · ':'共同珍藏 · '):'真实生活记录 · ')+v.total+' 条'+(v.tab==='timeline'?`（总计 ${v.count}/${v.limit}${v.full?' · 已满，后续自动记录暂停':''}）`:'');
- if(v.tab==='review'){const grid=dateEl('div','','memory60-review-grid');for(const [k,n] of Object.entries(v.counts||{})){const box=dateEl('div','','memory60-review-stat');box.append(dateEl('strong',String(n)),dateEl('small',memory60Kinds[k]||k));grid.append(box);}list.append(grid);const seasonSummary=Object.keys(memory60Seasons).filter(k=>v.seasonCounts?.[k]).map(k=>(k==='unknown'?'未记录季节':memory60Seasons[k]+'季')+' '+v.seasonCounts[k]+' 条');if(seasonSummary.length)list.append(dateEl('p','岛屿四季 · '+seasonSummary.join(' · '),'memory60-season-review'));if(v.items.length)list.append(dateEl('h3','这一年的首尾记录'));}
+ if(v.tab==='review'){
+  const book=dateEl('section','','memory60-review-book');
+  book.append(dateEl('h3',v.year+' · '+(soloPlay()?'我的生活书页':'我们的生活书页')),dateEl('p',v.total?'不必是特别的日子。每一页，都是曾经真实留下的记录。':'这一年还没有记录。不需要补写，也不必赶时间。'));
+  if(v.total){const row=dateEl('div','','memory60-review-links');for(const season of memoryReviewSeasonsR02(v)){const b=dateButton(season.label+' · '+season.count+' 条',()=>selectMemory60('timeline',{year:season.year,season:season.season}));b.dataset.reviewSeason=season.season;row.append(b);}const allYear=dateButton('翻阅这一年',()=>selectMemory60('timeline',{year:v.year,season:'all'}));allYear.dataset.reviewSeason='all';row.append(allYear);book.append(row);}
+  list.append(book);
+  if(v.total){const detail=dateEl('details','','memory60-review-detail');detail.append(dateEl('summary','记录分类（仅用于查阅）'));const grid=dateEl('div','','memory60-review-grid');for(const [k,n] of Object.entries(v.counts||{})){const box=dateEl('div','','memory60-review-stat');box.append(dateEl('strong',String(n)),dateEl('small',memory60Kinds[k]||k));grid.append(box);}detail.append(grid);list.append(detail);}
+ }
  if(!v.items.length)list.append(dateEl('p',v.tab==='letters'?(soloPlay()?'还没有时光来信。可以写给未来的自己。':'还没有时光来信。可以写一封给未来的伙伴。'):'这里还没有记录。日子会慢慢填满它。','memory60-empty'));
- for(const e of v.items){if(v.tab!=='letters'){list.append(memory60Card(e,v));continue;}const own=e.by===id,card=dateEl('article','','memory60-card memory60-envelope');card.append(dateEl('small',(soloPlay()?'寄给未来的自己':own?'寄给伙伴':'来自 '+e.name)+' · '+new Date(e.at*1000).toLocaleDateString()),dateEl('h3',e.title||(e.ready?'一封等待打开的信':'一封封存的信')),dateEl('p','开启时间：'+new Date(e.open_at*1000).toLocaleString()));if(e.text)card.append(dateEl('p',e.text));card.append(dateEl('small',e.opened?'已经打开':e.ready?'已到开启时间':'等待未来的那一天'));if((!own||soloPlay())&&e.ready&&!e.opened)card.append(dateButton('亲手打开',()=>memory60Send('open',{id:e.id})));list.append(card);}
- const pages=Math.max(1,Math.ceil(v.total/20));$('#memory60Page').textContent=`${v.page+1} / ${pages}`;$('#memory60Prev').disabled=v.page===0||v.tab==='review';$('#memory60Next').disabled=v.page+1>=pages||v.tab==='review';
+ for(const [index,e] of v.items.entries()){if(v.tab!=='letters'){if(v.tab==='review')list.append(dateEl('h3',v.items.length===1?'这一年的唯一收录记录':index===0?'这一年的首条收录':'这一年的末条收录','memory60-review-caption'));list.append(memory60Card(e,v));continue;}const own=e.by===id,card=dateEl('article','','memory60-card memory60-envelope');card.append(dateEl('small',(soloPlay()?'寄给未来的自己':own?'寄给伙伴':'来自 '+e.name)+' · '+new Date(e.at*1000).toLocaleDateString()),dateEl('h3',e.title||(e.ready?'一封等待打开的信':'一封封存的信')),dateEl('p','开启时间：'+new Date(e.open_at*1000).toLocaleString()));if(e.text)card.append(dateEl('p',e.text));card.append(dateEl('small',e.opened?'已经打开':e.ready?'已到开启时间，可随时打开':'等待未来的那一天 · 不会过期'));if((!own||soloPlay())&&e.ready&&!e.opened)card.append(dateButton('亲手打开',()=>memory60Send('open',{id:e.id})));list.append(card);}
+ const pages=v.tab==='review'?1:Math.max(1,Math.ceil(v.total/20));$('#memory60Page').textContent=`${v.page+1} / ${pages}`;$('#memory60Prev').disabled=v.page===0||v.tab==='review';$('#memory60Next').disabled=v.page+1>=pages||v.tab==='review';
 }
 for(const b of all('[data-memory60]'))b.onclick=()=>selectMemory60(b.dataset.memory60);
 for(const b of all('[data-cover60]'))b.onclick=()=>memory60Send('cover',{value:b.dataset.cover60});
