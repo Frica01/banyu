@@ -13,6 +13,7 @@ jobs:
       - name: Pin exact original candidate
         run: |
           git show HEAD:android/tests/heart-boot-health.sh > "$RUNNER_TEMP/heart-boot-health.sh"
+          git fetch --no-tags --depth=1 origin edc550ce331fa75191490cc7bd97630615c1c0e5
           git checkout --detach edc550ce331fa75191490cc7bd97630615c1c0e5
           test "$(git rev-parse HEAD)" = "edc550ce331fa75191490cc7bd97630615c1c0e5"
           test "$(git rev-parse HEAD^{tree})" = "f8c4211e119e39e13f89af12263e7d5e9de9957a"
@@ -67,3 +68,31 @@ jobs:
           path: android-evidence/
           if-no-files-found: warn
 
+
+  mobile-hit-diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin original candidate and preserve original test
+        run: |
+          git show HEAD:tests/heart_mobile_hit_diagnostic.py > "$RUNNER_TEMP/heart_mobile_hit_diagnostic.py"
+          git fetch --no-tags --depth=1 origin edc550ce331fa75191490cc7bd97630615c1c0e5
+          git checkout --detach edc550ce331fa75191490cc7bd97630615c1c0e5
+          test "$(git rev-parse HEAD)" = "edc550ce331fa75191490cc7bd97630615c1c0e5"
+          test "$(git rev-parse HEAD^{tree})" = "f8c4211e119e39e13f89af12263e7d5e9de9957a"
+          git diff --exit-code
+          git diff --cached --exit-code
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Three real isolated sessions with original combat assertions and same-tick evidence
+        run: PYTHONPATH=tests python "$RUNNER_TEMP/heart_mobile_hit_diagnostic.py"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heart-mobile-hit-diagnostic-evidence
+          path: screenshots/v64rebirth/
+          if-no-files-found: warn
