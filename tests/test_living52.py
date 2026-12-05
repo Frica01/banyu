@@ -158,3 +158,31 @@ class Living52(unittest.TestCase):
                 seen[n['id']].add(first['topics'][1]['line'])
         self.assertTrue(all(len(lines)==4 for lines in seen.values()))
         self.assertEqual(self.w,before)
+
+    def test_optional_anecdote_context_read_only_and_repeatable(self):
+        from copy import deepcopy
+        before=deepcopy(self.w)
+        for i,season in enumerate(a.SEASONS):
+            for weather in ('clear','rain','mist'):
+                for phase in ('dawn','day','dusk','night'):
+                    t=i*a.SEASON_DAYS*a.DAY+120
+                    c={**a.clock(t),'weather':weather,'phase':phase}
+                    with patch.object(a,'clock',return_value=c):
+                        for n in a.npc_positions(t):
+                            for p in (self.p,self.q):p.update(scene=n['scene'],x=n['x'],y=n['y'])
+                            key=n['id'];first=a.conversation(self.r,self.p,key,t);second=a.conversation(self.r,self.q,key,t)
+                            self.assertEqual(first,second)
+                            self.assertEqual(first['anecdote'],a.resident_anecdote(key,c))
+                            self.assertIn(a.SEASON_LINES[season][a.SEASON_NPCS.index(key)],first['anecdote'])
+                            self.assertEqual(len(first['topics']),2)
+                            self.assertEqual(first,a.conversation(self.r,self.p,key,t))
+                            self.p['x']+=200
+                            self.assertNotIn('anecdote',a.conversation(self.r,self.p,key,t))
+        self.assertEqual(before,self.w)
+        self.r['players']={'a':self.p};self.w['mode']='solo'
+        before=deepcopy(self.w);n=a.npc_positions(120)[0]
+        self.p.update(scene=n['scene'],x=n['x'],y=n['y'])
+        self.assertIn('anecdote',a.conversation(self.r,self.p,n['id'],120))
+        self.assertEqual(before,self.w)
+        self.r['combat']={'mode':'dungeon'}
+        self.assertNotIn('anecdote',a.conversation(self.r,self.p,n['id'],120))

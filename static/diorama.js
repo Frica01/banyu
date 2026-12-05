@@ -1,5 +1,5 @@
 import {setupApkDownload} from './apk-download.js';
-import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07, natureAnimalAction, wildCanInteract, natureActionLabel, natureStatus} from './engine.js?v=60.8-rebirth-final&ui=soul3';
+import {createGame, clampViewZoomR07, wheelZoomR07, createPinchR07, natureAnimalAction, wildCanInteract, natureActionLabel, natureStatus} from './engine.js?v=60.8-rebirth-final&ui=soul4';
 import {setupRenderModes, baseRendererPreference, baseQuality476} from './renderer40.js?v=60.8-bugfix06';
 import {furniturePos, interiorSlots, farm, regions, spots, trailPoints, terrainRoute, terrainValid, segmentClear, todayIdeasR02, advanceTapR12, tapVectorR12} from './world25.js?v=60.8-bugfix06';
 
@@ -1703,6 +1703,7 @@ $('#npcLine').onclick=()=>{clearInterval(conversationTyping);$('#npcLine').textC
 function conversationButton(label,handler){const b=document.createElement('button');b.textContent=label;b.onclick=handler;return b;}
 function showConversationTopics(){if(!conversation)return;writeConversationLine(conversation.line);const root=$('#npcOptions');root.replaceChildren();$('#npcBack').hidden=true;
  for(const topic of conversation.topics)root.append(conversationButton(topic.label,()=>{writeConversationLine(topic.line);root.replaceChildren();$('#npcBack').hidden=false;if(topic.destination&&topic.destination!==me()?.scene)root.append(conversationButton('查看前往'+placeName(topic.destination)+'的路线',()=>{$('#npcDialog').close();mapSelected=topic.destination;openMap(true);}));}));
+ if(typeof conversation.anecdote==='string'&&conversation.anecdote)root.append(conversationButton('听一段岛上小事',()=>{writeConversationLine(conversation.anecdote);root.replaceChildren();$('#npcBack').hidden=false;}));
  if(state.collections58?.catalog?.some(q=>q.id==='story_'+conversation.npc))root.append(conversationButton('听听生活故事',()=>send({type:'collection58',action:'story',item:'story_'+conversation.npc})));
  const farewell=conversationButton('下次再聊',()=>$('#npcDialog').close());farewell.classList.add('npc-farewell');root.append(farewell);
 }

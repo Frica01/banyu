@@ -1317,3 +1317,7 @@ body.hybrid-layout.battle-mobile:not(.battle-finished) #towerActions button smal
 .memory60-season-review{font-size:12px;line-height:1.6;color:#675d50}
 .memory60-filter #memory60Season{min-width:92px}
 @media(max-height:520px) and (orientation:landscape){.memory60-filter #memory60Season{flex:1 0 100%;min-height:36px}}
+
+/* SOUL IV: memory header contrast in the actual narrow landscape capture. */
+body.hybrid-layout #memory60Dialog .dialog-header-r11{background:var(--m60-paper);color:#493f35;border-color:var(--m60-edge)}
+body.hybrid-layout #memory60Dialog .dialog-header-r11 .dialog-title-r11{color:#493f35}

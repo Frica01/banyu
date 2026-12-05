@@ -15,6 +15,32 @@ SEASON_LINES={
 }
 SEASON_NPCS=('smith','vendor','fisher','walker','guide')
 
+# SOUL IV: authored anecdotes, not events that write progress.
+# Each resident has a bright, quiet and wet-weather anecdote. A second line
+# reflects the actual island season; no timed unlock, reward or new actor.
+RESIDENT_ANECDOTES={
+ 'smith':('有回小满的篮子提手坏了，我顺手修了。后来她带来一壶茶。','我喜欢收工后把小锤子放回原处。炉边安静下来，一天也就圆满了。','下雨时总想起师傅的话：好工具要慢慢养，日子也是。'),
+ 'vendor':('我以前把最好看的番茄摆在最前面。现在也会给晚来的客人留一个。','收摊后有时会给邻居送一篮剩下的蔬果。空篮子拿回来，心里倒是满满的。','雨天集市的人少一些，正适合把旧竹篮修一修。'),
+ 'fisher':('第一次学打结时我把绳子绕成一团。后来才懂，慢一点反而不容易乱。','收好渔网之后，我最喜欢坐在岸边听水声。海也有自己的休息时间。','雾雨天让我想起老船长常说的话：看不清远方，就先照顾好身边的人。'),
+ 'walker':('我在笔记里留过一张落叶书签。它不值钱，却让我记起那天散步的心情。','走过好多次同一条小径，才发现熟悉的地方也能看出新意。','有一回躲雨时，我听了好久叶子上的水声。那次没有走很远，却很开心。'),
+ 'guide':('以前总想走到最高处才算旅行。现在路过一块舒服的石头，也愿意停一停。','山间的路标不只指向远方，也提醒我们记得回家。','雨雾中的山路最适合放慢脚步。不必赶路，安全回去就是好旅行。'),
+}
+NATURE_ANECDOTES={
+ 'rabbit':('林兔在草边停留。轻轻看看，不必打扰它。','林兔在草边停留。熟悉的小访客也值得再看一眼。'),
+ 'bird':('山雀在枝头停歇。给它留一点安静的空间。','山雀在枝头停歇。停下脚步，留意这片林间的宁静。'),
+ 'firefly':('点点微光照亮林间。让小小的光留在夜色里。','点点微光照亮林间。不必追逐，静静看看就好。'),
+ 'snail':('蜗牛沿湿润的石边慢慢前行。不着急，它有自己的节奏。','蜗牛沿湿润的石边慢慢前行。雨后的世界也有自己的小旅行。'),
+}
+
+def resident_anecdote(key,c):
+    variant=2 if c['weather'] in ('rain','mist') else 1 if c['phase'] in ('dusk','night') else 0
+    season=c['season'] if c.get('season') in SEASONS else season_for_day(c.get('day',0))
+    return RESIDENT_ANECDOTES[key][variant]+' '+SEASON_LINES[season][SEASON_NPCS.index(key)]
+
+def nature_anecdote(key,c):
+    # Shared deterministic selection; all variants remain revisitable.
+    return NATURE_ANECDOTES[key][(c['day']+SEASONS.index(c['season']))%2]
+
 def season_for_day(day):
     return SEASONS[(day//SEASON_DAYS)%len(SEASONS)]
 
@@ -263,9 +289,10 @@ def ecology_handle(r,p,m,t):
         if key not in WILDLIFE:return '未知动物'
         s,xy,name,condition=WILDLIFE[key]
         if scene!=s or not navigation.unlocked(w,s) or not life.close(p,xy,65):return '请走近观察地点'
-        if not wildlife_visible(condition,clock(t)):return '动物暂未出现，随缘下次再来'
+        c=clock(t)
+        if not wildlife_visible(condition,c):return '动物暂未出现，随缘下次再来'
         if key in d['observed']:
-            moment={'rabbit':'林兔在草边停留。','bird':'山雀在枝头停歇。','firefly':'点点微光照亮林间。','snail':'蜗牛沿湿润的石边慢慢前行。'}[key]
+            moment=nature_anecdote(key,c)
             return '再次观察'+name+' · '+moment+'（已收录，无重复奖励）'
         d['observed'][key]=t;exploration.record(w,'wildlife','发现'+name,t,scene=s)
         return '共同图鉴收录'+name
@@ -313,4 +340,4 @@ def conversation(r,p,key,t):
     context='你们一起来了，真好。' if together else '一个人散步也很不错。'
     if quest['status']=='done':context+=' 谢谢你们上次的帮忙。'
     elif quest['status']=='active':context+=' 上次的委托不用着急。'
-    return {'npc':key,'name':npc['name'],'asset':npc['asset'],'scene':npc['scene'],'title':title,'routine':npc['routineLabel'],'line':greeting+' '+npc['routineLine']+' '+context+' '+base,'topics':[{'label':'附近有什么好去处？','line':road,'destination':dest},{'label':'聊聊自然与生活','line':nature+' '+seasonal}], 'quest':quest}
+    return {'npc':key,'name':npc['name'],'asset':npc['asset'],'scene':npc['scene'],'title':title,'routine':npc['routineLabel'],'line':greeting+' '+npc['routineLine']+' '+context+' '+base,'topics':[{'label':'附近有什么好去处？','line':road,'destination':dest},{'label':'聊聊自然与生活','line':nature+' '+seasonal}], 'anecdote':resident_anecdote(key,c), 'quest':quest}

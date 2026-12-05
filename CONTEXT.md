@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-05，SOUL REVOLUTION III · 岁月留痕，独立累计候选；main 5b8e738，尚待验收。
+> 2026-12-05，SOUL REVOLUTION IV · 不期而遇，独立累计候选；main 5b8e738，尚待验收。
 
 ## 0. 快照
 - repo Frica01/banyu；本阶段实际 main 2e138d23c40d9d1689002351c704db416f307f60 / tree c6561dc56f1e4fe5bda50696448854b0332ffe86；APK V4 专项 47319366253 三项 success，正式签名 47330051255 success，归档 main 2e138d23c40d9d1689002351c704db416f307f60。旧整游戏 SMART 47319366322 failure（独立 FULL 收据缺失），本次单次 V4 例外已结束，不用于新玩法/整游戏发布。公网/实体机未独立验收。
@@ -93,9 +93,9 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 
 ## SOUL REVOLUTION · 当前候选
 
-## SOUL REVOLUTION III · 岁月留痕（2026-12-05）
-- 累计候选 soul-revolution/03-memories，父 PR46 17f41d5ccc740df1f729cbad97f188a460c390fd；main 5b8e738abf2dba3475ef85a018343d556024b6b9 不变。II SMART 47493028139 FAST/Android Config 成功、FULL receipt 缺失；诊断 47493125705 回归10+8项通过，居民自然时钟双浏览器14个共同样本/真实触摸成功，artifact 15920678887 三图已下载目视，气泡可读、交谈弹窗正确；四季专项因未打开画质设置读取占位文字失败，未取得四季图，仅在诊断候选修正测试，不改渲染。保留全部旧失败及精确 FULL 门禁。
-- 现有 memories60 写入时记录服务器 islandSeason（新自动经历、手写日常、新约会卡），不是当前客户端季节；首次归档只复制约会卡明确已记录的季节，旧历史不补写、不改 ID/原时间/作者/参与者。原时间轴、珍藏、年份、分类、导出、信件权限、容量和幂等不变。四季及未记录季节筛选，卡片色签、年度真实季节计数；庭院季节与岛屿季节分离，不设限时、奖励、签到或假共同经历。新增三项存档/过滤/隐私回归及原约会断言，完整测试和实际浏览器待执行；共享 diorama/后端存档累计 FULL 不降。
-- IV 不期而遇：仅在真实现有居民/自然观察系统上开发可选、可重复、无奖励的小故事，复查 III 及 II 诊断，只修确认失败，保留隐私与无强制节奏；不合并、不升级、不重打APK、不部署。未开发 IV。
+## SOUL REVOLUTION IV · 不期而遇（2026-12-05）
+- 独立累计候选 soul-revolution/04-encounters，父 PR47 7633b715e5291cff8d2add2bbc631cfa971f36b3；main 5b8e738abf2dba3475ef85a018343d556024b6b9 不动。III SMART 47495363217 FAST/Android Config success、FULL receipt 缺失；专项47495477852 三作业 success，12+9逻辑、双客户端真实写入/珍藏/筛选/隐私、四季双渲染器通过。下载 artifact15922531349/15922007950，目视8+2图；四季图为家园季节夹具（自然昼夜不同，非同帧A/B，未覆盖全部场景），手账小横屏固定标题深色对比不足，本轮仅修相关CSS，不修改旧存档或渲染。 
+- 五居民新增独立“听一段岛上小事”入口，15条原创日常轶事按晴日/黄昏夜晚/雨雾选择，再附现行季节语境，保留旧两话题与收藏/委托。四种已有自然动物再次观察提供各2种短句，按日/季节确定性轮换，沿用原距离、可见、解锁、忙碌与冷却验证，首次发现原图鉴及奖励语义不变；重复观察仍私发，读故事不写档、不自动生成回忆、不增加新实体/任务/奖励。两项新回归覆盖全部语境、同场单双人、重复和拒绝，原门禁保留。共享后端/diorama/CSS 累计 FULL，不降低。
+- FINAL 仅累计验收：复查 IV 精确候选和诊断（新故事、旧居民自然交谈、自然重复、标题对比），检查实际产物、必要全七作业与已有风险，确认失败仅精准修复；不新增功能、不合并main、不升级、不重打APK、不部署。正式独立 FULL 当前须项目已有手动入口/受授权调用，不能由诊断替代。
 
-I/II 完整记录见 [docs/SOUL-REVOLUTION.md](docs/SOUL-REVOLUTION.md) 与固定父提交 17f41d5ccc740df1f729cbad97f188a460c390fd 的 CONTEXT.md。原历史、开放风险与发布门禁保留。
+I–III 原记录见 [docs/SOUL-REVOLUTION.md](docs/SOUL-REVOLUTION.md) 和固定父提交 7633b715e5291cff8d2add2bbc631cfa971f36b3 的 CONTEXT.md。原开放风险与发布门禁保留。
