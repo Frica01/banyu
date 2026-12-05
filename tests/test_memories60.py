@@ -32,3 +32,50 @@ class MemoryTests(unittest.TestCase):
     def test_validation(self):
         for title,body,at in [('','x',T+1),('x','',T+1),('x','x',T-1),('x','x',True),('x','x',T+3661*86400)]:self.assertFalse(self.act(self.a,'letter',title=title,text=body,open_at=at)[0])
         self.assertFalse(self.act(self.a,'moment',title='a'*41)[0]);self.assertFalse(self.act(self.a,'cover',value=[])[0])
+
+    def test_island_season_new_records_only(self):
+        from copy import deepcopy
+        from atmosphere import DAY,SEASON_DAYS,SEASONS
+        self.w['exploration']={'journal':[{'kind':'home','title':'旧日','at':T-100}]}
+        self.w['dates57']={'album':[{'id':'legacy','title':'旧约会','at':T-200,'players':[]}]}
+        old=deepcopy(m.data(self.w)['timeline'])
+        self.assertTrue(all('islandSeason' not in e['source'] for e in old))
+        for i,season in enumerate(SEASONS):
+            t=(100000*4+i)*SEASON_DAYS*DAY
+            exploration.record(self.w,'home',season,t)
+            self.assertEqual(m.data(self.w)['timeline'][-1]['source']['islandSeason'],season)
+            self.assertEqual(m.view(self.w,0,{'season':season},t)['total'],1)
+        self.assertEqual(m.data(self.w)['timeline'][:2],old)
+        self.assertEqual(m.view(self.w,1,{'season':'unknown'},T)['total'],2)
+        self.assertEqual(m.view(self.w,0,{},T)['total'],6)
+        for bad in ([],{},None,'rain','SPRING'):
+            self.assertIsNone(m.view(self.w,0,{'season':bad},T))
+        self.assertEqual(m.view(self.w,0,{'tab':'review','year':m.year(t)},t)['seasonCounts'],dict.fromkeys(SEASONS,1))
+
+    def test_moment_season_authority_pin_export_and_privacy(self):
+        from copy import deepcopy
+        from atmosphere import SEASONS,DAY,SEASON_DAYS
+        t=100000*4*DAY*SEASON_DAYS
+        self.b['scene']='interior'
+        self.assertTrue(m.handle(self.r,self.a,{'action':'moment','title':'一起看海','text':'晚安','islandSeason':'winter'},t)[0])
+        d=m.data(self.w);entry=deepcopy(d['timeline'][0])
+        self.assertEqual(entry['source']['islandSeason'],'spring')
+        self.assertEqual(len(entry['source']['present']),2)
+        self.assertTrue(self.act(self.b,'pin',id=entry['id'])[0])
+        self.assertEqual(m.view(self.w,1,{'tab':'album','season':'spring'},t+3*DAY*SEASON_DAYS)['items'],[entry])
+        self.assertEqual(m.view(self.w,0,{'tab':'album','season':'winter'},t)['total'],0)
+        self.assertTrue(self.act(self.a,'letter',title='绝密信件',text='绝密正文',open_at=T+100)[0])
+        exported=m.export_shared(self.w,T)
+        self.assertEqual(exported['timeline'],[entry]);self.assertEqual(exported['album'],[entry])
+        self.assertNotIn('绝密',json.dumps(exported,ensure_ascii=False))
+        self.assertNotIn('islandSeason',d['letters'][0])
+        self.assertNotIn('绝密',json.dumps(m.view(self.w,1,{'tab':'letters'},T),ensure_ascii=False))
+        self.assertEqual(m.view(self.w,1,{'season':'spring'},t)['items'],[entry])
+
+    def test_date_first_archive_explicit_evidence_only(self):
+        self.w['dates57']={'album':[{'id':'a','title':'新约会','at':T,'players':[],'islandSeason':m.island_season(T)}]}
+        exploration.record(self.w,'date','新约会',T,date_id='a')
+        timeline=m.data(self.w)['timeline']
+        self.assertEqual(len(timeline),1)
+        self.assertEqual(timeline[0]['source']['islandSeason'],m.island_season(T))
+        self.assertEqual(timeline[0]['card']['islandSeason'],m.island_season(T))

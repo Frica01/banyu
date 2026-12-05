@@ -128,7 +128,7 @@ def handle(r,p,m,t):
     if t-d['started']<2:return '先坐一小会儿' if solo else '先一起坐一小会儿'
     if not sky_ready(d,t):return '先点亮烟花，欣赏一会儿再收藏'
     c=atmosphere.clock(t);spot=spot_for(r['world'],d['key'])
-    entry={'id':d['id'],'spot':d['key'],'title':spot['name']+' · '+spot['action'],'at':int(t),'phase':c['phase'],'weather':c['weather'],'moment':moment(r,d,t),'solo':solo,'players':[dict({k:q[k] for k in ('id','name','look')},**({'appearance60':deepcopy(q['appearance60'])} if q.get('appearance60',{}).get('active') else {})) for q in sorted(r['players'].values(),key=lambda q:q['id'])]}
+    entry={'id':d['id'],'spot':d['key'],'title':spot['name']+' · '+spot['action'],'at':int(t),'phase':c['phase'],'weather':c['weather'],'islandSeason':atmosphere.season_for_day(int(t)//atmosphere.DAY),'moment':moment(r,d,t),'solo':solo,'players':[dict({k:q[k] for k in ('id','name','look')},**({'appearance60':deepcopy(q['appearance60'])} if q.get('appearance60',{}).get('active') else {})) for q in sorted(r['players'].values(),key=lambda q:q['id'])]}
     if d.get('effect'):
         entry['effect']=deepcopy(d['effect']);entry['moment']=EFFECT_STYLES[d['key']][d['effect']['style']]+{'fireworks':'点亮了天空','kite':'风筝乘着风飞翔','cinema':' · 一段安静的观影时光','dinner':' · 暖暖的烛光'}[d['key']]
     album=data(r['world'])['album'];album.append(entry);del album[:-ALBUM_LIMIT];d['saved']=True

@@ -36,3 +36,31 @@ class EcologyTests(unittest.TestCase):
         self.npc(self.p,'vendor');self.act(self.p,'quest_accept','vendor');self.npc(self.p,'vendor');self.assertIn('备齐',self.act(self.p,'quest_complete','vendor'));life.data(self.w)['herbs']=2;self.npc(self.p,'vendor');self.act(self.p,'quest_complete','vendor');self.assertEqual(life.data(self.w)['herbs'],0);self.assertEqual(self.w['coins'],6);self.r['invite']={ 'id':'x'};self.assertIn('结束',self.act(self.p,'quest_accept','smith'))
     def test_locked_cave_and_invalid_target(self):
         self.w['secrets41']['found']=[];self.p.update(scene='cave',x=550,y=295);self.assertIn('走近',self.act(self.p,'gather','cave_ore'));self.assertNotIn('cave_ore',[v['id'] for v in a.ecology_snapshot(self.w,self.t)['resources']]);self.assertIn('未知',self.act(self.p,'gather',[]))
+
+    def test_nature_anecdotes_revisit_no_rewards_no_history(self):
+        from copy import deepcopy
+        from unittest.mock import patch
+        for key,(scene,point,name,condition) in a.WILDLIFE.items():
+            self.p.update(scene=scene,x=point[0],y=point[1])
+            self.q.update(scene=scene,x=point[0],y=point[1])
+            phase='night' if condition=='night' else 'day'
+            weather='rain' if condition=='rain' else 'clear'
+            t=self.t+1
+            c={**a.clock(t),'phase':phase,'weather':weather}
+            with patch.object(a,'clock',return_value=c):
+                self.assertIn('收录',self.act(self.p,'observe',key,t))
+            before=deepcopy(self.w);messages=[]
+            for day in (0,1):
+                c.update(day=day,season='spring')
+                with patch.object(a,'clock',return_value=c):
+                    first=self.act(self.p,'observe',key)
+                    second=self.act(self.q,'observe',key)
+                    self.assertEqual(first,second)
+                    self.assertIn(a.nature_anecdote(key,c),first)
+                    self.assertIn('无重复奖励',first)
+                    messages.append(first)
+                    self.assertEqual(before,self.w)
+            self.assertNotEqual(*messages)
+            self.q['x']+=200
+            self.assertIn('走近',self.act(self.q,'observe',key))
+            self.assertEqual(before,self.w)

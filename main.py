@@ -383,6 +383,7 @@ async def play(ws:WebSocket,code:str):
             if token not in owners and len(owners)>=(1 if solo else 2):
                 await ws.send_json({'type':'error','message':'个人小岛已有主人' if solo else '此家园已有两位主人'}); return
             r['world']['mode']=mode
+            returning=token in owners
             slot=owners.setdefault(token,len(owners))
             if token in r['sockets']:
                 old=r['sockets'][token]
@@ -392,7 +393,7 @@ async def play(ws:WebSocket,code:str):
             name=str(hello.get('name') or ('旅人'+str(slot+1)))[:12]
             p={'id':slot,'name':name,'x':330+slot*65,'y':310,'look':r['world']['profiles'].get(str(slot),slot) if collections58.look_allowed(r['world'],r['world']['profiles'].get(str(slot),slot)) else slot,'emote':'','emoteUntil':0,'last':time.monotonic(),'fishUntil':0,'cool':0,'scene':'home'}
             appearance60.attach(r['world'],p);restore_position(r,p,time.time());r['players'][token]=p;r['sockets'][token]=ws;navigation.mark(r,p);resume_combat(r,slot,time.time());homecoming.sync(r['world'],time.time());save(r)
-            await ws.send_json({'type':'welcome','id':slot,'token':token,'mode':mode});await broadcast(r)
+            await ws.send_json({'type':'welcome','id':slot,'token':token,'mode':mode,'returning':returning});await broadcast(r)
         while True:
             m=await ws.receive_json()
             if not isinstance(m,dict):continue

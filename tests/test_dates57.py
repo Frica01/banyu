@@ -26,7 +26,7 @@ class DateTests(unittest.TestCase):
     def test_seats_and_busy(self):
         self.r['bond']={'mode':'hand'};self.assertIsNone(d.seats(self.r,'garden',main.walkable));self.r['bond']=None;self.accept();self.assertNotEqual(self.a['x'],self.b['x']);self.assertIn('约会',main.new_invite(self.r,self.a,'hug',1002))
     def test_memory_once_and_no_reward(self):
-        id=self.accept();self.assertIn('坐',d.handle(self.r,self.a,{'action':'save','id':id},1002));self.assertIn('收藏',d.handle(self.r,self.b,{'action':'save','id':id},1010));d.handle(self.r,self.a,{'action':'save','id':id},1011);album=d.data(self.r['world'])['album'];self.assertEqual(len(album),1);self.assertEqual(album[0]['players'][1]['look'],5);self.assertEqual(len(exploration.data(self.r['world'])['journal']),1);self.assertEqual(self.r['world']['coins'],0)
+        id=self.accept();self.assertIn('坐',d.handle(self.r,self.a,{'action':'save','id':id},1002));self.assertIn('收藏',d.handle(self.r,self.b,{'action':'save','id':id},1010));d.handle(self.r,self.a,{'action':'save','id':id},1011);album=d.data(self.r['world'])['album'];self.assertEqual(len(album),1);self.assertEqual(album[0]['players'][1]['look'],5);self.assertEqual(album[0]['islandSeason'],d.atmosphere.clock(1010)['season']);self.assertEqual(len(exploration.data(self.r['world'])['journal']),1);self.assertEqual(self.r['world']['coins'],0)
     def test_movement_scene_disconnect_cleanup(self):
         self.accept();self.a['x']+=7;self.assertIsNone(d.active(self.r));self.put('garden');self.accept();self.b['scene']='forest';self.assertIsNone(d.active(self.r));self.put('garden');self.accept();del self.r['players']['b'];self.assertIsNone(d.active(self.r))
     def test_event_and_wrong_id(self):

@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-04，LIVING WORLD FINAL · 精准诊断，PR44 仅修确认气泡布局问题；正式 main 和 APK V4 不变。
+> 2026-12-05，HEART REVOLUTION IV · 岁岁相伴，独立累计候选；main 5b8e738 不变。
 
 ## 0. 快照
 - repo Frica01/banyu；本阶段实际 main 2e138d23c40d9d1689002351c704db416f307f60 / tree c6561dc56f1e4fe5bda50696448854b0332ffe86；APK V4 专项 47319366253 三项 success，正式签名 47330051255 success，归档 main 2e138d23c40d9d1689002351c704db416f307f60。旧整游戏 SMART 47319366322 failure（独立 FULL 收据缺失），本次单次 V4 例外已结束，不用于新玩法/整游戏发布。公网/实体机未独立验收。
@@ -89,3 +89,18 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - HIST-16：LIVING WORLD III，详 DEVELOPMENT 最新章节及 docs/LIVING-WORLD.md。
 
 - HIST-17：LIVING WORLD IV，详 DEVELOPMENT 最新章节及 docs/LIVING-WORLD.md。
+
+
+## HEART REVOLUTION · 当前候选
+
+## HEART REVOLUTION IV · 岁岁相伴（2026-12-05）
+- 独立累计候选 heart-revolution/04-years，父 PR51 341cbe24ed22e1da3a9c0bb18b9a09243b1a3e36；III 47503058833 三作业成功，15 Python+7 Node、8 项真实约会 WS PASS，artifact15925008139 七张图与JSON已下载目视（双人阅读实际、九卡、锁定、错峰回顾，隔离家具/坐标夹具，软件WebGL），II 旧离线加载失败已由实际 HTTP 替代补验；未确认新产品失败，不改前序候选。SOUL 精确FULL47499827566 七项成功历史证据保留，不作为新SHA收据。main 5b8e738abf2dba3475ef85a018343d556024b6b9 不动。
+- IV 仅客户端：年度回顾改生活书页，可点击实际有记录的春夏秋冬及未知季节，沿原服务器 timeline/year/season 分页筛选，亦可翻阅全年；空白年份不催促/补写；首末收录按服务器既有顺序展示，单条只展示一次，分类计数默认折叠仅供查阅，年度页码修正为1/1。原时间轴/珍藏/纪念卡/封存信/导出与权限、服务器、存档、协议、奖励均不变；明确来信到期可随时打开、无过期。新增 Node 回归，实际浏览器与原信件 WS 回归待验；共享客户端累计 FULL 保留。
+- FINAL 心之归处：仅累计验收 I–IV，复查新专项/实际截图、旧证据闭包和精确候选原 FULL 七项；仅修确认失败项；原门禁满足后冻结，不新增功能、不合并main、不升级、不重打正式APK、不部署。缺新独立 FULL 时经现有手动入口接力，不重复盲跑。
+
+III 详情见固定父提交 341cbe24ed22e1da3a9c0bb18b9a09243b1a3e36 的 CONTEXT.md 及 PR51 账本；SOUL 历史见固定 3fd69bf4418f52d4de91fc83aee57b9db0f2c260 CONTEXT.md、docs/SOUL-REVOLUTION.md、PR48 验收账本。原开放风险与发布门禁保留。
+
+## HEART FINAL · 门禁时序修复（2026-12-05）
+- 新独立候选 heart-revolution/05-gate-timing，父 PR52 精确 edc550ce331fa75191490cc7bd97630615c1c0e5/tree f8c4211e119e39e13f89af12263e7d5e9de9957a；原FULL47504305017 attempt2 5/7失败保留。专项47509752007真实固定原产品源码，两作业成功；Android artifact15928626404 原3仪器/4截图、10次健康采样、0 ANR、同证书数据保留通过；Mobile artifact15928012488 3真实568×300会话9/9原断言、36/36命中，3生命周期、12图已目视。见PR52账本7436616409，不替代新SHA FULL。
+- 仅测试基础设施：原FULL android 入口执行 emulator-health.sh，有界150s等待真实HOME解析、5次正常焦点与真实HOME输入后5次再验；保留原emulator.sh/Java全部安装、覆盖、3仪器及4图，正式门禁对任何启动ANR或健康失败直接失败，不采用未实际执行过的Launcher恢复分支；保存前后窗口/ANR/屏幕，原API35及30分钟不改。Mobile原完整三视口旅程、原44px/位置/命中布尔及原塔防断言不改；直接接入已验只读生命周期观察与有界12s/连续600ms同场景稳定呈现，在同一JS任务执行原命中断言一次，保存每次结果/失败截图/每视口生命周期。不隐藏遮罩、不修改产品、原22分钟不改。
+- 保留原FULL七作业、policy/release-gate精确SHA与触发合同，其他五作业不动；CI基础设施变更需新候选完整独立FULL，旧绿组只作历史证据，不拼接收据。先FAST/实际新FULL，七项全部成功及补验产物检查才正式冻结；用户手动接力若缺dispatch，不自动发布。原PR52和main不改，不升级、不合并、不重打正式APK、不部署。

@@ -4,6 +4,46 @@ import life, town, navigation, exploration, pets60
 
 DAY=300
 WEATHER=240
+# SOUL II: six existing 5-minute island days per season, no saved state.
+SEASON_DAYS=6
+SEASONS=('spring','summer','autumn','winter')
+SEASON_LINES={
+ 'spring':('春日的花开了，工坊外也有一点花香。','春天的集市有了新颜色。','春潮慢慢来，海风很柔和。','春天的林间有新芽。','山路旁的小花又开了。'),
+ 'summer':('夏天炉边暖，歇会儿喝杯水。','夏日树荫下歇脚很舒服。','夏日海风适合慢慢听。','夏日绿荫最适合散步。','夏日山风吹过树梢。'),
+ 'autumn':('秋日暖阳照在工坊门前。','秋天的篮子旁落了几片金叶。','秋日的海风带来凉意。','秋叶铺在小径边，慢慢看。','秋日山色像一幅画。'),
+ 'winter':('冬日炉火正暖，路上慢慢走。','冬日的集市也有温暖的问候。','冬日海风凉，记得暖暖手。','冬日林间很安静。','冬日山风清冽，沿路标慢慢走。'),
+}
+SEASON_NPCS=('smith','vendor','fisher','walker','guide')
+
+# SOUL IV: authored anecdotes, not events that write progress.
+# Each resident has a bright, quiet and wet-weather anecdote. A second line
+# reflects the actual island season; no timed unlock, reward or new actor.
+RESIDENT_ANECDOTES={
+ 'smith':('有回小满的篮子提手坏了，我顺手修了。后来她带来一壶茶。','我喜欢收工后把小锤子放回原处。炉边安静下来，一天也就圆满了。','下雨时总想起师傅的话：好工具要慢慢养，日子也是。'),
+ 'vendor':('我以前把最好看的番茄摆在最前面。现在也会给晚来的客人留一个。','收摊后有时会给邻居送一篮剩下的蔬果。空篮子拿回来，心里倒是满满的。','雨天集市的人少一些，正适合把旧竹篮修一修。'),
+ 'fisher':('第一次学打结时我把绳子绕成一团。后来才懂，慢一点反而不容易乱。','收好渔网之后，我最喜欢坐在岸边听水声。海也有自己的休息时间。','雾雨天让我想起老船长常说的话：看不清远方，就先照顾好身边的人。'),
+ 'walker':('我在笔记里留过一张落叶书签。它不值钱，却让我记起那天散步的心情。','走过好多次同一条小径，才发现熟悉的地方也能看出新意。','有一回躲雨时，我听了好久叶子上的水声。那次没有走很远，却很开心。'),
+ 'guide':('以前总想走到最高处才算旅行。现在路过一块舒服的石头，也愿意停一停。','山间的路标不只指向远方，也提醒我们记得回家。','雨雾中的山路最适合放慢脚步。不必赶路，安全回去就是好旅行。'),
+}
+NATURE_ANECDOTES={
+ 'rabbit':('林兔在草边停留。轻轻看看，不必打扰它。','林兔在草边停留。熟悉的小访客也值得再看一眼。'),
+ 'bird':('山雀在枝头停歇。给它留一点安静的空间。','山雀在枝头停歇。停下脚步，留意这片林间的宁静。'),
+ 'firefly':('点点微光照亮林间。让小小的光留在夜色里。','点点微光照亮林间。不必追逐，静静看看就好。'),
+ 'snail':('蜗牛沿湿润的石边慢慢前行。不着急，它有自己的节奏。','蜗牛沿湿润的石边慢慢前行。雨后的世界也有自己的小旅行。'),
+}
+
+def resident_anecdote(key,c):
+    variant=2 if c['weather'] in ('rain','mist') else 1 if c['phase'] in ('dusk','night') else 0
+    season=c['season'] if c.get('season') in SEASONS else season_for_day(c.get('day',0))
+    return RESIDENT_ANECDOTES[key][variant]+' '+SEASON_LINES[season][SEASON_NPCS.index(key)]
+
+def nature_anecdote(key,c):
+    # Shared deterministic selection; all variants remain revisitable.
+    return NATURE_ANECDOTES[key][(c['day']+SEASONS.index(c['season']))%2]
+
+def season_for_day(day):
+    return SEASONS[(day//SEASON_DAYS)%len(SEASONS)]
+
 OUTDOORS={'home','town','forest','mountain','island','sea','park'}
 SCENIC={'home':(460,310,'海岸长椅'),'forest':(600,450,'林间营火'),'mountain':(560,450,'山间观景台')}
 NPCS={
@@ -19,7 +59,7 @@ def clock(t):
     day=int(t//DAY); hour=(t%DAY)/DAY*24
     phase='dawn' if 5<=hour<8 else 'day' if 8<=hour<17 else 'dusk' if 17<=hour<20 else 'night'
     cycle=int(t//WEATHER);weather=random.Random(cycle^0xBA36).choices(['clear','rain','mist'],[65,22,13])[0]
-    return {'day':day,'dayDuration':DAY,'hour':hour,'phase':phase,'weather':weather,'weatherUntil':(cycle+1)*WEATHER}
+    return {'day':day,'dayDuration':DAY,'season':season_for_day(day),'hour':hour,'phase':phase,'weather':weather,'weatherUntil':(cycle+1)*WEATHER}
 
 NPC_JOBS={'smith':'锻造','vendor':'整理货物','fisher':'整理渔具','walker':'林间漫步','guide':'查看山路'}
 RAIN_SCENES={'home','town','forest','mountain','island','park','yard60','coastfarm','bamboo','lostruins','hiddenbay'}
@@ -49,6 +89,27 @@ NPC_DAY_LINES={
 }
 
 
+# SOUL I: a shared, repeatable visit during the two residents' work hours.
+# No saved state, rewards, new entity, or change to shops and quests.
+SOCIAL_MEETING={'smith':((350,300),(472,335),'vendor',1), 'vendor':((650,300),(528,335),'smith',-1)}
+SOCIAL_DIALOGUES=(('小满，今天的集市忙吗？','刚整理好，出来透口气。','海风吹着，真舒服。','嗯，慢慢过日子就好。'),('小满，篮子修好了。','多谢阿岩，下回请你喝茶。','别急，路上慢慢走。','好，待会儿回集市。'))
+
+def resident_meeting(key,t):
+    plan=SOCIAL_MEETING.get(key);sec=t%DAY
+    if not plan or not 125<=sec<177:return None
+    anchor,spot,partner,face=plan
+    if sec<141:stage='approach';u=(sec-125)/16
+    elif sec<161:stage='chat';u=1
+    else:stage='return';u=(177-sec)/16
+    x,y=(a+(b-a)*u for a,b in zip(anchor,spot))
+    social={'partner':partner,'stage':stage,'face':face,'speaking':False,'line':''}
+    if stage=='chat':
+        turn=int((sec-141)//5);speaking=(turn%2==0)==(key=='smith')
+        social['speaking']=speaking and (sec-141)%5<3.7
+        if social['speaking']:social['line']=SOCIAL_DIALOGUES[int(t//DAY)%len(SOCIAL_DIALOGUES)][turn]
+    return x,y,social
+
+
 def npc_positions(t):
     weather=clock(t).get('weather','clear');sec=t%DAY;out=[]
     for scene,entries in NPCS.items():
@@ -67,12 +128,21 @@ def npc_positions(t):
                 path=local+local[-2::-1];u=(sec-begin)/(end-begin)*(len(path)-1)
                 k=min(len(path)-2,int(u));f=u-k;a,b=path[k],path[k+1]
                 x,y=a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f
+            meeting=resident_meeting(key,t)
+            social=None
+            if meeting:
+                x,y,social=meeting
+                activity={'approach':'walk','chat':'work','return':'return'}[social['stage']]
+                moving=activity in ('walk','return')
             i={'work':0,'walk':1,'return':2,'rest':3}[activity]
             moments=NPC_MOMENTS[key];label=moments[i];speech=NPC_DAY_LINES[key][i]
+            if social:
+                label={'approach':'去和朋友打招呼','chat':'与朋友闲聊','return':'道别后回去'}[social['stage']]
+                speech={'approach':'去和朋友打个招呼。','chat':'忙里偷闲，聊几句。','return':'聊得真开心，该回去了。'}[social['stage']]
             if weather=='rain':label='雨中'+label;speech=moments[4]
             elif weather=='mist':label='雾中'+label;speech=moments[5]
             out.append(dict(id=key,name=name,scene=scene,asset=asset,x=x,y=y,moving=moving,line=line,
-                            routine=activity,routineLabel=label,routineLine=speech,umbrella=weather=='rain'))
+                            routine=activity,routineLabel=label,routineLine=speech,umbrella=weather=='rain',social=social))
     return out
 
 def valid(r,s,x,y,home_valid):
@@ -219,9 +289,10 @@ def ecology_handle(r,p,m,t):
         if key not in WILDLIFE:return '未知动物'
         s,xy,name,condition=WILDLIFE[key]
         if scene!=s or not navigation.unlocked(w,s) or not life.close(p,xy,65):return '请走近观察地点'
-        if not wildlife_visible(condition,clock(t)):return '动物暂未出现，随缘下次再来'
+        c=clock(t)
+        if not wildlife_visible(condition,c):return '动物暂未出现，随缘下次再来'
         if key in d['observed']:
-            moment={'rabbit':'林兔在草边停留。','bird':'山雀在枝头停歇。','firefly':'点点微光照亮林间。','snail':'蜗牛沿湿润的石边慢慢前行。'}[key]
+            moment=nature_anecdote(key,c)
             return '再次观察'+name+' · '+moment+'（已收录，无重复奖励）'
         d['observed'][key]=t;exploration.record(w,'wildlife','发现'+name,t,scene=s)
         return '共同图鉴收录'+name
@@ -259,6 +330,7 @@ def conversation(r,p,key,t):
     npc=next((n for n in npc_positions(t) if n['id']==key),None)
     if not npc or npc['scene']!=life.scene(p) or not life.close(p,(npc['x'],npc['y']),85):return {'error':'请走近居民再交谈'}
     title,base,road,nature,dest=DIALOGUES[key];c=clock(t)
+    seasonal=SEASON_LINES[season_for_day(int(t//DAY))][SEASON_NPCS.index(key)]
     greeting={'dawn':'早安，今天想去哪里？','day':'你好呀，旅人。','dusk':'天色渐暖，慢慢走。','night':'夜深了，路上小心。'}[c['phase']]
     if c['weather']=='rain':greeting='下雨了，沿途小心。'
     elif c['weather']=='mist':greeting='今天有薄雾，慢慢看路。'
@@ -268,4 +340,4 @@ def conversation(r,p,key,t):
     context='你们一起来了，真好。' if together else '一个人散步也很不错。'
     if quest['status']=='done':context+=' 谢谢你们上次的帮忙。'
     elif quest['status']=='active':context+=' 上次的委托不用着急。'
-    return {'npc':key,'name':npc['name'],'asset':npc['asset'],'scene':npc['scene'],'title':title,'routine':npc['routineLabel'],'line':greeting+' '+npc['routineLine']+' '+context+' '+base,'topics':[{'label':'附近有什么好去处？','line':road,'destination':dest},{'label':'聊聊自然与生活','line':nature}], 'quest':quest}
+    return {'npc':key,'name':npc['name'],'asset':npc['asset'],'scene':npc['scene'],'title':title,'routine':npc['routineLabel'],'line':greeting+' '+npc['routineLine']+' '+context+' '+base,'topics':[{'label':'附近有什么好去处？','line':road,'destination':dest},{'label':'聊聊自然与生活','line':nature+' '+seasonal}], 'anecdote':resident_anecdote(key,c), 'quest':quest}

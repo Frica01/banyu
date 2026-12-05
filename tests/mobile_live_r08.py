@@ -269,12 +269,83 @@ def verify_navigation(browser,label,w,h,touch):
             raise
         finally:page.close()
 
+COMBAT_TIMING_TRACE=r"""(()=>{
+ const trace={events:[],lastMaskChange:performance.now(),maskEpoch:0};
+ window.__heartTimingTrace=trace;
+ let last="";
+ const stamp=(kind,extra={})=>{
+   const mask=document.querySelector('#sceneLoading64'), battle=document.querySelector('#battle'), d=window.banyuDiagnostics?.();
+   const data={t:performance.now(),kind,loading:mask?!mask.hidden:null,phase:battle?.dataset.phase??null,scene:d?.player?.scene??null,bodyScene:document.body?.dataset.scene??null,renderRunning:d?.renderRunning??null,...extra};
+   if(trace.events.length<12000)trace.events.push(data);
+   return data;
+ };
+ const observe=new MutationObserver(records=>{
+   for(const r of records){
+     if(r.type!=='attributes')continue;
+     if(r.target.id==='sceneLoading64'&&r.attributeName==='hidden'&&r.oldValue!==r.target.getAttribute('hidden')){
+       trace.lastMaskChange=performance.now();trace.maskEpoch++;
+       stamp('mask-mutation',{oldHidden:r.oldValue!==null,newHidden:r.target.hidden,epoch:trace.maskEpoch});
+     }else if((r.target.id==='battle'&&r.attributeName==='data-phase')||(r.target===document.body&&r.attributeName==='data-scene')){
+       stamp('state-mutation',{attribute:r.attributeName,old:r.oldValue,new:r.target.getAttribute(r.attributeName)});
+     }
+   }
+ });
+ observe.observe(document,{subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['hidden','data-phase','data-scene']});
+ function frame(){
+   const mask=document.querySelector('#sceneLoading64'),b=document.querySelector('#battle'),d=window.banyuDiagnostics?.();
+   const sig=JSON.stringify([mask?.hidden,b?.dataset.phase,d?.player?.scene,d?.renderRunning,d?.connection?.connected]);
+   if(sig!==last){last=sig;stamp('frame-change');}
+   requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+})()"""
+def stable_combat_hit(locator,expression,label,mode):
+    # Only wait on scene readiness, never on the hit predicate. Original
+    # predicate executes exactly once, with unchanged thresholds and hit-test.
+    wrapped="""async el=>{
+      const started=performance.now(),trace=window.__heartTimingTrace;
+      if(!trace)throw Error('Missing scene lifecycle observer');
+      const condition=()=>{
+        const d=banyuDiagnostics(),mask=document.querySelector('#sceneLoading64'),battle=document.querySelector('#battle'),attack=document.querySelector('[data-act=attack]');
+        return !!(d.ready&&d.renderRunning&&d.connection.connected&&d.player?.scene?.startsWith('dungeon:')&&mask?.hidden&&battle&&!battle.hidden&&battle.dataset.phase==='playing'&&attack&&!attack.disabled);
+      };
+      const initiallyReady=condition();let since=null,scene=null,epoch=null;
+      const readiness=await new Promise(resolve=>{
+        let ended=false,raf=0;
+        const finish=stable=>{if(ended)return;ended=true;clearTimeout(timer);cancelAnimationFrame(raf);resolve({stable,waitMs:performance.now()-started,stableMs:since===null?0:performance.now()-since,initiallyReady,epoch:trace.maskEpoch});};
+        const timer=setTimeout(()=>finish(false),12000);
+        function tick(){
+          const now=performance.now(),key=banyuDiagnostics().player?.scene;
+          if(!condition()){since=null;scene=null;epoch=null;}
+          else if(since===null||scene!==key||epoch!==trace.maskEpoch){since=now;scene=key;epoch=trace.maskEpoch;}
+          else if(now-since>=600&&now-trace.lastMaskChange>=600){finish(true);return;}
+          raf=requestAnimationFrame(tick);
+        }
+        raf=requestAnimationFrame(tick);
+      });
+      const ok=("""+expression+""")(el);
+      const buttons=[...el.querySelectorAll('[data-act]')].filter(b=>b.getClientRects().length&&getComputedStyle(b).display!=='none');
+      const rects=buttons.map(b=>b.getBoundingClientRect());
+      const describe=e=>e?{id:e.id,tag:e.tagName,classes:String(e.className),act:e.dataset?.act,pe:getComputedStyle(e).pointerEvents}:null;
+      return {ok:ok&&readiness.stable&&condition(),originalPredicate:ok,readiness,viewport:[innerWidth,innerHeight],visualViewport:[visualViewport.width,visualViewport.height],diagnostics:banyuDiagnostics(),phase:document.querySelector('#battle').dataset.phase,loading:!document.querySelector('#sceneLoading64').hidden,
+      buttons:buttons.map((b,i)=>{const r=rects[i],x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);return {act:b.dataset.act,rect:r.toJSON(),hit:describe(hit),reachable:b.contains(hit),stack:document.elementsFromPoint(x,y).slice(0,6).map(describe),overlap:rects.flatMap((s,j)=>i!==j&&Math.min(r.right,s.right)-Math.max(r.left,s.left)>1&&Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)>1?[buttons[j].dataset.act]:[])}})};
+    }"""
+    sample=locator.evaluate(wrapped)
+    sample.update(label=label,mode=mode)
+    (OUT/f'combat-hit-{mode}-{label}.json').write_text(json.dumps(sample,ensure_ascii=False,indent=2),encoding='utf-8')
+    print('COMBAT_TIMING',json.dumps({k:sample[k] for k in ('label','mode','ok','readiness','loading')},ensure_ascii=False),flush=True)
+    if not sample['ok']:
+        try:locator.page.screenshot(path=str(OUT/f'combat-hit-failure-{mode}-{label}.png'),scale='css',timeout=10000)
+        except Exception as exc:print('Failure screenshot unavailable:',str(exc),flush=True)
+    return sample['ok']
+
 def verify_variant_modes(browser,label,w,h,touch):
     # Real connected solo player, normal handbook selection and start/return.
     # No synthetic snapshots, forced combat state or injected player locations.
     ua={'user_agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'} if touch else {}
     page=browser.new_page(viewport={'width':w,'height':h},device_scale_factor=2 if touch else 1,is_mobile=touch,has_touch=touch,reduced_motion='reduce',**ua)
     try:
+        if touch:page.add_init_script(COMBAT_TIMING_TRACE)
         page.goto(URL,wait_until='domcontentloaded')
         page.locator('#soloMode').click();page.locator('#name').fill('秘境验收');page.locator('#join').click()
         page.wait_for_function("banyuDiagnostics().ready&&banyuDiagnostics().zoomAllowed",timeout=60000)
@@ -309,11 +380,11 @@ def verify_variant_modes(browser,label,w,h,touch):
                 if common_centers is None:common_centers=centers
                 else:assert all(abs(centers[k][i]-common_centers[k][i])<=1 for k in centers for i in (0,1)),(label,mode,'shared combat centers shifted')
                 assert page.locator('#controls .skills [data-act]:visible').count()==4
-                assert page.locator('#controls .skills').evaluate("""el=>{
+                assert stable_combat_hit(page.locator('#controls .skills'),"""el=>{
                   const buttons=[...el.querySelectorAll('[data-act]')].filter(b=>b.getClientRects().length&&getComputedStyle(b).display!=='none');
                   const rects=buttons.map(b=>b.getBoundingClientRect());
                   return rects.every((r,i)=>r.width>=44&&r.height>=44&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&buttons[i].contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&rects.every((s,j)=>i===j||Math.min(r.right,s.right)-Math.max(r.left,s.left)<=1||Math.min(r.bottom,s.bottom)-Math.max(r.top,s.top)<=1));
-                }"""),(label,'combat buttons overlap or are not reachable')
+                }""",label,mode),(label,'combat buttons overlap or are not reachable')
             assert page.locator('#lobby').is_hidden()
             if touch:
                 assert page.locator('#notice').evaluate("""el=>{const r=el.getBoundingClientRect(),rot=banyuDiagnostics().rotated;return el.hidden||((rot?r.height:r.width)<=Math.min(300,(rot?innerHeight:innerWidth)*.46)+2&&(rot?r.width:r.height)<=40&&getComputedStyle(el.closest('#messageStack')).pointerEvents==='none')}"""),(label,'oversized battle notice')
@@ -382,7 +453,12 @@ def verify_variant_modes(browser,label,w,h,touch):
             page.locator('#battleHome').click()
             page.wait_for_function("banyuDiagnostics().zoomAllowed&&banyuDiagnostics().player?.scene==='home'&&banyuDiagnostics().connection.connected",timeout=30000)
             print('PASS defense shared centers, separate tower panel and safe HUD:',label,flush=True)
-    finally:page.close()
+    finally:
+        try:
+            if touch:
+                trace=page.evaluate("window.__heartTimingTrace || null")
+                (OUT/f'combat-lifecycle-{label}.json').write_text(json.dumps(trace,ensure_ascii=False,indent=2),encoding='utf-8')
+        finally:page.close()
 
 def run(browser,label,w,h,touch):
     ua={'user_agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60'} if label=='landscape-small' else {}
