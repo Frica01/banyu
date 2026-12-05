@@ -977,11 +977,11 @@ export function createGame(readState, options = {}) {
       if(!label.visible)label.setVisible(true);if(label.x!==x||label.y!==y)label.setPosition(x,y);
     }
 
-    ambientBubble(id,lines,x,y,now,offset=0){
+    ambientBubble(id,lines,x,y,now,offset=0,scheduled=false){
       // Quiet mode is on by default; one nearby bubble must still be visible.
       if(this.viewR03||!this.viewer||Math.hypot(this.viewer.x-x,this.viewer.y-y)>220)return;
       const cycle=Math.floor((now+offset)/37),phase=(now+offset)%37;
-      if(phase>3.7||this.ambientBubbleShown)return;
+      if((!scheduled&&phase>3.7)||this.ambientBubbleShown)return;
       this.ambientBubbleShown=true;
       const key='ambient-speech-'+id;
       this.label(key,lines[((cycle%lines.length)+lines.length)%lines.length],x,y*pitch-100,'#3d5045',12);
@@ -1412,7 +1412,7 @@ export function createGame(readState, options = {}) {
         g.lineStyle(1,0xe4e0c0,.9).lineBetween(x,y-81,x-10,y-68).lineBetween(x,y-81,x+10,y-68);
         return;
       }
-      if(n.routine!=='work')return;
+      if(n.routine!=='work'||n.social?.stage==='chat')return;
       const px=x+19,py=y-24,beat=reduce?0:Math.sin(t*5+n.id.length);
       if(n.id==='smith'){
         g.fillStyle(0x697571,1).fillRect(px-5,py+6,12,4).fillRect(px-2,py+9,6,5);
@@ -1527,7 +1527,22 @@ export function createGame(readState, options = {}) {
       const eco=a.ecology;
       for(const v of eco?.resources||[]){if(v.scene!==mode)continue;const [x,y]=v.point,ready=v.readyAt<=(state.now||0);this.shadow(x,y,25);this.sprite('eco-resource-'+v.id,v.id==='cave_ore'?'eco48-ore':ready?'crop32-herb':'sprout',x,y,ready?32:19,{alpha:ready?1:.55});this.landmark('eco-resource-'+v.id,ready?v.name:'恢复中',x,y,v.id==='cave_ore'?'cache':'plant',{size:27,dx:20,badge:true,muted:!ready});}
       for(const v of eco?.wildlife||[]){if(v.scene!==mode||!v.visible)continue;const [x,y]=v.point;this.shadow(x,y,22);this.sprite('eco-wild-'+v.id,'eco48-'+v.id,x,y, v.id==='firefly'?22:32,{lift:reduce?0:Math.sin(t*2+v.id.length)*2});if(!v.seen||this.viewer&&Math.hypot(this.viewer.x-x,this.viewer.y-y)<100)this.landmark('eco-wild-'+v.id,v.seen?'再次观察'+v.name:v.name,x,y,'observe',{size:v.seen?19:25,dx:15,lift:31,badge:true,sign:!v.seen});}
-      for(const n of a.npcs||[]){if(n.scene!==mode)continue;const v=this.smoothed('npc-'+n.id,n,dt);this.shadow(v.x,v.y,34);this.sprite('npc-'+n.id,n.routine!=='rest'&&n.moving&&v.moving&&!reduce?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:v.direction==='side'&&v.flip,frame:n.routine==='rest'?15:n.moving&&v.moving&&!reduce?walkFrame(v.direction,v.stride):directionFrame(v.direction,false,0)});this.drawResidentActivity(n,v,t,reduce);const story=state.region_journey?.residents?.find(q=>q.id===n.id),quest=a.ecology?.quests?.find(q=>q.id===n.id),available=quest?.status==='new'||story&&(!story.heard||story.status==='new'||story.status==='active'&&story.ready);this.landmark('npc-'+n.id,(available?'! ':'')+n.name,n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});this.ambientBubble(n.id,n.routineLine?[n.routineLine]:['今天的风很舒服。','慢慢走，看看风景。',a.weather==='rain'?'听，雨落下来了。':'又是平静的一天。'],v.x,v.y,state.now||0,n.id.charCodeAt(0)%23);}
+      const residentSpeech=[];
+      for(const n of a.npcs||[]){
+        if(n.scene!==mode)continue;
+        const v=this.smoothed('npc-'+n.id,n,dt),chat=n.social?.stage==='chat';
+        const facing=chat?'side':v.direction,flip=chat?n.social.face<0:v.flip;
+        const walking=n.routine!=='rest'&&n.moving&&v.moving&&!reduce;
+        this.shadow(v.x,v.y,34);
+        this.sprite('npc-'+n.id,walking?walkSheet(dailyOutfit(n.asset)):directionSheet(dailyOutfit(n.asset)),v.x,v.y,64,{flip:facing==='side'&&flip,frame:n.routine==='rest'?15:walking?walkFrame(facing,v.stride):directionFrame(facing,false,0)});
+        this.drawResidentActivity(n,v,t,reduce);
+        const story=state.region_journey?.residents?.find(q=>q.id===n.id),quest=a.ecology?.quests?.find(q=>q.id===n.id),available=quest?.status==='new'||story&&(!story.heard||story.status==='new'||story.status==='active'&&story.ready);
+        this.landmark('npc-'+n.id,(available?'! ':'')+n.name,n.x,n.y,'npc',{size:30,dx:v.x-n.x+20,dy:v.y-n.y,lift:51,badge:true,sign:true});
+        residentSpeech.push({n,v});
+      }
+      // Server chooses one speaker. The original one-bubble and HUD limits still apply.
+      for(const {n,v} of residentSpeech)if(n.social?.stage==='chat'&&n.social.speaking&&n.social.line)this.ambientBubble('social-'+n.id,[n.social.line],v.x,v.y,state.now||0,0,true);
+      for(const {n,v} of residentSpeech)if(n.social?.stage!=='chat')this.ambientBubble(n.id,n.routineLine?[n.routineLine]:['今天的风很舒服。','慢慢走，看看风景。',a.weather==='rain'?'听，雨落下来了。':'又是平静的一天。'],v.x,v.y,state.now||0,n.id.charCodeAt(0)%23);
       const pet=a.pet;if(pet?.scene===mode){const v=this.smoothed('ambient-pet',pet,dt);const growth=state.world.life?.pet_affection||0,scale=growth>=30?1.12:growth>=10?1:growth>=3?.92:.84;this.shadow(v.x,v.y,27);this.sprite('ambient-pet',this.petAsset58(state,pet.mode==='rest'),v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,0,reduce)});if(pet.mode==='play'){const tx=v.x+26,ty=v.y*pitch-3;this.effects.fillStyle(0x608d7b,.25).fillEllipse(tx,ty+3,12,5);this.effects.fillStyle(0xc7a789,1).fillCircle(tx,ty,5);this.effects.lineStyle(1,0xf8ead3,1).lineBetween(tx-4,ty-2,tx+4,ty+2);}this.label('ambient-pet',`${state.world.life?.pet_name||'小橘'} · ${ {rest:'休息',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       for(const pet of a.pets60||[]){if(pet.scene!==mode)continue;const key='pet60-'+pet.id,v=this.smoothed(key,pet,dt),scale=pet.affection>=30?1.1:pet.affection>=10?1:pet.affection>=3?.92:.85,sleep=pet.mode==='rest'||pet.mode==='sun',suffix=sleep?'-sleep':'',asset='v58-pet-'+pet.accessory+'-'+pet.species+suffix;this.shadow(v.x,v.y,26);if(sleep)this.sprite(key+'-nest','v54-nest-'+pet.nest,v.x,v.y+3,22,{width:48,depth:v.y-3});this.sprite(key,this.textures.exists(asset)?asset:'v54-pet-'+pet.species+suffix,v.x,v.y,36*scale,{width:44*scale,flip:v.flip,...petMotion63(pet.mode,v.moving,t,Number(pet.id)||0,reduce)});if(pet.mode==='play')this.sprite(key+'-toy','v58-toy',v.x+24,v.y+4,17,{width:17});this.label(key,`${pet.gift?'♡ ':''}${pet.name} · ${{rest:'休息',sun:'晒太阳',play:'玩耍',follow:'跟随',wander:'散步',greet:'迎接',social:'一起玩'}[pet.mode]||''}`,v.x,v.y*pitch-39*scale,'#ffe2af',11);}
       const spot=a.scenic?.[mode];if(spot){const {x,y,name}=spot;if(mode==='forest'){this.sprite('scenic-fire','campfire39',x,y+5,44,{width:50,depth:y-4});const glow=reduce ? .58 : .58+.09*Math.sin(t*3);this.warmPool(x,y,57,glow+night*.35);if(!reduce)for(let j=0;j<5;j++){const a=(t*.7+j*.21)%1;layer.fillStyle(0xffd697,(1-a)*.75).fillCircle(x+Math.sin(t*2+j)*7,y*pitch-22-a*22,1.2);}}else{this.sprite('scenic-bench','bench',x,y,32,{width:76,depth:y-5});}if(!state.dates57?.active||state.dates57.active.scene!==mode||Math.hypot(state.dates57.active.point[0]-x,state.dates57.active.point[1]-y)>80)this.landmark('scenic',name,x,y,'seat',{size:41,dx:31,sign:true});}

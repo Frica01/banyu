@@ -1,5 +1,5 @@
 # 《伴屿》· 当前开发上下文
-> 2026-12-04，LIVING WORLD FINAL · 精准诊断，PR44 仅修确认气泡布局问题；正式 main 和 APK V4 不变。
+> 2026-12-05，SOUL REVOLUTION I · 烟火人间，独立样板，基线 main 5b8e738；原 LIVING WORLD 已合并，同树 FULL 通过；本阶段尚待实际累计验收。
 
 ## 0. 快照
 - repo Frica01/banyu；本阶段实际 main 2e138d23c40d9d1689002351c704db416f307f60 / tree c6561dc56f1e4fe5bda50696448854b0332ffe86；APK V4 专项 47319366253 三项 success，正式签名 47330051255 success，归档 main 2e138d23c40d9d1689002351c704db416f307f60。旧整游戏 SMART 47319366322 failure（独立 FULL 收据缺失），本次单次 V4 例外已结束，不用于新玩法/整游戏发布。公网/实体机未独立验收。
@@ -89,3 +89,10 @@ CI https://github.com/Frica01/banyu/actions/runs/ + ID；PR https://github.com/F
 - HIST-16：LIVING WORLD III，详 DEVELOPMENT 最新章节及 docs/LIVING-WORLD.md。
 
 - HIST-17：LIVING WORLD IV，详 DEVELOPMENT 最新章节及 docs/LIVING-WORLD.md。
+
+
+## SOUL REVOLUTION I · 烟火人间（2026-12-05）
+- 基线 main 5b8e738abf2dba3475ef85a018343d556024b6b9 tree 942c75325f3170e017e0b9257a905268167c262d，PR44 已合并；候选 FULL 47373507985 a3 7/7，同树；main SMART 47487198739 FAST/Android Config success，精确 main FULL receipt 缺失 failure，按原门禁记录，不冒充正式发布通过。
+- 小镇阿岩、小满每天服务器 300s 周期的 125–177s 从原服务锚点沿可行走街道走到 (472,335)/(528,335)，16s 去、20s 面对面轮流说四句、16s 返；两个原创脚本轮换。真实路线最大离锚约127单位，仅会面窗口例外，其他时间保持原42单位限制、其他三位居民原日程不变。固定商店/委托/经济/导航/存档/协议请求不变；原 npc_positions 权威坐标和动态导航可继续交谈。天气只影响伞/文案，不跳坐标；弱动态保留静态面对面，单气泡、距离、HUD 避让、安静模式不变，不增加纹理/计时器/收益。
+- 本地独立 Python 会面 helper 和实际 town.walkable 公式夹具：3天0.25s采样7202位置，最大步进1.9832，间距>=56，无碰撞、单说话人；不算全仓测试。修改后完整 JS 语法解析通过。原 test_living52 保留连续、碰撞、旧锚点外部断言并增加共享位置、单双人对话、天气、返回、交替讲话和无存档写入测试；实际全仓/浏览器待验。项目共享 engine 分类 FULL 保持不变。专项实际浏览器证据另行在独立分支取得，不当 FULL 凭证。
+- 用户“gogogo”授权 I 解冻，仅独立样板，不修改 main、原 CI、版本、正式 APK、不部署；无确认真实玩家新反馈，产品假设尚待验证。未开发季节、回忆、随机故事或其他居民走访。下一阶段 II 四季有约须按依赖核查 I 证据及现行门禁，保持零限时奖励压力。

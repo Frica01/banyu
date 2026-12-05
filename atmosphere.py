@@ -49,6 +49,27 @@ NPC_DAY_LINES={
 }
 
 
+# SOUL I: a shared, repeatable visit during the two residents' work hours.
+# No saved state, rewards, new entity, or change to shops and quests.
+SOCIAL_MEETING={'smith':((350,300),(472,335),'vendor',1), 'vendor':((650,300),(528,335),'smith',-1)}
+SOCIAL_DIALOGUES=(('小满，今天的集市忙吗？','刚整理好，出来透口气。','海风吹着，真舒服。','嗯，慢慢过日子就好。'),('小满，篮子修好了。','多谢阿岩，下回请你喝茶。','别急，路上慢慢走。','好，待会儿回集市。'))
+
+def resident_meeting(key,t):
+    plan=SOCIAL_MEETING.get(key);sec=t%DAY
+    if not plan or not 125<=sec<177:return None
+    anchor,spot,partner,face=plan
+    if sec<141:stage='approach';u=(sec-125)/16
+    elif sec<161:stage='chat';u=1
+    else:stage='return';u=(177-sec)/16
+    x,y=(a+(b-a)*u for a,b in zip(anchor,spot))
+    social={'partner':partner,'stage':stage,'face':face,'speaking':False,'line':''}
+    if stage=='chat':
+        turn=int((sec-141)//5);speaking=(turn%2==0)==(key=='smith')
+        social['speaking']=speaking and (sec-141)%5<3.7
+        if social['speaking']:social['line']=SOCIAL_DIALOGUES[int(t//DAY)%len(SOCIAL_DIALOGUES)][turn]
+    return x,y,social
+
+
 def npc_positions(t):
     weather=clock(t).get('weather','clear');sec=t%DAY;out=[]
     for scene,entries in NPCS.items():
@@ -67,12 +88,21 @@ def npc_positions(t):
                 path=local+local[-2::-1];u=(sec-begin)/(end-begin)*(len(path)-1)
                 k=min(len(path)-2,int(u));f=u-k;a,b=path[k],path[k+1]
                 x,y=a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f
+            meeting=resident_meeting(key,t)
+            social=None
+            if meeting:
+                x,y,social=meeting
+                activity={'approach':'walk','chat':'work','return':'return'}[social['stage']]
+                moving=activity in ('walk','return')
             i={'work':0,'walk':1,'return':2,'rest':3}[activity]
             moments=NPC_MOMENTS[key];label=moments[i];speech=NPC_DAY_LINES[key][i]
+            if social:
+                label={'approach':'去和朋友打招呼','chat':'与朋友闲聊','return':'道别后回去'}[social['stage']]
+                speech={'approach':'去和朋友打个招呼。','chat':'忙里偷闲，聊几句。','return':'聊得真开心，该回去了。'}[social['stage']]
             if weather=='rain':label='雨中'+label;speech=moments[4]
             elif weather=='mist':label='雾中'+label;speech=moments[5]
             out.append(dict(id=key,name=name,scene=scene,asset=asset,x=x,y=y,moving=moving,line=line,
-                            routine=activity,routineLabel=label,routineLine=speech,umbrella=weather=='rain'))
+                            routine=activity,routineLabel=label,routineLine=speech,umbrella=weather=='rain',social=social))
     return out
 
 def valid(r,s,x,y,home_valid):

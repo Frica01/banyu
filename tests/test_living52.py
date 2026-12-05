@@ -25,7 +25,10 @@ class Living52(unittest.TestCase):
             for n in rows:
                 key=n['id'];point=(n['x'],n['y']);states[key].add(n['routine'])
                 self.assertTrue(a.valid(self.r,n['scene'],*point,main.walkable))
-                self.assertLessEqual(math.dist(point,anchors[key]),42)
+                if n.get('social'):
+                    plan=a.SOCIAL_MEETING[key];self.assertLessEqual(math.dist(point,anchors[key]),math.dist(*plan[:2])+1e-8)
+                    self.assertEqual(point,a.resident_meeting(key,t)[:2])
+                else:self.assertLessEqual(math.dist(point,anchors[key]),42)
                 if key in last:self.assertLess(math.dist(point,last[key]),8)
                 last[key]=point
                 self.assertEqual(n['moving'],n['routine'] in ('walk','return'))
@@ -89,3 +92,39 @@ class Living52(unittest.TestCase):
             a.handle(self.r,self.q,{'action':'umbrella'},self.t,main.walkable);self.assertTrue(self.q['umbrella']);self.q['scene']='interior';a.step(self.r,self.t+1,main.walkable);self.assertNotIn('umbrella',self.q)
         with patch.object(a,'clock',return_value={'weather':'clear'}):a.step(self.r,self.t+2,main.walkable);self.assertNotIn('umbrella',self.p);self.assertIn('雨天',a.handle(self.r,self.p,{'action':'umbrella'},self.t+3,main.walkable))
         self.assertNotIn('lifePose',self.w);self.assertNotIn('umbrella',self.w)
+
+    def test_resident_shared_meeting_and_return(self):
+        import copy
+        before=copy.deepcopy(self.w);speakers=set();last={}
+        for i in range(1201):
+            t=i*.25;rows={n['id']:n for n in a.npc_positions(t)}
+            pair=[rows[k] for k in ('smith','vendor')]
+            active=125<=t%a.DAY<177
+            self.assertEqual([bool(n['social']) for n in pair],[active,active])
+            for n in pair:
+                point=n['x'],n['y'];key=n['id']
+                self.assertTrue(a.valid(self.r,'town',*point,main.walkable))
+                if key in last:self.assertLess(math.dist(point,last[key]),8)
+                last[key]=point
+                if active:
+                    self.assertEqual(n['social']['partner'],'vendor' if key=='smith' else 'smith')
+                    self.assertEqual(point,a.resident_meeting(key,t)[:2])
+            self.assertGreaterEqual(math.dist(*[(n['x'],n['y']) for n in pair]),56-1e-8)
+            self.assertTrue(all(not rows[k]['social'] for k in ('fisher','walker','guide')))
+            speaking=[n for n in pair if n['social'] and n['social']['speaking']]
+            self.assertLessEqual(len(speaking),1)
+            if speaking:speakers.add(speaking[0]['id']);self.assertTrue(speaking[0]['social']['line'])
+        self.assertEqual(speakers,{'smith','vendor'})
+        for t in (125,140.75,141,146,151,156,160.75,161,176.75,177):
+            for weather in ('clear','rain','mist'):
+                with patch.object(a,'clock',return_value={**a.clock(t),'weather':weather}):
+                    ns=a.npc_positions(t)
+                    self.assertEqual(ns,a.npc_positions(t))
+                    for n in ns:
+                        if n['id'] not in a.SOCIAL_MEETING:continue
+                        for p in (self.p,self.q):p.update(scene='town',x=n['x'],y=n['y'])
+                        self.assertEqual(a.conversation(self.r,self.p,n['id'],t),a.conversation(self.r,self.q,n['id'],t))
+                        self.assertNotIn('error',a.conversation(self.r,self.p,n['id'],t))
+                        self.assertEqual(n['umbrella'],weather=='rain')
+        self.assertEqual(self.w,before)
+        self.assertNotEqual(a.resident_meeting('smith',141)[2]['line'],a.resident_meeting('smith',441)[2]['line'])
