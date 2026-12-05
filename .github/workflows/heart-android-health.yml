@@ -1,0 +1,69 @@
+name: HEART Android boot health diagnostic
+on:
+  push:
+    branches: ['heart-revolution/diagnostic-android-health']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin exact original candidate
+        run: |
+          git show HEAD:android/tests/heart-boot-health.sh > "$RUNNER_TEMP/heart-boot-health.sh"
+          git checkout --detach edc550ce331fa75191490cc7bd97630615c1c0e5
+          test "$(git rev-parse HEAD)" = "edc550ce331fa75191490cc7bd97630615c1c0e5"
+          test "$(git rev-parse HEAD^{tree})" = "f8c4211e119e39e13f89af12263e7d5e9de9957a"
+          git diff --exit-code
+          git diff --cached --exit-code
+          bash -n "$RUNNER_TEMP/heart-boot-health.sh"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Verify Android entry contract (host-only)
+        run: bash .github/ci/smart.sh android-config
+      - name: Build test APK, replacement and unsigned release
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
+          mkdir -p android-evidence
+          gradle -p android --no-daemon :app:assembleDebug :app:assembleRelease
+          cp android/app/build/outputs/apk/debug/app-debug.apk android-evidence/previous.apk
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk android-evidence/BANYU-unsigned.apk
+          gradle -p android --no-daemon -PandroidVersionCode=2 :app:assembleDebug :app:assembleDebugAndroidTest
+          cp android/app/build/outputs/apk/debug/app-debug.apk android-evidence/BANYU-test.apk
+          cp android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk android-evidence/instrumentation.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs android-evidence/BANYU-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android-evidence/BANYU-test.apk | grep "package: name='com.frica.banyu.android.test' versionCode='2'"
+      - name: Start isolated real game backend and enable KVM
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash "$RUNNER_TEMP/heart-boot-health.sh"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heart-android-boot-health-evidence
+          path: android-evidence/
+          if-no-files-found: warn
+
